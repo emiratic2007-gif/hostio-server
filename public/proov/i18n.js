@@ -793,3 +793,8 @@ it: {
   };
   for (const l in T) { const o = T[l]; D[l].err.not_started = o.not_started; delete o.not_started; Object.assign(D[l], o); }
 })(window.PROOV_I18N);
+(function (D) {
+  const w = { bs: "Rad u toku", en: "Work in progress", de: "Arbeit läuft", fr: "Travail en cours", it: "Lavoro in corso" };
+  const n = { bs: "Prije početka možeš pregledati sve. Zadaci se otključavaju kad započneš rad.", en: "You can look through everything before you start. Tasks unlock once you start work.", de: "Vor dem Start können Sie alles ansehen. Die Aufgaben werden freigeschaltet, sobald Sie beginnen.", fr: "Vous pouvez tout consulter avant de commencer. Les tâches se débloquent dès que vous commencez.", it: "Prima di iniziare puoi vedere tutto. Le attività si sbloccano quando inizi il lavoro." };
+  for (const l in w) D[l].workInProgress = w[l];
+})(window.PROOV_I18N);
