@@ -546,6 +546,23 @@ function busy(form, on) {
 const setErr = (form, msg) => { const e = form.querySelector('.err'); if (e) e.textContent = msg || ''; };
 
 /* ================= landing ================= */
+/* Landing backdrop: survey contour lines, the terrain a field team works on. */
+const TOPO = (() => {
+  let lines = '';
+  [[1010, 250, 1, 0], [250, 640, .85, 1.7], [1330, 700, .6, 3.1]].forEach(([cx, cy, sc, ph]) => {
+    for (let k = 1; k <= 10; k++) {
+      const R = (k * 36 + 14) * sc; let d = '';
+      for (let i = 0; i <= 90; i++) {
+        const a = i / 90 * Math.PI * 2;
+        const n = Math.sin(a * 3 + ph + k * .33) * R * .09 + Math.sin(a * 5 + ph * 2 + k * .21) * R * .045 + Math.cos(a * 2 + k * .17 + ph) * R * .07;
+        d += (i ? 'L' : 'M') + (cx + Math.cos(a) * (R + n) * 1.4).toFixed(1) + ' ' + (cy + Math.sin(a) * (R + n)).toFixed(1);
+      }
+      lines += `<path d="${d}Z" class="${k % 5 === 0 ? 'ix' : ''}"/>`;
+    }
+  });
+  const mark = (x, y) => `<g class="mk" transform="translate(${x} ${y})"><circle r="7"/><path d="M-13 0h8M5 0h8M0-13v8M0 5v8"/></g>`;
+  return `<svg class="topo" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="tl">${lines}</g>${mark(1010, 250)}${mark(250, 640)}${mark(1180, 560)}<text x="1026" y="236" class="tc">43.8563 N</text><text x="1026" y="282" class="tc">18.4131 E</text></svg>`;
+})();
 function landing() {
   const L = dict('land');
   const demoTasks = L.demoTasks;
@@ -567,6 +584,7 @@ function landing() {
   <header class="pub-top"><a class="logo" href="#/" aria-label="Proov">${LOGO()}</a><div class="acts">${langSel()}<a class="btn btn-o" href="#/prijava">${tr('login')}</a></div></header>
   <main>
   <section class="hero">
+    <div class="hbg" aria-hidden="true">${TOPO}</div>
     <div class="hc">
       <h1>${esc(L.h1)}</h1>
       <p class="lead">${esc(L.lead)}</p>

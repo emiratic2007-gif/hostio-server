@@ -89,7 +89,7 @@ bs: {
     op: { name: "Opći radni nalog", scope: "Opći radovi", tasks: [["Stanje prije rada", []], ["Izvedeni rad", []], ["Čišćenje i predaja", []]] }
   },
   land: {
-    h1: "Terenski posao, dokumentovan fotografijom.",
+    h1: "Terenski posao, dokumentovan.",
     lead: "Proov je aplikacija za firme sa terenskim ekipama. Planiraš projekte i raspored, radnici na telefonu fotografišu svaki završen zadatak, a ti na jednom mjestu pratiš napredak i odobravaš rad.",
     cta_how: "Pogledaj kako radi", fact1: "Radi u pregledniku telefona", fact2: "Radi i bez signala", fact3: "PDF izvještaj za primopredaju",
     demo_title: "Stan 7, elektroinstalacije", ex_team: "Ekipa A", demo_lock: "Završi projekat", demo_go: "Predaj projekat",
@@ -200,7 +200,7 @@ en: {
     op: { name: "General work order", scope: "General work", tasks: [["Condition before work", []], ["Completed work", []], ["Cleanup and handover", []]] }
   },
   land: {
-    h1: "Field work, documented with photos.",
+    h1: "Field work, documented.",
     lead: "Proov is an app for companies with field teams. You plan projects and schedules, workers photograph every finished task on their phone, and you follow progress and approve the work in one place.",
     cta_how: "See how it works", fact1: "Runs in the phone browser", fact2: "Works without signal", fact3: "PDF report for handover",
     demo_title: "Apartment 7, electrical", ex_team: "Team A", demo_lock: "Finish project", demo_go: "Submit project",
@@ -311,7 +311,7 @@ de: {
     op: { name: "Allgemeiner Arbeitsauftrag", scope: "Allgemein", tasks: [["Zustand vor der Arbeit", []], ["Ausgeführte Arbeit", []], ["Reinigung und Übergabe", []]] }
   },
   land: {
-    h1: "Arbeit vor Ort, mit Fotos dokumentiert.",
+    h1: "Arbeit vor Ort, dokumentiert.",
     lead: "Proov ist eine App für Firmen mit Außenteams. Sie planen Projekte und Einsätze, Mitarbeiter fotografieren jede erledigte Aufgabe mit dem Handy, und Sie verfolgen den Fortschritt und geben die Arbeit an einem Ort frei.",
     cta_how: "So funktioniert es", fact1: "Läuft im Handy-Browser", fact2: "Funktioniert ohne Empfang", fact3: "PDF-Bericht zur Abnahme",
     demo_title: "Wohnung 7, Elektro", ex_team: "Team A", demo_lock: "Projekt abschließen", demo_go: "Projekt einreichen",
@@ -422,7 +422,7 @@ fr: {
     op: { name: "Bon de travail général", scope: "Travaux généraux", tasks: [["État avant intervention", []], ["Travaux réalisés", []], ["Nettoyage et remise", []]] }
   },
   land: {
-    h1: "Le travail sur le terrain, documenté en photos.",
+    h1: "Le travail sur le terrain, documenté.",
     lead: "Proov est une application pour les entreprises avec des équipes sur le terrain. Vous planifiez projets et interventions, les employés photographient chaque tâche terminée avec leur téléphone, et vous suivez l’avancement et validez le travail au même endroit.",
     cta_how: "Voir comment ça marche", fact1: "Fonctionne dans le navigateur du téléphone", fact2: "Fonctionne sans réseau", fact3: "Rapport PDF pour la réception",
     demo_title: "Appartement 7, électricité", ex_team: "Équipe A", demo_lock: "Terminer le projet", demo_go: "Soumettre le projet",
@@ -533,7 +533,7 @@ it: {
     op: { name: "Ordine di lavoro generico", scope: "Lavori generici", tasks: [["Stato prima del lavoro", []], ["Lavoro eseguito", []], ["Pulizia e consegna", []]] }
   },
   land: {
-    h1: "Il lavoro in cantiere, documentato con le foto.",
+    h1: "Il lavoro in cantiere, documentato.",
     lead: "Proov è un’app per aziende con squadre sul campo. Pianifichi progetti e interventi, i dipendenti fotografano ogni attività completata con il telefono, e tu segui l’avanzamento e approvi il lavoro in un unico posto.",
     cta_how: "Scopri come funziona", fact1: "Funziona nel browser del telefono", fact2: "Funziona anche senza segnale", fact3: "Report PDF per la consegna",
     demo_title: "Appartamento 7, impianto elettrico", ex_team: "Squadra A", demo_lock: "Completa il progetto", demo_go: "Invia il progetto",
