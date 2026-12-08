@@ -11,7 +11,7 @@ const BASE = location.origin + '/proov/';
 const D = window.PROOV_I18N;
 
 /* ================= i18n ================= */
-const LANGS = [['bs', 'Bosanski', 'bs-BA'], ['en', 'English', 'en-GB'], ['de', 'Deutsch', 'de-DE'], ['fr', 'Français', 'fr-FR'], ['it', 'Italiano', 'it-IT']];
+const LANGS = [['bs', 'Bosanski', 'sr-Latn-BA'], ['en', 'English', 'en-GB'], ['de', 'Deutsch', 'de-DE'], ['fr', 'Français', 'fr-FR'], ['it', 'Italiano', 'it-IT']];
 let LANG = (() => {
   const s = localStorage.getItem('proov-lang'); if (s && D[s]) return s;
   const n = (navigator.language || '').slice(0, 2).toLowerCase();
@@ -87,6 +87,14 @@ const I = {
   target: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.6v.4"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  upload: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 20h14"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  call: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+  badge: '<circle cx="12" cy="9" r="5"/><path d="M8.5 13.5L7 21l5-2.5 5 2.5-1.5-7.5"/>',
+  shirt: '<path d="M8 3l-5 3 2 5 3-1v11h8V10l3 1 2-5-5-3a4 4 0 0 1-8 0z"/>',
+  heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  bolt: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
   camoff: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M3 3l18 18"/>',
   scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 9v6M11 9v6M14 9v6M17 9v6"/>'
 };
@@ -130,13 +138,18 @@ const errMsg = e => {
 const U = k => Object.assign(new Error(tr(k)), { user: true });
 
 /* ================= state ================= */
-const S = { session: null, me: null, org: null, teams: [], members: [], invites: {}, templates: [], projects: [], tasks: [], events: [], queue: [], loaded: false, booting: true };
+const S = { session: null, me: null, org: null, teams: [], members: [], invites: {}, templates: [], projects: [], tasks: [], events: [], queue: [], pm: [], profiles: {}, loaded: false, booting: true };
 const ui = { last: null, wiz: null, filter: 'all', ptab: 'active', week: 0, rejecting: null, draft: null, tpl: null, tplKey: null };
 let tasksBy = {};
 const isMgr = () => !!S.me && (S.me.role === 'owner' || S.me.role === 'manager');
 const P = id => S.projects.find(p => p.id === id);
 const teamName = id => { const t = S.teams.find(x => x.id === id); return t ? t.name : tr('noTeam'); };
 const memName = id => { const m = S.members.find(x => x.id === id); return m ? m.name : ''; };
+const M = id => S.members.find(x => x.id === id);
+const pmOf = pid => S.pm.filter(x => x.project_id === pid).map(x => x.member_id);
+const assignLabel = p => { const ids = pmOf(p.id); if (!ids.length) return teamName(p.team_id); const ns = ids.map(memName).filter(Boolean).map(n => n.split(' ')[0]); return ns.length > 3 ? ns.slice(0, 2).join(', ') + ' +' + (ns.length - 2) : ns.join(', '); };
+const memProjects = m => S.projects.filter(p => pmOf(p.id).includes(m.id) || (p.team_id && p.team_id === m.team_id && !pmOf(p.id).length));
+const roleName = m => m.role === 'owner' ? tr('r_owner') : m.role === 'manager' ? tr('r_manager') : tr('worker');
 const tasksOf = pid => tasksBy[pid] || [];
 const qItem = tid => S.queue.find(q => q.taskId === tid);
 const tStatus = t => (t.status !== 'done' && qItem(t.id)) ? 'pending' : t.status;
@@ -179,6 +192,44 @@ function photoUrl(path) {
   if (c && c.exp > Date.now()) return c.u;
   needUrls.add(path); clearTimeout(urlT); urlT = setTimeout(fetchUrls, 20);
   return null;
+}
+const murls = {}, needM = new Set();
+let mT;
+function mediaUrl(path) {
+  if (!path) return null;
+  if (localUrls[path]) return localUrls[path];
+  const c = murls[path];
+  if (c && c.exp > Date.now()) return c.u;
+  needM.add(path); clearTimeout(mT); mT = setTimeout(fetchM, 20);
+  return null;
+}
+async function fetchM() {
+  const paths = [...needM]; needM.clear(); if (!paths.length) return;
+  paths.forEach(p => { murls[p] = { u: null, exp: Date.now() + 15e3 }; });
+  const { data } = await sb.storage.from('media').createSignedUrls(paths, 3600);
+  let got = false;
+  (data || []).forEach(d => { if (d.signedUrl && d.path) { murls[d.path] = { u: d.signedUrl, exp: Date.now() + 3500e3 }; got = true; } });
+  if (got) softRender();
+}
+const AV = (m, s = 40, cls = '') => { const u = m && mediaUrl(m.avatar_path); return `<span class="ava ${cls}" style="--s:${s}px" aria-hidden="true">${u ? `<img src="${esc(u)}" alt="">` : esc(initials(m ? m.name : '?'))}</span>`; };
+const orgLogo = () => S.org && mediaUrl(S.org.logo_path);
+const ORGAV = () => { const u = orgLogo(); return u ? `<span class="av lgv"><img src="${esc(u)}" alt=""></span>` : `<span class="av">${esc(initials(S.org.name))}</span>`; };
+async function resizeImg(file, max, type, square) {
+  const url = URL.createObjectURL(file);
+  try {
+    const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    let sw = im.naturalWidth || 600, sh = im.naturalHeight || 600, sx = 0, sy = 0;
+    if (square) { const q = Math.min(sw, sh); sx = (sw - q) / 2; sy = (sh - q) / 2; sw = sh = q; }
+    const k = Math.min(1, max / Math.max(sw, sh)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
+    c.getContext('2d').drawImage(im, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    return await new Promise(res => c.toBlob(res, type, .86));
+  } finally { URL.revokeObjectURL(url); }
+}
+async function uploadMedia(path, blob, type) {
+  const up = await sb.storage.from('media').upload(path, blob, { contentType: type, upsert: false });
+  if (up.error) throw up.error;
+  localUrls[path] = URL.createObjectURL(blob);
 }
 async function fetchUrls() {
   const paths = [...needUrls]; needUrls.clear();
@@ -275,13 +326,16 @@ async function loadAll() {
     sb.from('projects').select('*').eq('org_id', o).order('due_date'),
     sb.from('tasks').select('*').eq('org_id', o).order('position'),
     sb.from('events').select('*').eq('org_id', o).order('created_at', { ascending: false }).limit(40),
-    isMgr() ? sb.from('member_invites').select('member_id, token').eq('org_id', o) : Promise.resolve({ data: [] })
+    isMgr() ? sb.from('member_invites').select('member_id, token').eq('org_id', o) : Promise.resolve({ data: [] }),
+    sb.from('project_members').select('*').eq('org_id', o),
+    isMgr() ? sb.from('member_profiles').select('*').eq('org_id', o) : Promise.resolve({ data: [] })
   ]);
   const bad = r.find(x => x.error); if (bad) throw bad.error;
   S.org = r[0].data; S.teams = r[1].data; S.members = r[2].data;
   S.templates = r[3].data.map(t => Object.assign(t, { template_tasks: (t.template_tasks || []).sort((a, b) => a.position - b.position) }));
   S.projects = r[4].data; S.tasks = r[5].data; S.events = r[6].data;
   S.invites = Object.fromEntries((r[7].data || []).map(i => [i.member_id, i.token]));
+  S.pm = r[8].data || []; S.profiles = Object.fromEntries((r[9].data || []).map(x => [x.member_id, x.data || {}]));
   S.me = S.members.find(m => m.id === S.me.id) || S.me;
   tasksBy = {}; S.tasks.forEach(t => { (tasksBy[t.project_id] = tasksBy[t.project_id] || []).push(t); });
   S.loaded = true;
@@ -292,7 +346,7 @@ function subscribe() {
   if (chan) sb.removeChannel(chan);
   const f = `org_id=eq.${S.me.org_id}`;
   chan = sb.channel('org-' + S.me.org_id);
-  ['projects', 'tasks', 'events'].forEach(t => chan.on('postgres_changes', { event: '*', schema: 'public', table: t, filter: f }, () => { clearTimeout(rtT); rtT = setTimeout(refresh, 350); }));
+  ['projects', 'tasks', 'events', 'project_members'].forEach(t => chan.on('postgres_changes', { event: '*', schema: 'public', table: t, filter: f }, () => { clearTimeout(rtT); rtT = setTimeout(refresh, 350); }));
   chan.subscribe();
 }
 async function fn(body) {
@@ -395,8 +449,14 @@ function pfDetails() {
   <div class="chips pfc">${pre.filter(x => !ui.pf.details.some(d => d.l === x)).map(x => `<button type="button" class="chip" data-act="pf-add" data-l="${esc(x)}">${ic('plus', 14, 2.4)} ${esc(x)}</button>`).join('')}<button type="button" class="chip" data-act="pf-add" data-l="">${ic('plus', 14, 2.4)} ${tr('addItem')}</button></div>`;
 }
 const pfRedraw = focus => { const c = dlg.querySelector('#pfd'); if (!c) return; c.innerHTML = pfDetails(); if (focus) { const t = c.querySelectorAll('textarea'); if (t.length) t[t.length - 1].focus(); } };
+function peoplePicker() {
+  const act = S.members.filter(m => m.active), groups = S.teams.map(t => ({ name: t.name, ms: act.filter(m => m.team_id === t.id) }));
+  const loose = act.filter(m => !m.team_id || !S.teams.some(t => t.id === m.team_id)); if (loose.length) groups.push({ name: tr('noTeam'), ms: loose });
+  return `<div class="pph"><span class="xs mut" id="ppn">${tr('pickedN', { n: ui.pf.people.length })}</span></div><div class="ppl">${groups.filter(g => g.ms.length).map(g => `<div class="ppg"><div class="ppgh">${esc(g.name)}</div>${g.ms.map(m => `<label class="pp"><input type="checkbox" data-act="pf-person" value="${m.id}" ${ui.pf.people.includes(m.id) ? 'checked' : ''}><span class="ppc">${AV(m, 34)}<span class="grow"><b>${esc(m.name)}</b><span class="xs mut">${esc(m.position || roleName(m))}</span></span><span class="ppk">${ic('check', 14, 3)}</span></span></label>`).join('')}</div>`).join('')}</div>`;
+}
 function openProjectForm(p) {
-  ui.pf = { lat: p ? p.lat : null, lng: p ? p.lng : null, details: p && Array.isArray(p.details) ? p.details.map(d => ({ l: d.l || '', v: d.v || '', b: !!d.b })) : [] };
+  const pp = p ? pmOf(p.id) : [];
+  ui.pf = { mode: pp.length ? 'people' : 'team', people: [...pp], lat: p ? p.lat : null, lng: p ? p.lng : null, details: p && Array.isArray(p.details) ? p.details.map(d => ({ l: d.l || '', v: d.v || '', b: !!d.b })) : [] };
   modal(projectForm(p), 'wide');
   initPicker();
 }
@@ -623,9 +683,9 @@ function shell({ active, title, sub, body, actions, mact }) {
   const tabs = NAV.map(([k, l, i]) => `<a href="#/${k}" ${k === active ? 'aria-current="page"' : ''}>${ic(i, 22)}<span>${tr(l)}</span>${k === '' && rc ? `<em>${rc}</em>` : ''}</a>`).join('');
   return `<div class="shell">
   <aside class="rail"><a class="logo" href="#/" aria-label="Proov">${LOGO(22)}</a><nav class="nav" aria-label="${esc(tr('menu'))}">${nav}</nav>
-    <a class="orgb" href="#/postavke" title="${esc(tr('settings'))}" ${active === 'postavke' ? 'aria-current="page"' : ''}><span class="av">${esc(initials(S.org.name))}</span><span class="grow rl"><span class="on" style="display:block">${esc(S.org.name)}</span><span class="xs mut">${esc(S.me.name)}</span></span></a></aside>
+    <a class="orgb" href="#/postavke" title="${esc(tr('settings'))}" ${active === 'postavke' ? 'aria-current="page"' : ''}>${ORGAV()}<span class="grow rl"><span class="on" style="display:block">${esc(S.org.name)}</span><span class="xs mut">${esc(S.me.name)}</span></span></a></aside>
   <main class="main">
-    <div class="mtop"><h1>${esc(title)}</h1><div class="acts">${mact || ''}<a class="av" href="#/postavke" aria-label="${esc(tr('settings'))}" style="text-decoration:none">${esc(initials(S.org.name))}</a></div></div>
+    <div class="mtop"><h1>${esc(title)}</h1><div class="acts">${mact || ''}<a class="avl" href="#/postavke" aria-label="${esc(tr('settings'))}" style="text-decoration:none">${ORGAV()}</a></div></div>
     <div class="head only-d"><div>${sub ? `<div class="dt">${sub}</div>` : ''}<h1>${esc(title)}</h1></div>${actions ? `<div class="acts">${actions}</div>` : ''}</div>
     ${body}
     <nav class="tabbar" aria-label="${esc(tr('menu'))}">${tabs}</nav>
@@ -661,12 +721,12 @@ function attCard(p) {
     const th = ts.slice(0, 3).map(t => `<span>${img(t.photo_path)}</span>`).join('') + (ts.length > 3 ? `<span class="more">+${ts.length - 3}</span>` : '');
     const oldH = (Date.now() - new Date(p.submitted_at)) > 4 * 36e5;
     return `<div class="card att"><div class="sb"><span class="pill p-rev">${tr('st_review')}</span><span class="xs ${oldH ? 't-amber b6' : 'mut'}">${fDT(p.submitted_at)}</span></div>
-      <div><div class="t">${esc(p.name)}</div><div class="xs mut">${esc(teamName(p.team_id))}${p.address ? ', ' + esc(p.address) : ''}</div></div>
+      <div><div class="t">${esc(p.name)}</div><div class="xs mut">${esc(assignLabel(p))}${p.address ? ', ' + esc(p.address) : ''}</div></div>
       <div class="thumbs">${th}</div>
       <div class="acts"><a class="btn btn-p grow" href="#/projekti/${p.id}">${trn('reviewN', g.total)}</a></div></div>`;
   }
   return `<div class="card att late"><div class="sb"><span class="pill p-late">${trn('lateN', lateDays(p))}</span><span class="xs mut">${tr('dueShort', { d: fDay(p.due_date) })}</span></div>
-    <div><div class="t">${esc(p.name)}</div><div class="xs mut">${esc(teamName(p.team_id))}</div></div>
+    <div><div class="t">${esc(p.name)}</div><div class="xs mut">${esc(assignLabel(p))}</div></div>
     <div class="segl">${segs(p)}<span class="cnt">${g.done}/${g.total}</span></div>
     <div class="acts"><a class="btn btn-o grow" href="#/projekti/${p.id}">${tr('open')}</a><button class="btn btn-o" type="button" data-act="extend" data-p="${p.id}">${tr('plus3')}</button></div></div>`;
 }
@@ -678,8 +738,8 @@ function attention() {
 }
 function projTable(list) {
   if (!list.length) return `<div class="empty"><div class="eico">${ic('folder', 24)}</div><h3>${tr('noProjects')}</h3>${isMgr() ? newBtn() : ''}</div>`;
-  const rows = list.map(p => { const g = prog(p); return `<tr class="click" data-href="#/projekti/${p.id}"><td><a class="nm" href="#/projekti/${p.id}">${esc(p.name)}</a>${p.address ? `<div class="sub">${esc(p.address)}</div>` : ''}</td><td class="c2">${esc(teamName(p.team_id))}</td><td style="width:240px"><div class="segl">${segs(p)}<span class="cnt">${g.done}/${g.total}</span></div></td><td class="tn ${isLate(p) ? 't-red b6' : 'c2'}">${fDay(p.due_date)}</td><td>${pill(p)}</td></tr>`; }).join('');
-  const cards = list.map(p => { const g = prog(p); return `<a class="pc" href="#/projekti/${p.id}"><div class="sb"><span class="nm">${esc(p.name)}</span>${pill(p)}</div><div class="segl">${segs(p)}<span class="cnt">${g.done}/${g.total}</span></div><div class="sb xs mut"><span>${esc(teamName(p.team_id))}</span><span class="${isLate(p) ? 't-red b6' : ''}">${tr('dueShort', { d: fDay(p.due_date) })}</span></div></a>`; }).join('');
+  const rows = list.map(p => { const g = prog(p); return `<tr class="click" data-href="#/projekti/${p.id}"><td><a class="nm" href="#/projekti/${p.id}">${esc(p.name)}</a>${p.address ? `<div class="sub">${esc(p.address)}</div>` : ''}</td><td class="c2">${esc(assignLabel(p))}</td><td style="width:240px"><div class="segl">${segs(p)}<span class="cnt">${g.done}/${g.total}</span></div></td><td class="tn ${isLate(p) ? 't-red b6' : 'c2'}">${fDay(p.due_date)}</td><td>${pill(p)}</td></tr>`; }).join('');
+  const cards = list.map(p => { const g = prog(p); return `<a class="pc" href="#/projekti/${p.id}"><div class="sb"><span class="nm">${esc(p.name)}</span>${pill(p)}</div><div class="segl">${segs(p)}<span class="cnt">${g.done}/${g.total}</span></div><div class="sb xs mut"><span>${esc(assignLabel(p))}</span><span class="${isLate(p) ? 't-red b6' : ''}">${tr('dueShort', { d: fDay(p.due_date) })}</span></div></a>`; }).join('');
   return `<table class="tb rsp"><thead><tr><th>${tr('col_project')}</th><th>${tr('col_team')}</th><th>${tr('col_proof')}</th><th>${tr('col_due')}</th><th>${tr('col_status')}</th></tr></thead><tbody>${rows}</tbody></table><div class="cards">${cards}</div>`;
 }
 function activity(n) {
@@ -741,7 +801,7 @@ function projectPage(id) {
   const tplName = (S.templates.find(x => x.id === p.template_id) || {}).name || p.scope || '—';
   const body = `<a class="back" href="#/projekti">${ic('back', 16, 2.2)} ${tr('nav_projects')}</a>
     <section class="card sec ph">
-      <div class="sb"><div class="meta"><span>${ic('team', 16)}${esc(teamName(p.team_id))}</span>${p.address ? `<span>${ic('pin', 16)}${esc(p.address)}</span>` : ''}<span class="${isLate(p) ? 't-red b6' : ''}">${ic('clock', 16)}${tr('dueShort', { d: fDay(p.due_date) })}${isLate(p) ? ', ' + trn('lateN', lateDays(p)).toLowerCase() : ''}</span></div>${pill(p)}</div>
+      <div class="sb"><div class="meta"><span>${ic('team', 16)}${pmOf(p.id).length ? `<span class="avs">${pmOf(p.id).map(M).filter(Boolean).slice(0, 5).map(m => `<a href="#/radnik/${m.id}" title="${esc(m.name)}">${AV(m, 24)}</a>`).join('')}</span>` : ''}${esc(assignLabel(p))}</span>${p.address ? `<span>${ic('pin', 16)}${esc(p.address)}</span>` : ''}<span class="${isLate(p) ? 't-red b6' : ''}">${ic('clock', 16)}${tr('dueShort', { d: fDay(p.due_date) })}${isLate(p) ? ', ' + trn('lateN', lateDays(p)).toLowerCase() : ''}</span></div>${pill(p)}</div>
       <div class="segl big">${segs(p)}<span class="cnt">${g.done}/${g.total}</span></div>
       <dl class="stamps">${st.map(([l, v]) => `<div><dt>${l}</dt><dd>${v ? fDT(v) : '—'}</dd></div>`).join('')}<div><dt>${tr('template')}</dt><dd>${esc(tplName)}</dd></div></dl>
     </section>
@@ -762,7 +822,10 @@ function projectForm(p) {
     <div class="fld"><label for="pn">${tr('name')}</label><input id="pn" name="name" required value="${edit ? esc(p.name) : ''}" placeholder="${esc(tr('projNamePh'))}"></div>
     <div class="fld"><label for="pa">${tr('address')}</label><div class="addr"><input id="pa" name="address" value="${edit ? esc(p.address || '') : ''}" autocomplete="street-address"><button type="button" class="btn btn-o" data-act="pf-geocode" title="${esc(tr('findOnMap'))}" aria-label="${esc(tr('findOnMap'))}">${ic('search', 18, 2)}</button></div></div>
     ${edit ? '' : `<div class="fld"><label for="pt">${tr('template')}</label><select id="pt" name="template">${S.templates.map(x => `<option value="${x.id}">${esc(x.name)} (${x.template_tasks.length})</option>`).join('')}</select></div>`}
-    <div class="fld"><label for="pe">${tr('col_team')}</label><select id="pe" name="team"><option value="">${tr('noTeam')}</option>${S.teams.map(x => `<option value="${x.id}" ${edit && p.team_id === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+    <div class="fld"><span class="lbl2">${tr('whoWorks')}</span>
+      <div class="segc" role="group"><button type="button" data-act="pf-mode" data-v="team" aria-pressed="${ui.pf.mode === 'team'}">${ic('team', 17)} ${tr('assignTeam')}</button><button type="button" data-act="pf-mode" data-v="people" aria-pressed="${ui.pf.mode === 'people'}">${ic('user', 17)} ${tr('assignPeople')}</button></div>
+      <div class="pf-team" ${ui.pf.mode === 'team' ? '' : 'hidden'}><select id="pe" name="team" aria-label="${esc(tr('col_team'))}"><option value="">${tr('noTeam')}</option>${S.teams.map(x => `<option value="${x.id}" ${edit && p.team_id === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+      <div class="pf-people" ${ui.pf.mode === 'people' ? '' : 'hidden'}>${peoplePicker()}</div></div>
     <div class="f2"><div class="fld"><label for="ps">${tr('startDate')}</label><input id="ps" name="start" type="date" required value="${edit ? p.start_date : isoD(t)}"></div><div class="fld"><label for="pd">${tr('col_due')}</label><input id="pd" name="due" type="date" required value="${edit ? p.due_date : isoD(addD(t, 5))}"></div></div>
     </div><div class="fld"><span class="lbl2">${tr('location')}</span><div class="pmap-w ${hasLoc(ui.pf) ? 'set' : ''}"><div id="pmap" class="pmap"></div><div class="pmap-bar"><span class="xs mut grow">${tr('mapHint')}</span><button type="button" class="btn btn-o btn-s" data-act="pf-me">${ic('target', 16, 2)} ${tr('myLocation')}</button><button type="button" class="btn btn-q btn-s pclr" data-act="pf-clear">${ic('x', 14, 2.2)} ${tr('clearLocation')}</button></div></div></div></div>
     <div class="fld pfi"><span class="lbl2">${tr('siteInfo')}</span><p class="xs mut">${tr('siteInfoSub')}</p><div id="pfd" class="pfd">${pfDetails()}</div></div>
@@ -777,11 +840,14 @@ function calendar(compact) {
   const ws = weekStart(compact ? 0 : ui.week), days = [0, 1, 2, 3, 4].map(i => addD(ws, i)), we = addD(ws, 4), t0 = today0();
   const idx = d => Math.round((d - ws) / DAY);
   const vis = S.projects.filter(p => p.status !== 'completed' && pd(p.start_date) <= we && (pd(p.due_date) >= ws || (isLate(p) && t0 >= ws)));
-  const rows = S.teams.map(t => ({ id: t.id, name: t.name, sub: t.kind === 'subcontractor' }));
-  if (vis.some(p => !p.team_id)) rows.push({ id: null, name: tr('noTeam') });
+  const rowKey = p => p.team_id || (pmOf(p.id).length ? 'pm:' + [...pmOf(p.id)].sort().join(',') : null);
+  const rows = S.teams.map(t => ({ id: t.id, name: t.name, sub: t.kind === 'subcontractor' ? tr('subcontractorL') : '' }));
+  const seenK = new Set();
+  vis.forEach(p => { const k = rowKey(p); if (k && k.startsWith('pm:') && !seenK.has(k)) { seenK.add(k); rows.push({ id: k, name: assignLabel(p), sub: tr('chosenPeople') }); } });
+  if (vis.some(p => !rowKey(p))) rows.push({ id: null, name: tr('noTeam') });
   let r = 2, cells = days.map((d, i) => `<div class="dh ${sameDay(d, t0) ? 'td' : ''}" style="grid-row:1;grid-column:${i + 2}">${sameDay(d, t0) ? `<span>${esc(dayHead(d))}</span>` : esc(dayHead(d))}</div>`).join('');
   for (const row of rows) {
-    const ps = vis.filter(p => (p.team_id || null) === row.id).sort((a, b) => a.start_date.localeCompare(b.start_date));
+    const ps = vis.filter(p => rowKey(p) === row.id).sort((a, b) => a.start_date.localeCompare(b.start_date));
     const lanes = [];
     const placed = ps.map(p => {
       const s = Math.max(0, idx(pd(p.start_date)));
@@ -791,7 +857,7 @@ function calendar(compact) {
       return { p, s, e, li };
     });
     const n = Math.max(1, lanes.length);
-    cells += `<div class="tm" style="grid-row:${r}/span ${n};grid-column:1">${esc(row.name)}${row.sub ? `<div class="xs mut" style="font-weight:400">${tr('subcontractorL')}</div>` : ''}</div>`;
+    cells += `<div class="tm" style="grid-row:${r}/span ${n};grid-column:1">${esc(row.name)}${row.sub ? `<div class="xs mut" style="font-weight:400">${esc(row.sub)}</div>` : ''}</div>`;
     placed.forEach(x => {
       const ov = placed.find(y => y !== x && y.s <= x.e && x.s <= y.e);
       const g = prog(x.p);
@@ -874,15 +940,130 @@ function teamPage() {
   const mrow = m => {
     const owner = m.role === 'owner';
     const st = m.user_id ? `<span class="st on">${tr('loggedIn')}</span>` : `<span class="st">${tr('notLoggedIn')}</span>`;
-    return `<div class="mrow"><span class="av">${esc(initials(m.name))}</span><div class="grow"><div class="nm">${esc(m.name)}${m.id === S.me.id ? ` <span class="xs mut">(${tr('you')})</span>` : ''}</div><div class="row" style="gap:10px">${owner ? `<span class="xs mut">${tr('r_owner')}</span>` : m.role === 'manager' ? `<span class="xs mut">${tr('r_manager')}</span>` : ''}${m.active ? (owner ? '' : st) : `<span class="xs t-red">${tr('accessOff')}</span>`}</div></div>
+    return `<div class="mrow"><a href="#/radnik/${m.id}" class="mav" aria-label="${esc(tr('profile'))}: ${esc(m.name)}">${AV(m, 40)}</a><div class="grow"><div class="nm"><a class="mnl" href="#/radnik/${m.id}">${esc(m.name)}</a>${m.id === S.me.id ? ` <span class="xs mut">(${tr('you')})</span>` : ''}</div><div class="row" style="gap:10px">${owner ? `<span class="xs mut">${tr('r_owner')}</span>` : m.role === 'manager' ? `<span class="xs mut">${tr('r_manager')}</span>` : ''}${m.active ? (owner ? '' : st) : `<span class="xs t-red">${tr('accessOff')}</span>`}</div></div>
       ${!owner && m.active ? `<button class="btn btn-o btn-s" type="button" data-act="invite" data-m="${m.id}">${ic('link', 16)} <span class="only-d" style="display:inline">${tr('link')}</span></button>` : ''}
       ${isMgr() && !(owner && m.id !== S.me.id) ? `<button class="ibtn" type="button" data-act="edit-member" data-m="${m.id}" aria-label="${esc(tr('edit'))}: ${esc(m.name)}">${ic('edit', 18)}</button>` : ''}</div>`;
   };
   const mgmt = S.members.filter(m => m.role !== 'worker');
   const teams = S.teams.map(t => { const ms = S.members.filter(m => m.role === 'worker' && m.team_id === t.id); return `<section class="card sec"><div class="tmh"><h2>${esc(t.name)}${t.kind === 'subcontractor' ? `<span class="pill p-sub">${tr('subcontractor')}</span>` : ''}</h2><div class="acts"><button class="btn btn-q btn-s" type="button" data-act="add-member" data-team="${t.id}">${ic('plus', 16, 2.2)} ${tr('worker')}</button><button class="ibtn" type="button" data-act="edit-team" data-t="${t.id}" aria-label="${esc(tr('editTeam'))}: ${esc(t.name)}">${ic('edit', 18)}</button></div></div>${ms.length ? ms.map(mrow).join('') : `<p class="xs mut" style="padding:10px 0 2px">${tr('noWorkers')}</p>`}</section>`; }).join('');
   const loose = S.members.filter(m => m.role === 'worker' && !m.team_id);
-  const body = `<section class="card sec"><div class="tmh"><h2>${tr('management')}</h2></div>${mgmt.map(mrow).join('')}</section>${teams}${loose.length ? `<section class="card sec"><div class="tmh"><h2>${tr('noTeam')}</h2></div>${loose.map(mrow).join('')}</section>` : ''}`;
+  const body = `${teamTabs('ekipe')}<section class="card sec"><div class="tmh"><h2>${tr('management')}</h2></div>${mgmt.map(mrow).join('')}</section>${teams}${loose.length ? `<section class="card sec"><div class="tmh"><h2>${tr('noTeam')}</h2></div>${loose.map(mrow).join('')}</section>` : ''}`;
   return shell({ active: 'tim', title: tr('nav_team'), body, actions: `<button class="btn btn-o" type="button" data-act="edit-team">${ic('plus', 18, 2.2)} ${tr('team')}</button><button class="btn btn-p" type="button" data-act="add-member">${ic('plus', 18, 2.2)} ${tr('worker')}</button>`, mact: `<button class="ibtn dark" type="button" data-act="add-member" aria-label="${esc(tr('addWorker'))}">${ic('plus', 20, 2.2)}</button>` });
+}
+const teamTabs = cur => `<div class="tabs ttabs" role="navigation"><a href="#/tim" ${cur === 'ljudi' ? 'aria-current="page"' : ''}>${ic('user', 16)} ${tr('tab_people')} <span>${S.members.filter(m => m.active).length}</span></a><a href="#/tim/ekipe" ${cur === 'ekipe' ? 'aria-current="page"' : ''}>${ic('team', 16)} ${tr('tab_teams')} <span>${S.teams.length}</span></a></div>`;
+function memStats(m) {
+  const done = S.tasks.filter(t => t.done_by === m.id && t.done_at).sort((a, b) => b.done_at.localeCompare(a.done_at));
+  const last = done[0] || null, t0 = today0();
+  const today = done.filter(t => new Date(t.done_at) >= t0);
+  const active = memProjects(m).filter(p => p.status !== 'completed');
+  const st = !m.active ? 'off' : last && Date.now() - new Date(last.done_at) < 3 * 36e5 ? 'now' : today.length ? 'today' : 'idle';
+  const gps = today.find(t => t.photo_lat != null);
+  return { done, last, today, active, st, gps };
+}
+const stLabel = (m, x) => x.st === 'off' ? tr('accessOff') : x.st === 'now' ? tr('activeNow') + ', ' + dur(x.last.done_at) : x.st === 'today' ? tr('lastSeen', { t: fDT(x.last.done_at) }) : x.last ? tr('lastSeen', { t: fDT(x.last.done_at) }) : (m.user_id ? tr('neverActive') : tr('notLoggedIn'));
+function peoplePage() {
+  const list = S.members.filter(m => m.active || m.role !== 'owner').map(m => ({ m, x: memStats(m) }));
+  const ord = { now: 0, today: 1, idle: 2, off: 3 };
+  list.sort((a, b) => ord[a.x.st] - ord[b.x.st] || a.m.name.localeCompare(b.m.name));
+  const f = ui.pfilter || 'all', tf = ui.pteam || '';
+  const shown = list.filter(({ m, x }) => (f === 'all' || (f === 'today' && (x.st === 'now' || x.st === 'today')) || (f === 'free' && m.active && !x.active.length)) && (!tf || m.team_id === tf));
+  const nToday = list.filter(({ x }) => x.st === 'now' || x.st === 'today').length, nFree = list.filter(({ m, x }) => m.active && !x.active.length).length;
+  const pins = list.filter(({ x }) => x.gps).map(({ m, x }) => [x.gps.photo_lat, x.gps.photo_lng, initials(m.name), m.name, (P(x.gps.project_id) || {}).name || '']);
+  const chip = (k, l, n) => `<button type="button" class="chip" data-act="pfilter" data-v="${k}" aria-pressed="${f === k}">${tr(l)} <span class="cn">${n}</span></button>`;
+  const card = ({ m, x }) => {
+    const team = S.teams.find(t => t.id === m.team_id), now = x.last && x.st !== 'idle' ? x.last : null;
+    return `<a class="card pcard st-${x.st}" href="#/radnik/${m.id}" data-name="${esc(m.name.toLowerCase())}">
+      <div class="pch">${AV(m, 48)}<span class="sdot" aria-hidden="true"></span><div class="grow"><div class="nm">${esc(m.name)}</div><div class="xs mut">${esc(m.position || roleName(m))}${team ? ' · ' + esc(team.name) : ''}</div></div></div>
+      <div class="pst ${x.st}">${esc(stLabel(m, x))}</div>
+      ${now ? `<div class="pnow">${ic('cam', 15, 2)}<span><b>${esc((P(now.project_id) || {}).name || '')}</b>${esc(now.title)}</span></div>` : ''}
+      <div class="pproj">${x.active.length ? x.active.slice(0, 3).map(p => { const g = prog(p); return `<div class="ppr"><span class="grow">${esc(p.name)}</span><span class="mini"><i style="width:${g.total ? Math.round(g.done / g.total * 100) : 0}%"></i></span><span class="xs mut tn">${g.done}/${g.total}</span></div>`; }).join('') + (x.active.length > 3 ? `<div class="xs mut">${tr('andMore', { n: x.active.length - 3 })}</div>` : '') : `<div class="xs mut">${tr('noAssignedProj')}</div>`}</div>
+      <div class="pfoot xs mut"><span>${trn('tasksToday', x.today.length)}</span>${m.phone ? `<span>${ic('call', 13, 2)} ${esc(m.phone)}</span>` : ''}</div></a>`;
+  };
+  const body = `${teamTabs('ljudi')}
+    ${pins.length ? `<section class="card wmap"><div class="sech"><h2>${tr('whereToday')}</h2><span class="xs mut">${trn('onFieldN', pins.length)}</span></div><div class="mmap pmap2" data-pmap='${esc(JSON.stringify(pins))}'></div></section>` : ''}
+    <div class="pbar"><div class="chips">${chip('all', 'allPeople', list.length)}${chip('today', 'activeToday', nToday)}${chip('free', 'noAssign', nFree)}</div>
+      <div class="row pbr">${S.teams.length ? `<select class="inp sel" data-act="pteam" aria-label="${esc(tr('col_team'))}"><option value="">${tr('allTeams')}</option>${S.teams.map(t => `<option value="${t.id}" ${tf === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>` : ''}<label class="srch">${ic('search', 17, 2)}<input id="wq" type="search" placeholder="${esc(tr('searchPeople'))}" aria-label="${esc(tr('searchPeople'))}" value="${esc(ui.wq || '')}"></label></div></div>
+    <div class="pgrid">${shown.map(card).join('') || `<div class="card empty"><p class="mut">${tr('nothingHere')}</p></div>`}</div>`;
+  return shell({ active: 'tim', title: tr('nav_team'), body, actions: `<button class="btn btn-o" type="button" data-act="edit-team">${ic('plus', 18, 2.2)} ${tr('team')}</button><button class="btn btn-p" type="button" data-act="add-member">${ic('plus', 18, 2.2)} ${tr('worker')}</button>`, mact: `<button class="ibtn dark" type="button" data-act="add-member" aria-label="${esc(tr('addWorker'))}">${ic('plus', 20, 2.2)}</button>` });
+}
+const EMP = ['full', 'part', 'season', 'contract', 'sub'];
+function profilePage(id) {
+  const m = M(id);
+  if (!m) return shell({ active: 'tim', title: tr('profile'), body: `<div class="card empty"><h3>${tr('profileNotFound')}</h3><a class="btn btn-o" href="#/tim">${tr('backToPeople')}</a></div>` });
+  const x = memStats(m), d = S.profiles[m.id] || {}, team = S.teams.find(t => t.id === m.team_id), em = dict('emp');
+  const mon = new Date(); mon.setDate(1); mon.setHours(0, 0, 0, 0);
+  const nMonth = x.done.filter(t => new Date(t.done_at) >= mon).length;
+  const digits = (m.phone || '').replace(/[^\d+]/g, '').replace(/^\+/, '');
+  const row = (l, v) => v ? `<div><dt>${l}</dt><dd>${v}</dd></div>` : '';
+  const lic = Array.isArray(d.lic) ? d.lic.filter(l => l && l.n) : [];
+  const licH = lic.map(l => { const exp = l.exp ? pd(l.exp) : null, days = exp ? Math.round((exp - today0()) / DAY) : null; const cls = days == null ? '' : days < 0 ? 'p-late' : days <= 30 ? 'p-rev' : 'p-done'; return `<div class="lic"><span class="lici">${ic('badge', 18)}</span><div class="grow"><b>${esc(l.n)}</b>${l.no ? `<div class="xs mut">${esc(l.no)}</div>` : ''}</div>${exp ? `<span class="pill ${cls}">${days < 0 ? tr('expired') : days <= 30 ? tr('expSoon') : tr('validTo', { d: fDate(l.exp) })}</span>` : ''}</div>`; }).join('');
+  const tags = a => (Array.isArray(a) ? a : []).filter(Boolean).map(t => `<span class="tag2">${esc(t)}</span>`).join('');
+  const personal = [row(tr('f_phone'), m.phone ? `<a href="tel:${esc(m.phone.replace(/[^\d+]/g, ''))}">${esc(m.phone)}</a>` : ''), row(tr('email'), d.email ? `<a href="mailto:${esc(d.email)}">${esc(d.email)}</a>` : ''), row(tr('f_birth'), d.birth ? fDate(d.birth) : ''), row(tr('address'), esc([d.address, d.city].filter(Boolean).join(', ')))].join('');
+  const job = [row(tr('f_position'), esc(m.position || '')), row(tr('col_team'), team ? esc(team.name) : ''), row(tr('role'), esc(roleName(m))), row(tr('f_emp'), d.emp ? esc(em[d.emp] || '') : ''), row(tr('f_since'), d.since ? fDate(d.since) : ''), row(tr('f_rate'), esc(d.rate || ''))].join('');
+  const gear = [row(tr('f_top'), esc(d.top || '')), row(tr('f_pants'), esc(d.pants || '')), row(tr('f_shoes'), esc(d.shoes || ''))].join('');
+  const ice = [row(tr('fullName'), esc(d.iceName || '')), row(tr('f_phone'), d.icePhone ? `<a href="tel:${esc(String(d.icePhone).replace(/[^\d+]/g, ''))}">${esc(d.icePhone)}</a>` : '')].join('');
+  const sec = (icn, h, inner) => inner ? `<section class="card psec"><h3>${ic(icn, 18)} ${h}</h3>${inner}</section>` : '';
+  const empty = !personal && !d.emp && !d.since && !lic.length && !(d.skills || []).length && !gear && !ice && !d.notes;
+  const recent = x.done.slice(0, 8).map(t => { const p = P(t.project_id); return `<a class="rw" href="#/projekti/${t.project_id}">${t.photo_path ? `<span class="th">${img(t.photo_path, '', 'th')}</span>` : `<span class="th thc">${ic('check', 20, 2.6)}</span>`}<div class="grow"><div class="b6 sm">${esc(t.title)}</div><div class="xs mut">${esc(p ? p.name : '')}, ${fDT(t.done_at)}</div></div>${p && gpsInfo(p, t) ? `<span class="gps ${gpsInfo(p, t).cls}">${ic('pin', 14, 2)}<span>${esc(gpsInfo(p, t).text)}</span></span>` : ''}</a>`; }).join('');
+  const projs = x.active.map(p => { const g = prog(p); return `<a class="ppj" href="#/projekti/${p.id}"><div class="sb"><b>${esc(p.name)}</b>${pill(p)}</div><div class="segl">${segs(p)}<span class="cnt">${g.done}/${g.total}</span></div><div class="xs mut">${p.address ? esc(p.address) + ', ' : ''}${tr('dueShort', { d: fDay(p.due_date) })}</div></a>`; }).join('');
+  const body = `<a class="back" href="#/tim">${ic('back', 16, 2.2)} ${tr('tab_people')}</a>
+    <section class="card phero st-${x.st}">
+      <label class="pav" title="${esc(tr('changePhoto'))}">${AV(m, 96)}<span class="pavc">${ic('cam', 18, 2)}</span><input type="file" accept="image/*" class="vh" data-act="avatar" data-m="${m.id}" aria-label="${esc(tr('changePhoto'))}"></label>
+      <div class="grow phi"><h2>${esc(m.name)}</h2><div class="mut">${esc([m.position, team && team.name, roleName(m)].filter(Boolean).join(' · '))}</div><div class="pst ${x.st}">${esc(stLabel(m, x))}</div></div>
+      <div class="pacts">${m.phone ? `<a class="btn btn-o" href="tel:${esc(m.phone.replace(/[^\d+]/g, ''))}">${ic('call', 17, 2)} ${tr('call')}</a>` : ''}${digits ? `<a class="btn btn-o" href="https://wa.me/${esc(digits)}" target="_blank" rel="noopener">${WA} WhatsApp</a>` : ''}${m.role !== 'owner' && m.active ? `<button class="btn btn-o" type="button" data-act="invite" data-m="${m.id}">${ic('link', 17)} ${tr('link')}</button>` : ''}<button class="btn btn-p" type="button" data-act="edit-profile" data-m="${m.id}">${ic('edit', 17)} ${tr('editProfile')}</button>${!(m.role === 'owner' && m.id !== S.me.id) ? `<button class="ibtn" type="button" data-act="edit-member" data-m="${m.id}" aria-label="${esc(tr('accessTeam'))}" title="${esc(tr('accessTeam'))}">${ic('team', 18)}</button>` : ''}</div>
+    </section>
+    <div class="pkpi"><div><b data-count="${x.active.length}">${x.active.length}</b><span>${tr('st_activeProj')}</span></div><div><b data-count="${nMonth}">${nMonth}</b><span>${tr('st_month')}</span></div><div><b data-count="${x.done.length}">${x.done.length}</b><span>${tr('st_total')}</span></div><div><b class="sm">${x.last ? fDT(x.last.done_at) : '—'}</b><span>${tr('st_last')}</span></div></div>
+    <div class="pcols"><div class="stack">
+      <section class="card psec"><h3>${ic('folder', 18)} ${tr('currentWork')}</h3>${projs || `<p class="xs mut">${tr('noAssignedProj')}</p>`}</section>
+      <section class="card psec"><h3>${ic('cam', 18)} ${tr('recentWork')}</h3>${recent || `<p class="xs mut">${tr('noRecent')}</p>`}</section>
+    </div><div class="stack">
+      ${empty ? `<button type="button" class="card pempty" data-act="edit-profile" data-m="${m.id}">${ic('user', 26, 1.8)}<b>${tr('completeProfile')}</b><span class="xs mut">${tr('completeProfileP')}</span></button>` : ''}
+      ${sec('user', tr('sec_personal'), personal && `<dl class="pdl">${personal}</dl>`)}
+      ${sec('bolt', tr('sec_job'), job && `<dl class="pdl">${job}</dl>`)}
+      ${sec('badge', tr('sec_quals'), (licH || (d.skills || []).length || (d.langs || []).length) && `${licH}${(d.skills || []).length ? `<div class="tgl"><span class="xs mut">${tr('sec_skills')}</span><div class="tgs">${tags(d.skills)}</div></div>` : ''}${(d.langs || []).length ? `<div class="tgl"><span class="xs mut">${tr('sec_langs')}</span><div class="tgs">${tags(d.langs)}</div></div>` : ''}`)}
+      ${sec('shirt', tr('sec_gear'), gear && `<dl class="pdl g3c">${gear}</dl>`)}
+      ${sec('heart', tr('sec_ice'), ice && `<dl class="pdl">${ice}</dl>`)}
+      ${sec('file', tr('sec_notes'), d.notes && `<p class="pnotes">${esc(d.notes)}</p>`)}
+    </div></div>`;
+  return shell({ active: 'tim', title: m.name, sub: esc(tr('profile')), body });
+}
+function profileForm(m) {
+  const P0 = ui.mp, d = P0.data, em = dict('emp');
+  const f = (k, l, type = 'text', ph = '') => `<div class="fld"><label for="mp_${k}">${l}</label><input id="mp_${k}" type="${type}" data-b="mp.data.${k}" value="${esc(d[k] || '')}" ${ph ? `placeholder="${esc(ph)}"` : ''}></div>`;
+  return `<form class="dlg" data-form="profile" data-m="${m.id}" novalidate><div class="row" style="gap:14px">${AV(m, 48)}<div><h2>${tr('editProfile')}</h2><div class="xs mut">${esc(m.name)}</div></div></div>
+    <fieldset class="pfs"><legend>${ic('user', 16)} ${tr('sec_personal')}</legend><div class="f3">
+      <div class="fld"><label for="mp_pos">${tr('f_position')}</label><input id="mp_pos" data-b="mp.position" value="${esc(P0.position)}" placeholder="${esc(tr('f_positionPh'))}" list="posl"><datalist id="posl">${dict('positions').map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
+      <div class="fld"><label for="mp_ph">${tr('f_phone')}</label><input id="mp_ph" type="tel" data-b="mp.phone" value="${esc(P0.phone)}" placeholder="+387 61 …"></div>
+      ${f('email', tr('email'), 'email')}${f('birth', tr('f_birth'), 'date')}${f('address', tr('address'))}${f('city', tr('f_city'))}</div></fieldset>
+    <fieldset class="pfs"><legend>${ic('bolt', 16)} ${tr('sec_job')}</legend><div class="f3">
+      <div class="fld"><label for="mp_emp">${tr('f_emp')}</label><select id="mp_emp" data-b="mp.data.emp"><option value="">—</option>${EMP.map(k => `<option value="${k}" ${d.emp === k ? 'selected' : ''}>${esc(em[k])}</option>`).join('')}</select></div>
+      ${f('since', tr('f_since'), 'date')}${f('rate', tr('f_rate'), 'text', tr('f_ratePh'))}</div></fieldset>
+    <fieldset class="pfs"><legend>${ic('badge', 16)} ${tr('sec_quals')}</legend><div id="mlic" class="licl">${licRows()}</div>
+      <div class="f2"><div class="fld"><label for="mp_sk">${tr('sec_skills')}</label><input id="mp_sk" data-b="mp.skills" value="${esc(P0.skills)}" placeholder="${esc(tr('f_skillsPh'))}"></div><div class="fld"><label for="mp_lg">${tr('sec_langs')}</label><input id="mp_lg" data-b="mp.langs" value="${esc(P0.langs)}" placeholder="${esc(tr('f_langsPh'))}"></div></div></fieldset>
+    <fieldset class="pfs"><legend>${ic('shirt', 16)} ${tr('sec_gear')}</legend><div class="f3">${f('top', tr('f_top'), 'text', 'L')}${f('pants', tr('f_pants'), 'text', '52')}${f('shoes', tr('f_shoes'), 'text', '43')}</div></fieldset>
+    <fieldset class="pfs"><legend>${ic('heart', 16)} ${tr('sec_ice')}</legend><div class="f2">${f('iceName', tr('fullName'))}${f('icePhone', tr('f_phone'), 'tel')}</div></fieldset>
+    <fieldset class="pfs"><legend>${ic('file', 16)} ${tr('sec_notes')}</legend><textarea class="inp" data-b="mp.data.notes" rows="3" aria-label="${esc(tr('sec_notes'))}">${esc(d.notes || '')}</textarea></fieldset>
+    <div class="err" role="alert"></div>
+    <div class="acts"><button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-p" type="submit">${tr('save')}</button></div></form>`;
+}
+const licRows = () => `${ui.mp.data.lic.map((l, i) => `<div class="licr"><input class="inp" data-b="mp.data.lic.${i}.n" value="${esc(l.n || '')}" placeholder="${esc(tr('f_lic'))}" aria-label="${esc(tr('f_lic'))}"><input class="inp" data-b="mp.data.lic.${i}.no" value="${esc(l.no || '')}" placeholder="${esc(tr('f_licNo'))}" aria-label="${esc(tr('f_licNo'))}"><label class="lexp"><span class="xs mut">${tr('f_licExp')}</span><input class="inp" type="date" data-b="mp.data.lic.${i}.exp" value="${esc(l.exp || '')}"></label><button type="button" class="ibtn" data-act="lic-del" data-i="${i}" aria-label="${esc(tr('remove'))}">${ic('x', 16, 2)}</button></div>`).join('')}<button type="button" class="chip" data-act="lic-add">${ic('plus', 14, 2.4)} ${tr('addLic')}</button>`;
+function openProfileForm(m) {
+  const d = JSON.parse(JSON.stringify(S.profiles[m.id] || {}));
+  d.lic = Array.isArray(d.lic) ? d.lic : [];
+  ui.mp = { id: m.id, position: m.position || '', phone: m.phone || '', skills: (d.skills || []).join(', '), langs: (d.langs || []).join(', '), data: d };
+  modal(profileForm(m), 'wide');
+}
+async function mountPeopleMap() {
+  const el = app.querySelector('[data-pmap]:not(.on)'); if (!el) return;
+  el.classList.add('on');
+  let L; try { L = await loadL(); } catch (_) { el.classList.add('fail'); return; }
+  if (!document.body.contains(el)) return;
+  const pins = JSON.parse(el.dataset.pmap);
+  const m = L.map(el, { scrollWheelZoom: false, zoomControl: true });
+  m.attributionControl.setPrefix(false);
+  L.tileLayer(TILE, { maxZoom: 19, attribution: ATTR }).addTo(m);
+  const pts = pins.map(([a, b, ini, name, proj]) => { L.marker([a, b], { icon: L.divIcon({ className: 'ppin', html: `<span>${esc(ini)}</span>`, iconSize: [36, 36], iconAnchor: [18, 18] }), title: name }).bindTooltip(`<b>${esc(name)}</b><br>${esc(proj)}`, { direction: 'top', offset: [0, -16] }).addTo(m); return [a, b]; });
+  if (pts.length === 1) m.setView(pts[0], 15); else m.fitBounds(L.latLngBounds(pts).pad(0.3), { maxZoom: 15 });
 }
 const inviteLink = tok => BASE + '#/poziv/' + tok;
 function invitePanel(m, tok) {
@@ -917,7 +1098,8 @@ function settingsPage() {
   const body = `<section class="card sec"><form class="stack" data-form="org" novalidate><h2 style="font-size:18px">${tr('company')}</h2>
       <div class="f2"><div class="fld"><label for="on">${tr('name')}</label><input id="on" name="name" value="${esc(S.org.name)}" ${owner ? '' : 'disabled'} required></div><div class="fld"><label for="oc">${tr('city')}</label><input id="oc" name="city" value="${esc(S.org.city || '')}" ${owner ? '' : 'disabled'}></div></div>
       <div class="fld"><label for="oi">${tr('industry')}</label><select id="oi" name="industry" ${owner ? '' : 'disabled'}>${IND_KEYS.map(i => `<option value="${i}" ${S.org.industry === i || S.org.industry === indName(i) ? 'selected' : ''}>${esc(indName(i))}</option>`).join('')}</select></div>
-      <div class="err" role="alert"></div>${owner ? `<div class="acts"><button class="btn btn-p" type="submit">${tr('save')}</button></div>` : ''}</form></section>
+      <div class="err" role="alert"></div>${owner ? `<div class="acts"><button class="btn btn-p" type="submit">${tr('save')}</button></div>` : ''}</form>
+      <div class="logoup"><div class="lgbox ${orgLogo() ? 'has' : ''}">${orgLogo() ? `<img src="${esc(orgLogo())}" alt="${esc(tr('logoH'))}">` : ic('upload', 26, 1.8)}</div><div class="grow"><div class="b6">${tr('logoH')}</div><p class="xs mut">${tr('logoP')}</p><div class="row" style="gap:8px;margin-top:10px"><label class="btn btn-o btn-s" for="logoin">${ic('upload', 16, 2)} ${S.org.logo_path ? tr('changeLogo') : tr('uploadLogo')}</label>${S.org.logo_path ? `<button class="btn btn-q btn-s" type="button" data-act="logo-del">${tr('removeLogo')}</button>` : ''}</div><input id="logoin" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="vh" data-act="logo"></div></div></section>
     <section class="card sec stack"><h2 style="font-size:18px">${tr('language')}</h2><div class="row">${langSel('wide')}</div><p class="xs mut">${tr('langNote')}</p></section>
     <section class="card sec stack intel-set"><div class="row" style="gap:14px">${INTEL(40, 'idle')}<div><h2 style="font-size:18px">Proov Intelligence</h2><p class="xs mut">${tr('intelSub')}</p></div></div>
       <ul class="ilist">${INTEL_FEATS.map(([k, i, on]) => `<li><span class="fi">${ic(i, 20)}</span><div class="grow"><div class="b6">${esc(intelF(k).t)}</div><div class="xs mut">${esc(intelF(k).p)}</div></div><span class="pill ${on ? 'p-done' : 'p-soon'}">${on ? tr('intelOn') : tr('intelSoon')}</span></li>`).join('')}</ul></section>
@@ -934,10 +1116,10 @@ function reportPage(id) {
   const st = [[tr('stamp_created'), p.created_at], [tr('stamp_started'), p.started_at], [tr('stamp_submittedL'), p.submitted_at], [tr('stamp_approved'), p.approved_at]];
   return `<div class="rep-wrap"><div class="rep-bar noprint"><a class="btn btn-o" href="#/projekti/${p.id}">${ic('back', 16, 2.2)} ${tr('back')}</a><div class="acts">${langSel()}<button class="btn btn-p" type="button" data-act="print">${ic('file', 18)} ${tr('downloadPdf')}</button></div></div>
   <article class="rep">${draft ? `<div class="draft">${tr('draft')}</div>` : ''}
-    <header class="rh"><div><div class="b6" style="font-size:18px">${esc(S.org.name)}</div><div class="xs mut">${esc(S.org.city || '')}</div></div><div class="xs mut">${tr('reportNo', { n: esc(p.id.slice(0, 8).toUpperCase()) })}<br>${fFull(new Date().toISOString())}</div></header>
+    <header class="rh"><div class="rhl">${orgLogo() ? `<img class="rlogo" src="${esc(orgLogo())}" alt="">` : ''}<div><div class="b6" style="font-size:18px">${esc(S.org.name)}</div><div class="xs mut">${esc(S.org.city || '')}</div></div></div><div class="xs mut">${tr('reportNo', { n: esc(p.id.slice(0, 8).toUpperCase()) })}<br>${fFull(new Date().toISOString())}</div></header>
     <h1>${tr('reportH')}</h1>
     <table class="ri"><tr><th>${tr('project')}</th><td>${esc(p.name)}</td><th>${tr('contractor')}</th><td>${esc(S.org.name)}</td></tr>
-      <tr><th>${tr('workType')}</th><td>${esc(p.scope || '—')}</td><th>${tr('col_team')}</th><td>${esc(teamName(p.team_id))}</td></tr>
+      <tr><th>${tr('workType')}</th><td>${esc(p.scope || '—')}</td><th>${tr('col_team')}</th><td>${esc(pmOf(p.id).length ? pmOf(p.id).map(memName).join(', ') : teamName(p.team_id))}</td></tr>
       <tr><th>${tr('address')}</th><td>${esc(p.address || '—')}</td><th>${tr('col_due')}</th><td>${fDate(p.due_date)}</td></tr>
       ${hasLoc(p) ? `<tr><th>${tr('location')}</th><td colspan="3">${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</td></tr>` : ''}</table>
     <h2>${tr('timeline')}</h2>
@@ -955,7 +1137,7 @@ function wHome() {
   const ord = { rework: 0, in_progress: 1, planned: 2, review: 3 };
   const list = S.projects.filter(p => p.status !== 'completed').sort((a, b) => ord[a.status] - ord[b.status] || a.due_date.localeCompare(b.due_date));
   const q = S.queue.length;
-  return `<div class="ws"><header class="wh"><div class="top"><div class="grow"><div class="ws2 row" style="gap:8px">${MARK(18, true)}${esc(S.org.name)}</div><h1>${tr('hello', { name: esc(S.me.name.split(' ')[0]) })}</h1></div>${langSel('dk')}<button class="ibtn dk" type="button" data-act="logout" aria-label="${esc(tr('logout'))}">${ic('logout', 20)}</button></div></header>
+  return `<div class="ws"><header class="wh"><div class="top"><div class="grow"><div class="ws2 row" style="gap:8px">${orgLogo() ? `<span class="wlogo"><img src="${esc(orgLogo())}" alt=""></span>` : MARK(18, true)}${esc(S.org.name)}</div><h1>${tr('hello', { name: esc(S.me.name.split(' ')[0]) })}</h1></div>${langSel('dk')}<button class="ibtn dk" type="button" data-act="logout" aria-label="${esc(tr('logout'))}">${ic('logout', 20)}</button></div></header>
     <div class="wb">${offBanner()}${q ? `<div class="banner b-amber">${ic('nosig')}<span>${trn('queuedN', q)}</span></div>` : ''}
     ${list.length ? list.map(p => { const g = prog(p); return `<a class="card wp" href="#/p/${p.id}"><div class="sb"><span class="nm">${esc(p.name)}</span>${pill(p)}</div>${p.address ? `<div class="xs mut" style="margin-top:-6px">${esc(p.address)}</div>` : ''}<div class="segl">${segs(p)}<span class="cnt">${g.done}/${g.total}</span></div><div class="xs mut">${tr('dueShort', { d: fDay(p.due_date) })}</div></a>`; }).join('') : `<div class="card empty"><div class="eico">${ic('folder', 24)}</div><h3>${tr('noProjects')}</h3><p>${tr('noProjectsW')}</p></div>`}
     </div><div class="row" style="justify-content:center;padding:6px 0 18px">${BYH()}</div></div>`;
@@ -987,7 +1169,7 @@ function wProject(id) {
   const fx = [ui.trFlash === p.id ? 'txa' : '', ui.trBusy === p.id ? 'txbusy' : ''].join(' ');
   const impCard = imp.length ? `<section class="card wimp"><div class="wimph">${ic('star', 16, 2.4)}<span>${tr('important')}</span></div>${imp.map(d => `<div class="wi">${d.l ? `<div class="wil tx">${esc(x(d.l))}</div>` : ''}<div class="tx">${linkify(x(d.v))}</div></div>`).join('')}</section>` : '';
   const siteCard = (hasLoc(p) || p.address) ? `<section class="card wsite">${hasLoc(p) ? `<div class="mmap" data-map data-lat="${p.lat}" data-lng="${p.lng}"></div>` : ''}<div class="wsr"><div class="grow"><div class="b6 sm">${esc(p.address || tr('location'))}</div>${hasLoc(p) ? `<div class="xs mut">${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</div>` : ''}</div><a class="btn btn-p" href="${esc(navUrl(p))}" target="_blank" rel="noopener">${ic('nav', 18, 2)} ${tr('navigate')}</a></div></section>` : '';
-  const meta = [[tr('col_team'), esc(teamName(p.team_id))], [tr('startDate'), fDate(p.start_date)], [tr('col_due'), fDate(p.due_date)]];
+  const meta = [[tr('col_team'), esc(pmOf(p.id).length ? pmOf(p.id).map(memName).join(', ') : teamName(p.team_id))], [tr('startDate'), fDate(p.start_date)], [tr('col_due'), fDate(p.due_date)]];
   if (p.scope) meta.push([tr('workType'), `<span class="tx">${esc(x(p.scope))}</span>`]);
   const info = `<details class="card wmore" ${ui.wopen ? 'open' : ''}><summary><span class="row" style="gap:10px">${ic('info', 18)}<b>${tr('projInfo')}</b></span>${ic('down', 18, 2)}</summary><dl class="dets">${meta.map(([l, v]) => `<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}${rest.map(d => `<div><dt class="tx">${esc(x(d.l) || '')}</dt><dd class="tx">${linkify(x(d.v))}</dd></div>`).join('')}</dl></details>`;
   return `<div class="ws"><header class="wh"><div class="top"><a class="ibtn dk" href="#/" aria-label="${esc(tr('back'))}">${ic('back', 20, 2.2)}</a><div class="grow"><h1>${esc(p.name)}</h1>${p.address ? `<div class="ws2">${esc(p.address)}</div>` : ''}</div></div>
@@ -1056,7 +1238,8 @@ function render() {
     else if (a === 'projekti') html = b ? projectPage(b) : projectsPage();
     else if (a === 'kalendar') html = calendarPage();
     else if (a === 'sabloni') html = b ? templateEditor(b === 'novi' ? null : b) : templatesPage();
-    else if (a === 'tim') html = teamPage();
+    else if (a === 'tim') html = b === 'ekipe' ? teamPage() : peoplePage();
+    else if (a === 'radnik' && b) html = profilePage(b);
     else if (a === 'postavke') html = settingsPage();
     else html = dashboard();
   } else {
@@ -1065,7 +1248,8 @@ function render() {
     else html = wHome();
   }
   app.innerHTML = `<div class="${changed ? 'view' : ''}">${html}</div>`;
-  mountMaps();
+  mountMaps(); mountPeopleMap();
+  if (ui.wq) filterPeople(ui.wq);
   if (ui.trFlash) ui.trFlash = null;
   if (changed) {
     ui.last = key; window.scrollTo(0, 0);
@@ -1076,6 +1260,7 @@ function render() {
   if (isLanding && changed) runLanding();
   else if (isLanding) app.querySelectorAll('.rv').forEach(x => x.classList.add('in'));
 }
+function filterPeople(q) { const k = q.trim().toLowerCase(); app.querySelectorAll('.pcard').forEach(c => { c.hidden = !!k && !c.dataset.name.includes(k); }); }
 function countUp() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   app.querySelectorAll('[data-count]').forEach(el => {
@@ -1211,6 +1396,12 @@ document.addEventListener('click', async e => {
       case 'pf-del': ui.pf.details.splice(+el.dataset.i, 1); pfRedraw(); break;
       case 'pf-add': ui.pf.details.push({ l: el.dataset.l || '', v: '', b: false }); pfRedraw(true); break;
       case 'tr': await toggleTr(el.dataset.p); break;
+      case 'pf-mode': { ui.pf.mode = el.dataset.v; dlg.querySelectorAll('[data-act=pf-mode]').forEach(b => b.setAttribute('aria-pressed', b === el)); dlg.querySelector('.pf-team').hidden = ui.pf.mode !== 'team'; dlg.querySelector('.pf-people').hidden = ui.pf.mode !== 'people'; break; }
+      case 'pfilter': ui.pfilter = el.dataset.v; render(); break;
+      case 'edit-profile': openProfileForm(M(el.dataset.m)); break;
+      case 'lic-add': ui.mp.data.lic.push({ n: '', no: '', exp: '' }); dlg.querySelector('#mlic').innerHTML = licRows(); { const ins = dlg.querySelectorAll('#mlic .licr input'); if (ins.length) ins[ins.length - 3].focus(); } break;
+      case 'lic-del': ui.mp.data.lic.splice(+el.dataset.i, 1); dlg.querySelector('#mlic').innerHTML = licRows(); break;
+      case 'logo-del': await rpc('set_org_logo', { p_org: S.me.org_id, p_path: null }); await refresh(); toast(tr('saved')); break;
       case 'del-project': modal(`<div class="dlg"><h2>${tr('delProjectQ')}</h2><p class="mut">${tr('delProjectP')}</p><div class="acts"><button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-r" type="button" data-act="del-project-yes" data-p="${el.dataset.p}">${tr('delete')}</button></div></div>`); break;
       case 'del-project-yes': { const { error } = await sb.from('projects').delete().eq('id', el.dataset.p); if (error) throw error; closeModal(); await refresh(); go('#/projekti'); toast(tr('projectDeleted')); break; }
       case 'approve': el.disabled = true; await approve(el.dataset.p); break;
@@ -1245,6 +1436,7 @@ document.addEventListener('click', async e => {
   } catch (err) { toast(errMsg(err)); if (el.disabled !== undefined) el.disabled = false; }
 });
 document.addEventListener('input', e => {
+  if (e.target.id === 'wq') { ui.wq = e.target.value; filterPeople(ui.wq); return; }
   const b = e.target.dataset && e.target.dataset.b; if (!b) return;
   const path = b.split('.'), root = path.shift();
   let o = ui[root]; while (path.length > 1) o = o[path.shift()];
@@ -1262,6 +1454,19 @@ document.addEventListener('change', async e => {
   if (el.dataset.act === 'lang') {
     LANG = el.value; localStorage.setItem('proov-lang', LANG); document.documentElement.lang = LANG;
     const y = window.scrollY; ui.last = null; render(); window.scrollTo(0, y); return;
+  }
+  if (el.dataset.act === 'pf-person') { const id = el.value, a = ui.pf.people; if (el.checked) { if (!a.includes(id)) a.push(id); } else a.splice(a.indexOf(id), 1); const n = dlg.querySelector('#ppn'); if (n) n.textContent = tr('pickedN', { n: a.length }); return; }
+  if (el.dataset.act === 'pteam') { ui.pteam = el.value; render(); return; }
+  if (el.dataset.act === 'avatar' && el.files && el.files[0]) {
+    const m = M(el.dataset.m);
+    try { const blob = await resizeImg(el.files[0], 400, 'image/jpeg', true); const path = `${m.org_id}/avatars/${m.id}/${Date.now()}.jpg`; await uploadMedia(path, blob, 'image/jpeg'); await rpc('set_member_avatar', { p_member: m.id, p_path: path }); await refresh(); toast(tr('photoUpdated')); }
+    catch (err) { toast(errMsg(err)); }
+    return;
+  }
+  if (el.dataset.act === 'logo' && el.files && el.files[0]) {
+    try { const blob = await resizeImg(el.files[0], 600, 'image/png', false); const path = `${S.me.org_id}/logo/${Date.now()}.png`; await uploadMedia(path, blob, 'image/png'); await rpc('set_org_logo', { p_org: S.me.org_id, p_path: path }); await refresh(); toast(tr('logoSaved')); }
+    catch (err) { toast(errMsg(err)); }
+    return;
   }
   if (el.dataset.act === 'tphoto') { ui.tpl.tasks[+el.dataset.i].photo = el.checked; ui.tplFocus = +el.dataset.i; render(); return; }
   if (el.dataset.act === 'pick') { ui.wiz.picks = [...app.querySelectorAll('[data-act=pick]:checked')].map(x => x.value); }
@@ -1285,12 +1490,16 @@ document.addEventListener('submit', async e => {
     if (k === 'new-project' || k === 'edit-project') {
       if (!v('name')) throw U('e_projName');
       if (v('due') < v('start')) throw new Error('projects_due_check');
+      if (ui.pf.mode === 'people' && !ui.pf.people.length) throw U('e_people');
+      const team = ui.pf.mode === 'team' ? (v('team') || null) : null, people = ui.pf.mode === 'people' ? ui.pf.people : [];
       if (k === 'new-project') {
-        const id = await rpc('create_project', { p_org: S.me.org_id, p_name: v('name'), p_address: v('address'), p_team: v('team') || null, p_template: v('template'), p_start: v('start'), p_due: v('due') });
+        const id = await rpc('create_project', { p_org: S.me.org_id, p_name: v('name'), p_address: v('address'), p_team: team, p_template: v('template'), p_start: v('start'), p_due: v('due') });
+        if (people.length) await rpc('set_project_people', { p_id: id, p_members: people });
         await rpc('set_project_site', { p_id: id, p_lat: ui.pf.lat, p_lng: ui.pf.lng, p_details: ui.pf.details.filter(d => d.v.trim()) });
         closeModal(); await refresh(); go('#/projekti/' + id); toast(tr('projectCreated'));
       } else {
-        await rpc('update_project', { p_id: f.dataset.p, p_name: v('name'), p_address: v('address'), p_team: v('team') || null, p_start: v('start'), p_due: v('due') });
+        await rpc('update_project', { p_id: f.dataset.p, p_name: v('name'), p_address: v('address'), p_team: team, p_start: v('start'), p_due: v('due') });
+        await rpc('set_project_people', { p_id: f.dataset.p, p_members: people });
         await rpc('set_project_site', { p_id: f.dataset.p, p_lat: ui.pf.lat, p_lng: ui.pf.lng, p_details: ui.pf.details.filter(d => d.v.trim()) });
         closeModal(); await refresh(); toast(tr('saved'));
       }
@@ -1325,6 +1534,15 @@ document.addEventListener('submit', async e => {
       const q = f.dataset.t ? sb.from('teams').update(row).eq('id', f.dataset.t) : sb.from('teams').insert(Object.assign({ org_id: S.me.org_id }, row));
       const { error } = await q; if (error) throw error;
       closeModal(); await refresh(); toast(tr('saved')); return;
+    }
+    if (k === 'profile') {
+      const P0 = ui.mp, d = Object.assign({}, P0.data);
+      const list = s => String(s || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean).slice(0, 30);
+      d.skills = list(P0.skills); d.langs = list(P0.langs);
+      d.lic = (d.lic || []).filter(l => l.n && l.n.trim()).map(l => ({ n: l.n.trim(), no: (l.no || '').trim(), exp: l.exp || '' }));
+      Object.keys(d).forEach(x => { if (d[x] === '' || d[x] == null) delete d[x]; });
+      await rpc('save_member_profile', { p_member: P0.id, p_position: P0.position, p_phone: P0.phone, p_data: d });
+      closeModal(); await refresh(); toast(tr('profileSaved')); return;
     }
     if (k === 'org') { await rpc('update_organization', { p_org: S.me.org_id, p_name: v('name'), p_industry: v('industry'), p_city: v('city') }); await refresh(); toast(tr('saved')); return; }
   } catch (err) {

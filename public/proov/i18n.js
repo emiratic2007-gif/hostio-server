@@ -684,3 +684,90 @@ it: {
   const w = { bs: "{d} od {t} gotovo", en: "{d} of {t} done", de: "{d} von {t} erledigt", fr: "{d} sur {t} faites", it: "{d} di {t} fatte" };
   for (const l in w) D[l].withPhoto = w[l];
 })(window.PROOV_I18N);
+
+/* v6: people, profiles, assignment, logo */
+(function (D) {
+  const T = {
+    bs: {
+      tab_people: "Radnici", tab_teams: "Ekipe", whoWorks: "Ko radi na projektu", assignTeam: "Cijela ekipa", assignPeople: "Odabrani ljudi", pickedN: "Odabrano: {n}", e_people: "Odaberi barem jednu osobu.", chosenPeople: "odabrani ljudi",
+      activeNow: "Na terenu", lastSeen: "Zadnji rad {t}", neverActive: "Još nije radio", noAssignedProj: "Nema dodijeljenih projekata",
+      tasksToday: { one: "{n} zadatak danas", few: "{n} zadatka danas", other: "{n} zadataka danas" }, whereToday: "Ko je gdje danas", onFieldN: { one: "{n} osoba na terenu", few: "{n} osobe na terenu", other: "{n} osoba na terenu" },
+      allPeople: "Svi", activeToday: "Aktivni danas", noAssign: "Bez projekta", allTeams: "Sve ekipe", searchPeople: "Traži po imenu",
+      profile: "Profil", profileNotFound: "Radnik nije pronađen.", backToPeople: "Nazad na radnike", changePhoto: "Promijeni fotografiju", call: "Pozovi", editProfile: "Uredi profil", accessTeam: "Pristup i ekipa",
+      st_activeProj: "Aktivni projekti", st_month: "Zadaci ovaj mjesec", st_total: "Ukupno zadataka", st_last: "Zadnja aktivnost", currentWork: "Trenutno radi na", recentWork: "Nedavni rad", noRecent: "Još nema urađenih zadataka.",
+      completeProfile: "Dopuni profil", completeProfileP: "Kontakt, licence, vještine, veličine opreme i hitni kontakt.",
+      sec_personal: "Lični podaci", sec_job: "Posao", sec_quals: "Licence i kvalifikacije", sec_skills: "Vještine", sec_langs: "Jezici", sec_gear: "Oprema i veličine", sec_ice: "Hitni kontakt", sec_notes: "Napomene",
+      f_phone: "Telefon", f_birth: "Datum rođenja", f_position: "Pozicija", f_positionPh: "Npr. Električar", f_emp: "Vrsta zaposlenja", f_since: "Zaposlen od", f_rate: "Satnica", f_ratePh: "Npr. 12 KM/h", f_city: "Grad",
+      f_lic: "Licenca ili certifikat", f_licNo: "Broj", f_licExp: "Važi do", addLic: "Dodaj licencu", f_skillsPh: "Odvoji zarezom, npr. KNX, zavarivanje", f_langsPh: "Odvoji zarezom, npr. njemački, engleski", f_top: "Majica / jakna", f_pants: "Hlače", f_shoes: "Obuća",
+      expired: "Istekla", expSoon: "Ističe uskoro", validTo: "do {d}", profileSaved: "Profil je sačuvan", photoUpdated: "Fotografija je promijenjena",
+      logoH: "Logo firme", logoP: "Prikazuje se u meniju, kod radnika i na PDF izvještaju. Najbolje PNG s prozirnom pozadinom.", uploadLogo: "Učitaj logo", changeLogo: "Promijeni logo", removeLogo: "Ukloni", logoSaved: "Logo je sačuvan",
+      emp: { full: "Stalno zaposlen", part: "Skraćeno radno vrijeme", season: "Sezonski", contract: "Ugovor o djelu", sub: "Podizvođač" },
+      positions: ["Električar", "Vodoinstalater", "Serviser klima uređaja", "Keramičar", "Fasader", "Moler", "Zidar", "Pomoćni radnik", "Poslovođa"]
+    },
+    en: {
+      tab_people: "People", tab_teams: "Teams", whoWorks: "Who works on the project", assignTeam: "Whole team", assignPeople: "Chosen people", pickedN: "Selected: {n}", e_people: "Choose at least one person.", chosenPeople: "chosen people",
+      activeNow: "On site", lastSeen: "Last work {t}", neverActive: "No work yet", noAssignedProj: "No assigned projects",
+      tasksToday: { one: "{n} task today", other: "{n} tasks today" }, whereToday: "Who is where today", onFieldN: { one: "{n} person in the field", other: "{n} people in the field" },
+      allPeople: "All", activeToday: "Active today", noAssign: "No project", allTeams: "All teams", searchPeople: "Search by name",
+      profile: "Profile", profileNotFound: "Person not found.", backToPeople: "Back to people", changePhoto: "Change photo", call: "Call", editProfile: "Edit profile", accessTeam: "Access and team",
+      st_activeProj: "Active projects", st_month: "Tasks this month", st_total: "Total tasks", st_last: "Last activity", currentWork: "Currently working on", recentWork: "Recent work", noRecent: "No completed tasks yet.",
+      completeProfile: "Complete the profile", completeProfileP: "Contact, licences, skills, gear sizes and emergency contact.",
+      sec_personal: "Personal details", sec_job: "Job", sec_quals: "Licences and qualifications", sec_skills: "Skills", sec_langs: "Languages", sec_gear: "Gear and sizes", sec_ice: "Emergency contact", sec_notes: "Notes",
+      f_phone: "Phone", f_birth: "Date of birth", f_position: "Position", f_positionPh: "E.g. Electrician", f_emp: "Employment type", f_since: "Employed since", f_rate: "Hourly rate", f_ratePh: "E.g. €15/h", f_city: "City",
+      f_lic: "Licence or certificate", f_licNo: "Number", f_licExp: "Valid until", addLic: "Add licence", f_skillsPh: "Separate with commas, e.g. KNX, welding", f_langsPh: "Separate with commas, e.g. German, English", f_top: "Shirt / jacket", f_pants: "Trousers", f_shoes: "Shoes",
+      expired: "Expired", expSoon: "Expires soon", validTo: "until {d}", profileSaved: "Profile saved", photoUpdated: "Photo updated",
+      logoH: "Company logo", logoP: "Shown in the menu, on the worker app and on the PDF report. A PNG with a transparent background works best.", uploadLogo: "Upload logo", changeLogo: "Change logo", removeLogo: "Remove", logoSaved: "Logo saved",
+      emp: { full: "Full-time", part: "Part-time", season: "Seasonal", contract: "Contract work", sub: "Subcontractor" },
+      positions: ["Electrician", "Plumber", "HVAC technician", "Tiler", "Facade installer", "Painter", "Mason", "Helper", "Site foreman"]
+    },
+    de: {
+      tab_people: "Mitarbeiter", tab_teams: "Teams", whoWorks: "Wer arbeitet am Projekt", assignTeam: "Ganzes Team", assignPeople: "Ausgewählte Personen", pickedN: "Ausgewählt: {n}", e_people: "Wählen Sie mindestens eine Person.", chosenPeople: "ausgewählte Personen",
+      activeNow: "Vor Ort", lastSeen: "Zuletzt gearbeitet {t}", neverActive: "Noch keine Arbeit", noAssignedProj: "Keine zugewiesenen Projekte",
+      tasksToday: { one: "{n} Aufgabe heute", other: "{n} Aufgaben heute" }, whereToday: "Wer ist heute wo", onFieldN: { one: "{n} Person im Einsatz", other: "{n} Personen im Einsatz" },
+      allPeople: "Alle", activeToday: "Heute aktiv", noAssign: "Ohne Projekt", allTeams: "Alle Teams", searchPeople: "Nach Namen suchen",
+      profile: "Profil", profileNotFound: "Mitarbeiter nicht gefunden.", backToPeople: "Zurück zu den Mitarbeitern", changePhoto: "Foto ändern", call: "Anrufen", editProfile: "Profil bearbeiten", accessTeam: "Zugriff und Team",
+      st_activeProj: "Aktive Projekte", st_month: "Aufgaben diesen Monat", st_total: "Aufgaben gesamt", st_last: "Letzte Aktivität", currentWork: "Arbeitet derzeit an", recentWork: "Letzte Arbeiten", noRecent: "Noch keine erledigten Aufgaben.",
+      completeProfile: "Profil vervollständigen", completeProfileP: "Kontakt, Nachweise, Fähigkeiten, Kleidergrößen und Notfallkontakt.",
+      sec_personal: "Persönliche Daten", sec_job: "Beschäftigung", sec_quals: "Nachweise und Qualifikationen", sec_skills: "Fähigkeiten", sec_langs: "Sprachen", sec_gear: "Ausrüstung und Größen", sec_ice: "Notfallkontakt", sec_notes: "Notizen",
+      f_phone: "Telefon", f_birth: "Geburtsdatum", f_position: "Position", f_positionPh: "Z. B. Elektriker", f_emp: "Beschäftigungsart", f_since: "Beschäftigt seit", f_rate: "Stundensatz", f_ratePh: "Z. B. 18 €/h", f_city: "Stadt",
+      f_lic: "Nachweis oder Zertifikat", f_licNo: "Nummer", f_licExp: "Gültig bis", addLic: "Nachweis hinzufügen", f_skillsPh: "Mit Komma trennen, z. B. KNX, Schweißen", f_langsPh: "Mit Komma trennen, z. B. Deutsch, Englisch", f_top: "Shirt / Jacke", f_pants: "Hose", f_shoes: "Schuhe",
+      expired: "Abgelaufen", expSoon: "Läuft bald ab", validTo: "bis {d}", profileSaved: "Profil gespeichert", photoUpdated: "Foto geändert",
+      logoH: "Firmenlogo", logoP: "Erscheint im Menü, in der Mitarbeiter-App und im PDF-Bericht. Am besten ein PNG mit transparentem Hintergrund.", uploadLogo: "Logo hochladen", changeLogo: "Logo ändern", removeLogo: "Entfernen", logoSaved: "Logo gespeichert",
+      emp: { full: "Vollzeit", part: "Teilzeit", season: "Saisonkraft", contract: "Werkvertrag", sub: "Subunternehmer" },
+      positions: ["Elektriker", "Installateur", "Kältetechniker", "Fliesenleger", "Fassadenbauer", "Maler", "Maurer", "Helfer", "Vorarbeiter"]
+    },
+    fr: {
+      tab_people: "Employés", tab_teams: "Équipes", whoWorks: "Qui travaille sur le projet", assignTeam: "Toute l’équipe", assignPeople: "Personnes choisies", pickedN: "Sélection : {n}", e_people: "Choisissez au moins une personne.", chosenPeople: "personnes choisies",
+      activeNow: "Sur le terrain", lastSeen: "Dernier travail {t}", neverActive: "Pas encore de travail", noAssignedProj: "Aucun projet attribué",
+      tasksToday: { one: "{n} tâche aujourd’hui", other: "{n} tâches aujourd’hui" }, whereToday: "Qui est où aujourd’hui", onFieldN: { one: "{n} personne sur le terrain", other: "{n} personnes sur le terrain" },
+      allPeople: "Tous", activeToday: "Actifs aujourd’hui", noAssign: "Sans projet", allTeams: "Toutes les équipes", searchPeople: "Rechercher par nom",
+      profile: "Profil", profileNotFound: "Employé introuvable.", backToPeople: "Retour aux employés", changePhoto: "Changer la photo", call: "Appeler", editProfile: "Modifier le profil", accessTeam: "Accès et équipe",
+      st_activeProj: "Projets actifs", st_month: "Tâches ce mois-ci", st_total: "Total des tâches", st_last: "Dernière activité", currentWork: "Travaille actuellement sur", recentWork: "Travaux récents", noRecent: "Aucune tâche terminée pour l’instant.",
+      completeProfile: "Compléter le profil", completeProfileP: "Contact, habilitations, compétences, tailles d’équipement et contact d’urgence.",
+      sec_personal: "Informations personnelles", sec_job: "Emploi", sec_quals: "Habilitations et qualifications", sec_skills: "Compétences", sec_langs: "Langues", sec_gear: "Équipement et tailles", sec_ice: "Contact d’urgence", sec_notes: "Remarques",
+      f_phone: "Téléphone", f_birth: "Date de naissance", f_position: "Poste", f_positionPh: "Ex. Électricien", f_emp: "Type de contrat", f_since: "Employé depuis", f_rate: "Taux horaire", f_ratePh: "Ex. 15 €/h", f_city: "Ville",
+      f_lic: "Habilitation ou certificat", f_licNo: "Numéro", f_licExp: "Valable jusqu’au", addLic: "Ajouter une habilitation", f_skillsPh: "Séparer par des virgules, ex. KNX, soudure", f_langsPh: "Séparer par des virgules, ex. allemand, anglais", f_top: "T-shirt / veste", f_pants: "Pantalon", f_shoes: "Chaussures",
+      expired: "Expirée", expSoon: "Expire bientôt", validTo: "jusqu’au {d}", profileSaved: "Profil enregistré", photoUpdated: "Photo modifiée",
+      logoH: "Logo de l’entreprise", logoP: "Affiché dans le menu, dans l’app des employés et sur le rapport PDF. Idéalement un PNG à fond transparent.", uploadLogo: "Importer le logo", changeLogo: "Changer le logo", removeLogo: "Retirer", logoSaved: "Logo enregistré",
+      emp: { full: "Temps plein", part: "Temps partiel", season: "Saisonnier", contract: "Contrat de prestation", sub: "Sous-traitant" },
+      positions: ["Électricien", "Plombier", "Technicien CVC", "Carreleur", "Façadier", "Peintre", "Maçon", "Aide", "Chef d’équipe"]
+    },
+    it: {
+      tab_people: "Dipendenti", tab_teams: "Squadre", whoWorks: "Chi lavora al progetto", assignTeam: "Tutta la squadra", assignPeople: "Persone scelte", pickedN: "Selezionati: {n}", e_people: "Scegli almeno una persona.", chosenPeople: "persone scelte",
+      activeNow: "In cantiere", lastSeen: "Ultimo lavoro {t}", neverActive: "Nessun lavoro ancora", noAssignedProj: "Nessun progetto assegnato",
+      tasksToday: { one: "{n} attività oggi", other: "{n} attività oggi" }, whereToday: "Chi è dove oggi", onFieldN: { one: "{n} persona sul campo", other: "{n} persone sul campo" },
+      allPeople: "Tutti", activeToday: "Attivi oggi", noAssign: "Senza progetto", allTeams: "Tutte le squadre", searchPeople: "Cerca per nome",
+      profile: "Profilo", profileNotFound: "Dipendente non trovato.", backToPeople: "Torna ai dipendenti", changePhoto: "Cambia foto", call: "Chiama", editProfile: "Modifica profilo", accessTeam: "Accesso e squadra",
+      st_activeProj: "Progetti attivi", st_month: "Attività questo mese", st_total: "Attività totali", st_last: "Ultima attività", currentWork: "Sta lavorando a", recentWork: "Lavori recenti", noRecent: "Nessuna attività completata.",
+      completeProfile: "Completa il profilo", completeProfileP: "Contatti, abilitazioni, competenze, taglie e contatto di emergenza.",
+      sec_personal: "Dati personali", sec_job: "Lavoro", sec_quals: "Abilitazioni e qualifiche", sec_skills: "Competenze", sec_langs: "Lingue", sec_gear: "Dotazione e taglie", sec_ice: "Contatto di emergenza", sec_notes: "Note",
+      f_phone: "Telefono", f_birth: "Data di nascita", f_position: "Mansione", f_positionPh: "Es. Elettricista", f_emp: "Tipo di contratto", f_since: "Assunto dal", f_rate: "Tariffa oraria", f_ratePh: "Es. 15 €/h", f_city: "Città",
+      f_lic: "Abilitazione o certificato", f_licNo: "Numero", f_licExp: "Valido fino al", addLic: "Aggiungi abilitazione", f_skillsPh: "Separa con virgole, es. KNX, saldatura", f_langsPh: "Separa con virgole, es. tedesco, inglese", f_top: "Maglia / giacca", f_pants: "Pantaloni", f_shoes: "Scarpe",
+      expired: "Scaduta", expSoon: "In scadenza", validTo: "fino al {d}", profileSaved: "Profilo salvato", photoUpdated: "Foto aggiornata",
+      logoH: "Logo aziendale", logoP: "Compare nel menu, nell’app dei dipendenti e nel report PDF. Meglio un PNG con sfondo trasparente.", uploadLogo: "Carica logo", changeLogo: "Cambia logo", removeLogo: "Rimuovi", logoSaved: "Logo salvato",
+      emp: { full: "Tempo pieno", part: "Part-time", season: "Stagionale", contract: "Contratto d’opera", sub: "Subappaltatore" },
+      positions: ["Elettricista", "Idraulico", "Tecnico climatizzazione", "Piastrellista", "Facciatista", "Pittore", "Muratore", "Aiutante", "Caposquadra"]
+    }
+  };
+  for (const l in T) Object.assign(D[l], T[l]);
+})(window.PROOV_I18N);
