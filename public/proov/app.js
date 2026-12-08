@@ -119,7 +119,7 @@ let irc = 0;
 const INTEL = (s = 20, cls = '') => { const id = 'irg' + (++irc); return `<svg class="iris ${cls}" aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24"><defs><linearGradient id="${id}" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7ED957"/><stop offset=".55" stop-color="#3CC8D8"/><stop offset="1" stop-color="#8E7BF2"/></linearGradient></defs><circle cx="12" cy="12" r="10.2" fill="none" stroke="url(#${id})" stroke-width="1.7"/><g class="ib"><path d="${IRIS}" fill="none" stroke="url(#${id})" stroke-width="1.5" stroke-linecap="round"/></g><circle class="ic0" cx="12" cy="12" r="1.5" fill="url(#${id})"/></svg>`; };
 const INTEL_FEATS = [['tr', 'globe', 1], ['q', 'cam', 1], ['chk', 'list', 0], ['ocr', 'scan', 0], ['sum', 'file', 0], ['risk', 'clock', 0]];
 const intelF = k => dict('intel')[k];
-const langSel = (cls = '') => `<label class="langsel ${cls}">${ic('globe', 16)}<select data-act="lang" aria-label="${esc(tr('language'))}">${LANGS.map(([k, n]) => `<option value="${k}" ${k === LANG ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
+const langSel = (cls = '') => `<label class="langsel ${cls}">${ic('globe', 16)}<span class="lcode" aria-hidden="true">${LANG.toUpperCase()}</span><select data-act="lang" aria-label="${esc(tr('language'))}">${LANGS.map(([k, n]) => `<option value="${k}" ${k === LANG ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
 
 /* ================= data ================= */
 const IND_KEYS = ['el', 'vo', 'kl', 'ke', 'fa', 'gr', 'ot'];
