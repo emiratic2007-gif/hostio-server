@@ -8,6 +8,28 @@ const sb = window.supabase.createClient(CFG.url, CFG.key, {
 });
 const app = document.getElementById('app');
 const BASE = location.origin + '/proov/';
+const D = window.PROOV_I18N;
+
+/* ================= i18n ================= */
+const LANGS = [['bs', 'Bosanski', 'bs-BA'], ['en', 'English', 'en-GB'], ['de', 'Deutsch', 'de-DE'], ['fr', 'Français', 'fr-FR'], ['it', 'Italiano', 'it-IT']];
+let LANG = (() => {
+  const s = localStorage.getItem('proov-lang'); if (s && D[s]) return s;
+  const n = (navigator.language || '').slice(0, 2).toLowerCase();
+  if (['hr', 'sr', 'sh', 'cn'].includes(n)) return 'bs';
+  return D[n] ? n : 'bs';
+})();
+document.documentElement.lang = LANG;
+const loc = () => LANGS.find(l => l[0] === LANG)[2];
+const fill = (s, v) => String(s).replace(/\{(\w+)\}/g, (_, x) => (v && v[x] != null) ? v[x] : '');
+const entry = k => (D[LANG] && D[LANG][k] != null) ? D[LANG][k] : D.bs[k];
+function tr(k, v) { const e = entry(k); if (e == null) return k; return fill(typeof e === 'object' ? e.other : e, v); }
+function trn(k, n, v) {
+  const e = entry(k); if (e == null) return k;
+  if (typeof e === 'string') return fill(e, Object.assign({ n }, v));
+  const c = new Intl.PluralRules(loc()).select(n);
+  return fill(e[c] != null ? e[c] : e.other, Object.assign({ n }, v));
+}
+const dict = k => (D[LANG] && D[LANG][k]) || D.bs[k];
 
 /* ================= helpers ================= */
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -17,22 +39,22 @@ const today0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
 const pd = s => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
 const isoD = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const addD = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
-const fDay = s => { const d = pd(s); return d.getDate() + '.' + (d.getMonth() + 1) + '.'; };
-const fT = ts => { const d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-const fDT = ts => { const d = new Date(ts); const t = today0(); if (sameDay(d, t)) return 'danas u ' + fT(ts); if (sameDay(d, addD(t, -1))) return 'jučer u ' + fT(ts); return d.getDate() + '.' + (d.getMonth() + 1) + '. u ' + fT(ts); };
-const fFull = ts => { const d = new Date(ts); return d.getDate() + '.' + (d.getMonth() + 1) + '.' + d.getFullYear() + '. u ' + fT(ts); };
-const DN = ['Ned', 'Pon', 'Uto', 'Sri', 'Čet', 'Pet', 'Sub'];
-const DL = ['Nedjelja', 'Ponedjeljak', 'Utorak', 'Srijeda', 'Četvrtak', 'Petak', 'Subota'];
-const MN = ['januar', 'februar', 'mart', 'april', 'maj', 'juni', 'juli', 'august', 'septembar', 'oktobar', 'novembar', 'decembar'];
-const longDate = d => DL[d.getDay()] + ', ' + d.getDate() + '. ' + MN[d.getMonth()];
-const pl = (n, a, b, c) => (n % 10 === 1 && n % 100 !== 11) ? a : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? b : c;
-const dur = ts => { const m = Math.max(1, Math.round((Date.now() - new Date(ts)) / 6e4)); if (m < 60) return m + ' min'; const h = Math.floor(m / 60); return h < 24 ? h + ' h' : Math.floor(h / 24) + ' ' + pl(Math.floor(h / 24), 'dan', 'dana', 'dana'); };
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const fmt = o => new Intl.DateTimeFormat(loc(), o);
+const fDay = s => fmt({ day: 'numeric', month: 'numeric' }).format(pd(s));
+const fDate = s => fmt({ day: 'numeric', month: 'numeric', year: 'numeric' }).format(pd(s));
+const fT = ts => fmt({ hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
+const fDT = ts => { const d = new Date(ts), t = today0(); if (sameDay(d, t)) return tr('todayAt', { t: fT(ts) }); if (sameDay(d, addD(t, -1))) return tr('yesterdayAt', { t: fT(ts) }); return tr('dateAt', { d: fDay(isoD(d)), t: fT(ts) }); };
+const fFull = ts => fmt({ day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
+const longDate = d => cap(fmt({ weekday: 'long', day: 'numeric', month: 'long' }).format(d));
+const dayHead = d => cap(fmt({ weekday: 'short', day: 'numeric' }).format(d));
+const dur = ts => { const m = Math.max(1, Math.round((Date.now() - new Date(ts)) / 6e4)); if (m < 60) return trn('durMin', m); const h = Math.floor(m / 60); return h < 24 ? trn('durH', h) : trn('durD', Math.floor(h / 24)); };
 const initials = s => String(s || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 const parts = () => location.hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean);
 const go = h => { if (location.hash === h) render(); else location.hash = h; };
 
-/* ================= icons ================= */
+/* ================= icons & brand ================= */
 const I = {
   grid: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -56,37 +78,34 @@ const I = {
   nosig: '<path d="M2 8.5a15 15 0 0 1 20 0"/><path d="M5.5 12a10 10 0 0 1 13 0"/><path d="M9 15.5a5 5 0 0 1 6 0"/><path d="M3 3l18 18"/>',
   logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/>',
   file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>',
-  img: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>'
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  phone: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+  dash: '<path d="M4 19V5M4 19h16"/><path d="M8 15l3-4 3 2 5-6"/>',
+  shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>'
 };
 const ic = (n, s = 20, w = 1.8) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
-const LOGO = '<span class="lw">proov</span><i>.</i>';
-const BYH = (dk) => `<a class="byh ${dk ? 'dk' : ''}" href="https://hostio.ba/" target="_blank" rel="noopener">product by <b>hostio<i>.</i></b></a>`;
+/* Logo mark: a viewfinder frame around a check. Photo proof in one sign. */
+const MARK = (s = 28, dk = false) => `<svg class="mark" aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="${dk ? '#1B3A2A' : '#0E2419'}"/><path class="mk-c" d="M8.5 12.5v-4h4M19.5 8.5h4v4M23.5 19.5v4h-4M12.5 23.5h-4v-4" fill="none" stroke="#7ED957" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path class="mk-k" d="M12 16.3l2.9 2.9 5.3-5.8" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const LOGO = (s = 26, dk = false) => `${MARK(Math.round(s * 1.08), dk)}<span class="lw">proov</span>`;
+const BYH = dk => `<a class="byh ${dk ? 'dk' : ''}" href="https://hostio.ba/" target="_blank" rel="noopener">${tr('productBy')} <b>hostio<i>.</i></b></a>`;
 const WA = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.6-.1 1.2z"/></svg>';
+const langSel = (cls = '') => `<label class="langsel ${cls}">${ic('globe', 16)}<select data-act="lang" aria-label="${esc(tr('language'))}">${LANGS.map(([k, n]) => `<option value="${k}" ${k === LANG ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
 
 /* ================= data ================= */
-const INDUSTRIES = ['Elektroinstalacije', 'Vodoinstalacije', 'Klima i grijanje', 'Keramika', 'Fasade', 'Građevina', 'Ostalo'];
+const IND_KEYS = ['el', 'vo', 'kl', 'ke', 'fa', 'gr', 'ot'];
+const indName = k => (dict('ind')[k]) || k || '';
 const STARTER = [
-  { k: 'el', ind: ['Elektroinstalacije'], name: 'Elektroinstalacije stana', scope: 'Elektroinstalacije', tasks: [['Razvod kablova', ['Trase kablova vidljive prije zatvaranja']], ['Kutije za prekidače i utičnice', []], ['Montaža razvodne table', ['Tabla sa otvorenim poklopcem', 'Čitljive oznake osigurača']], ['Uzemljenje', ['Spoj i oznaka kabla vidljivi']], ['Utičnice i prekidači', ['Poklopci montirani']], ['Rasvjeta', []], ['Zapisnik mjerenja izolacije', ['Cijeli zapisnik čitljiv', 'Potpis i pečat']]] },
-  { k: 'vo', ind: ['Vodoinstalacije', 'Građevina'], name: 'Vodovod i kanalizacija', scope: 'Vodoinstalacije', tasks: [['Razvod hladne i tople vode', ['Cijevi vidljive prije zatvaranja']], ['Odvodi i padovi', []], ['Tlačna proba', ['Manometar čitljiv']], ['Ventili i vodomjer', []], ['Sanitarije', []], ['Zatvaranje šliceva', []]] },
-  { k: 'kl', ind: ['Klima i grijanje'], name: 'Ugradnja klima uređaja', scope: 'Klima uređaji', tasks: [['Unutrašnja jedinica', ['Jedinica u libeli']], ['Vanjska jedinica', ['Nosači i vijci vidljivi']], ['Cijevi i izolacija', []], ['Odvod kondenzata', ['Pad odvoda vidljiv']], ['Probni rad i pritisak', ['Manometar čitljiv']], ['Čišćenje i predaja', []]] },
-  { k: 'ks', ind: ['Klima i grijanje'], name: 'Servis klime', scope: 'Servis', tasks: [['Stanje prije servisa', []], ['Čišćenje filtera', []], ['Provjera pritiska', ['Manometar čitljiv']], ['Zapisnik o servisu', ['Potpis klijenta']]] },
-  { k: 'kp', ind: ['Keramika', 'Građevina'], name: 'Kupatilo, keramika', scope: 'Keramika', tasks: [['Hidroizolacija', ['Uglovi i prodori vidljivi']], ['Podne pločice', []], ['Zidne pločice', []], ['Fugovanje', []], ['Sanitarije i silikon', []]] },
-  { k: 'fa', ind: ['Fasade', 'Građevina'], name: 'Fasada', scope: 'Fasada', tasks: [['Skela i zaštita', []], ['Termoizolacija', ['Tiplovi vidljivi']], ['Mrežica i ljepilo', []], ['Završni sloj', []], ['Okapnice i limarija', []], ['Čišćenje i predaja', []]] },
-  { k: 'ad', ind: ['Građevina'], name: 'Adaptacija prostora', scope: 'Adaptacija', tasks: [['Stanje prije radova', []], ['Rušenje i demontaža', []], ['Instalacije prije zatvaranja', []], ['Gipsani zidovi', []], ['Glet i krečenje', []], ['Podovi', []], ['Čišćenje i predaja', []]] },
-  { k: 'op', ind: ['*'], name: 'Opći radni nalog', scope: 'Opći radovi', tasks: [['Stanje prije rada', []], ['Izvedeni rad', []], ['Čišćenje i predaja', []]] }
+  { k: 'el', ind: ['el'] }, { k: 'vo', ind: ['vo', 'gr'] }, { k: 'kl', ind: ['kl'] }, { k: 'ks', ind: ['kl'] },
+  { k: 'kp', ind: ['ke', 'gr'] }, { k: 'fa', ind: ['fa', 'gr'] }, { k: 'ad', ind: ['gr'] }, { k: 'op', ind: ['*'] }
 ];
-const DEFAULT_CL = ['Cijeli rad je u kadru', 'Slika je oštra i svijetla'];
-const ST = { planned: ['Planirano', 'plan'], in_progress: ['U toku', 'prog'], review: ['Čeka provjeru', 'rev'], rework: ['Dorada', 'rew'], completed: ['Završeno', 'done'] };
-const ERR = {
-  forbidden: 'Nemaš dozvolu za ovo.', locked: 'Projekat je zaključan.', tasks_missing: 'Svi zadaci moraju imati fotografiju.',
-  not_in_review: 'Projekat nije predan na provjeru.', reason_required: 'Upiši šta treba popraviti.', tasks_required: 'Dodaj barem jedan zadatak.',
-  bad_template: 'Izaberi šablon.', template_empty: 'Šablon nema zadataka.', photo_missing: 'Fotografija nije stigla. Pokušaj ponovo.',
-  email_taken: 'Taj email već ima račun.', weak_password: 'Lozinka mora imati najmanje 8 znakova.', bad_email: 'Email nije ispravan.',
-  name_required: 'Upiši naziv.', invalid_link: 'Link više ne važi. Zatraži novi od poslodavca.', bad_token: 'Link nije ispravan.',
-  inactive: 'Tvoj pristup je isključen.', 'Invalid login credentials': 'Pogrešan email ili lozinka.', projects_due_check: 'Rok ne može biti prije početka.'
+const starter = k => dict('starter')[k];
+const ST = { planned: ['st_planned', 'plan'], in_progress: ['st_progress', 'prog'], review: ['st_review', 'rev'], rework: ['st_rework', 'rew'], completed: ['st_done', 'done'] };
+const errMsg = e => {
+  const m = String((e && (e.message || e.error)) || e || ''), E = dict('err');
+  for (const k in E) if (m.includes(k)) return E[k];
+  if (/check constraint/i.test(m)) return E.check; if (/fetch|network/i.test(m)) return E.network; return E.generic;
 };
-const U = m => Object.assign(new Error(m), { user: true });
-const errMsg = e => { const m = String((e && (e.message || e.error)) || e || ''); for (const k in ERR) if (m.includes(k)) return ERR[k]; if (/check constraint/i.test(m)) return 'Provjeri unesene podatke.'; if (/fetch|network/i.test(m)) return 'Nema veze s internetom.'; return 'Nešto nije uspjelo. Pokušaj ponovo.'; };
+const U = k => Object.assign(new Error(tr(k)), { user: true });
 
 /* ================= state ================= */
 const S = { session: null, me: null, org: null, teams: [], members: [], invites: {}, templates: [], projects: [], tasks: [], events: [], queue: [], loaded: false, booting: true };
@@ -94,8 +113,7 @@ const ui = { last: null, wiz: null, filter: 'all', ptab: 'active', week: 0, reje
 let tasksBy = {};
 const isMgr = () => !!S.me && (S.me.role === 'owner' || S.me.role === 'manager');
 const P = id => S.projects.find(p => p.id === id);
-const teamName = id => { const t = S.teams.find(x => x.id === id); return t ? t.name : 'Bez ekipe'; };
-const teamOf = id => S.teams.find(x => x.id === id);
+const teamName = id => { const t = S.teams.find(x => x.id === id); return t ? t.name : tr('noTeam'); };
 const memName = id => { const m = S.members.find(x => x.id === id); return m ? m.name : ''; };
 const tasksOf = pid => tasksBy[pid] || [];
 const qItem = tid => S.queue.find(q => q.taskId === tid);
@@ -106,14 +124,27 @@ function prog(p) {
   return g;
 }
 const isLate = p => p.status !== 'completed' && pd(p.due_date) < today0();
-const daysLate = p => { const n = Math.round((today0() - pd(p.due_date)) / DAY); return n + ' ' + pl(n, 'dan', 'dana', 'dana'); };
-const pill = p => `<span class="pills"><span class="pill p-${ST[p.status][1]}">${ST[p.status][0]}</span>${isLate(p) && p.status !== 'review' ? '<span class="pill p-late">Kasni</span>' : ''}</span>`;
+const lateDays = p => Math.round((today0() - pd(p.due_date)) / DAY);
+const pill = p => `<span class="pills"><span class="pill p-${ST[p.status][1]}">${tr(ST[p.status][0])}</span>${isLate(p) && p.status !== 'review' ? `<span class="pill p-late">${tr('late')}</span>` : ''}</span>`;
 const SORD = { done: 0, rejected: 1, pending: 2, todo: 3 };
 function segs(p) {
   const ts = tasksOf(p.id), g = prog(p);
-  return `<div class="seg" role="img" aria-label="${g.done} od ${g.total} zadataka s fotografijom">${ts.map(tStatus).sort((a, b) => SORD[a] - SORD[b]).map(s => `<i class="s-${s}"></i>`).join('')}</div>`;
+  return `<div class="seg" role="img" aria-label="${esc(tr('segAria', { d: g.done, t: g.total }))}">${ts.map(tStatus).sort((a, b) => SORD[a] - SORD[b]).map(s => `<i class="s-${s}"></i>`).join('')}</div>`;
 }
 const tone = p => p.status === 'completed' ? 'done' : p.status === 'review' ? 'rev' : (p.status === 'rework' || isLate(p)) ? 'bad' : p.status === 'planned' ? 'plan' : 'prog';
+const fresh = ts => ts && (Date.now() - new Date(ts)) < 8000;
+function evText(e) {
+  const m = e.meta || {}, who = memName(e.member_id) || '';
+  switch (e.kind) {
+    case 'photo': return m.task ? tr('ev_photo', { who, task: m.task }) : e.text;
+    case 'submit': return tr('ev_submit', { who });
+    case 'reject': return m.task ? tr('ev_reject', { task: m.task, reason: m.reason || '' }) : e.text;
+    case 'approve': return tr('ev_approve', { who });
+    case 'create': return e.project_id ? tr('ev_create_p', { who }) : tr('ev_create_o', { who });
+    case 'extend': return m.due ? tr('ev_extend', { due: fDay(m.due) }) : e.text;
+    default: return e.text;
+  }
+}
 
 /* ================= photos ================= */
 const urls = {}, localUrls = {}, needUrls = new Set();
@@ -123,7 +154,7 @@ function photoUrl(path) {
   if (localUrls[path]) return localUrls[path];
   const c = urls[path];
   if (c && c.exp > Date.now()) return c.u;
-  if (!c || c.exp <= Date.now()) { needUrls.add(path); clearTimeout(urlT); urlT = setTimeout(fetchUrls, 20); }
+  needUrls.add(path); clearTimeout(urlT); urlT = setTimeout(fetchUrls, 20);
   return null;
 }
 async function fetchUrls() {
@@ -135,7 +166,7 @@ async function fetchUrls() {
   (data || []).forEach(d => { if (d.signedUrl && d.path) { urls[d.path] = { u: d.signedUrl, exp: Date.now() + 3500e3 }; got = true; } });
   if (got) softRender();
 }
-const img = (path, alt = '', cls = '') => { const u = photoUrl(path); return u ? `<img src="${esc(u)}" alt="${esc(alt)}" class="${cls}" loading="lazy">` : `<span class="shimmer"></span>`; };
+const img = (path, alt = '', cls = '') => { const u = photoUrl(path); return u ? `<img src="${esc(u)}" alt="${esc(alt)}" class="${cls}" loading="lazy" onload="this.classList.add('ld')">` : `<span class="shimmer"></span>`; };
 
 /* ================= offline queue (IndexedDB) ================= */
 const DB = {
@@ -163,12 +194,12 @@ async function flushQueue() {
   try {
     for (const it of [...S.queue]) {
       try { await uploadItem(it); n++; }
-      catch (e) { if (netErr(e)) break; toast(`„${it.title}“ nije poslano: ${errMsg(e)}`); }
+      catch (e) { if (netErr(e)) break; toast(tr('notSent', { task: it.title, err: errMsg(e) })); }
       await DB.del(it.id).catch(() => {});
       S.queue = S.queue.filter(x => x.id !== it.id);
     }
   } finally { flushing = false; }
-  if (n) { toast(`Poslano ${n} ${pl(n, 'fotografija', 'fotografije', 'fotografija')}`); await refresh(); }
+  if (n) { toast(trn('sentN', n)); await refresh(); }
 }
 
 /* ================= camera ================= */
@@ -182,8 +213,8 @@ function quality(c) {
   let s1 = 0, s2 = 0, n = 0;
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, l = 4 * gr[i] - gr[i - 1] - gr[i + 1] - gr[i - w] - gr[i + w]; s1 += l; s2 += l * l; n++; }
   const out = [];
-  if (sum / (w * h) < 45) out.push('Slika je pretamna');
-  if (n && s2 / n - (s1 / n) ** 2 < 12) out.push('Slika je možda mutna');
+  if (sum / (w * h) < 45) out.push('qDark');
+  if (n && s2 / n - (s1 / n) ** 2 < 12) out.push('qBlur');
   return out;
 }
 async function compress(file) {
@@ -194,7 +225,7 @@ async function compress(file) {
     const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
     c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
     const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .74));
-    return { blob, src: URL.createObjectURL(blob), issues: quality(c), size: blob.size, orig: file.size };
+    return { blob, src: URL.createObjectURL(blob), issues: quality(c) };
   } finally { URL.revokeObjectURL(url); }
 }
 
@@ -252,7 +283,7 @@ let toastT;
 function toast(msg, href, label) {
   let el = document.getElementById('toast');
   if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
-  el.innerHTML = `<span>${esc(msg)}</span>` + (href ? `<a href="${href}">${esc(label)}</a>` : '');
+  el.innerHTML = `${MARK(20)}<span>${esc(msg)}</span>` + (href ? `<a href="${href}">${esc(label)}</a>` : '');
   el.classList.add('show'); clearTimeout(toastT);
   toastT = setTimeout(() => el.classList.remove('show'), href ? 6500 : 3200);
 }
@@ -262,7 +293,7 @@ let dirty = false;
 function modal(html, cls = '') {
   dlg.className = cls; dlg.innerHTML = html;
   if (!dlg.open) dlg.showModal();
-  const f = dlg.querySelector('[autofocus],input:not([type=hidden]):not([type=checkbox]),textarea');
+  const f = dlg.querySelector('[autofocus],input:not([type=hidden]):not([type=checkbox]):not([type=radio]),textarea');
   if (f) setTimeout(() => f.focus(), 40);
 }
 const closeModal = () => { if (dlg.open) dlg.close(); };
@@ -276,223 +307,250 @@ function softRender() {
 function busy(form, on) {
   const b = form && form.querySelector('[type=submit]');
   if (!b) return;
-  if (on) { b.dataset.t = b.innerHTML; b.disabled = true; b.innerHTML = '<span class="spin" style="width:18px;height:18px;border-width:2px;border-top-color:currentColor"></span>'; }
+  if (on) { b.dataset.t = b.innerHTML; b.disabled = true; b.innerHTML = '<span class="spin sm"></span>'; }
   else if (b.dataset.t) { b.disabled = false; b.innerHTML = b.dataset.t; }
 }
 const setErr = (form, msg) => { const e = form.querySelector('.err'); if (e) e.textContent = msg || ''; };
 
-/* ================= public pages ================= */
+/* ================= landing ================= */
 function landing() {
-  const tasks = ['Razvod kablova', 'Montaža razvodne table', 'Zapisnik mjerenja'];
+  const L = dict('land');
+  const demoTasks = L.demoTasks;
+  const step = (n, title, text, art) => `<article class="stp rv"><div class="art">${art}</div><div class="stx"><span class="sn">${n}</span><h3>${title}</h3><p>${text}</p></div></article>`;
+  const art1 = `<div class="il il1"><div class="ilc"><div class="ilh"><b>${esc(L.ex_tpl)}</b><span>${L.ex_tasks.length}</span></div>${L.ex_tasks.map((x, i) => `<div class="ilr" style="--d:${i}"><i></i>${esc(x)}</div>`).join('')}</div><div class="ilcal"><span>${esc(L.ex_team)}</span><div><i></i></div></div></div>`;
+  const art2 = `<div class="il il2"><div class="phone"><div class="scene"><span class="tile"></span><span class="tile"></span><span class="tile"></span><span class="tile"></span><span class="tile"></span><span class="tile"></span></div><svg class="vf" viewBox="0 0 100 100" aria-hidden="true"><path d="M10 26V10h16M74 10h16v16M90 74v16H74M26 90H10V74" fill="none" stroke="#7ED957" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="flash"></span><div class="pcap"><span class="pok">${ic('check', 14, 3)}</span>${esc(L.ex_task)}</div></div></div>`;
+  const art3 = `<div class="il il3"><div class="ilc"><div class="ilh"><b>${esc(L.ex_proj)}</b><span class="pill p-done">${esc(tr('st_done'))}</span></div><div class="ith"><i></i><i></i><i></i><i></i></div><div class="seg"><i class="s-done"></i><i class="s-done"></i><i class="s-done"></i><i class="s-done"></i><i class="s-done"></i></div></div><div class="pdf">${ic('file', 22)}<span>PDF</span></div><span class="stamp">${ic('check', 18, 3)}${esc(L.ex_ok)}</span></div>`;
+  const feats = [['dash', L.f1t, L.f1], ['cal', L.f2t, L.f2], ['list', L.f3t, L.f3], ['nosig', L.f4t, L.f4], ['file', L.f5t, L.f5], ['shield', L.f6t, L.f6]];
   return `<div class="pub">
-  <header class="pub-top"><a class="logo" href="#/">${LOGO}</a><a class="btn btn-o" href="#/prijava">Prijava</a></header>
-  <main class="hero">
-    <div>
-      <h1>Posao je gotov kad postoji dokaz.</h1>
-      <p class="lead">Projekti, raspored i foto-dokaz za terenske ekipe. Projekat se ne može zatvoriti dok svaki zadatak nema fotografiju.</p>
-      <div class="acts"><a class="btn btn-p btn-lg" href="#/start">Registruj firmu</a><a class="btn btn-q btn-lg" href="#/prijava">Imam račun</a></div>
+  <header class="pub-top"><a class="logo" href="#/" aria-label="Proov">${LOGO()}</a><div class="acts">${langSel()}<a class="btn btn-o" href="#/prijava">${tr('login')}</a></div></header>
+  <main>
+  <section class="hero">
+    <div class="hc">
+      <h1>${esc(L.h1)}</h1>
+      <p class="lead">${esc(L.lead)}</p>
+      <div class="acts"><button class="btn btn-p btn-lg" type="button" data-act="scroll" data-to="how">${esc(L.cta_how)} ${ic('down', 18, 2.2)}</button><a class="btn btn-q btn-lg" href="#/start">${tr('registerCompany')}</a></div>
+      <ul class="facts">${[['phone', L.fact1], ['nosig', L.fact2], ['file', L.fact3]].map(([i, x]) => `<li>${ic(i, 18)}<span>${esc(x)}</span></li>`).join('')}</ul>
     </div>
     <div class="demo" aria-hidden="true">
-      <div class="sb"><div><div class="dt">Stan 7, elektroinstalacije</div><div style="color:#8FA398;font-size:14px;margin-top:2px">Ekipa A</div></div><div class="dt" id="dcnt" style="color:var(--green-b)">5/8</div></div>
+      <div class="sb"><div><div class="dt">${esc(L.demo_title)}</div><div class="dsub">${esc(L.ex_team)}</div></div><div class="dt dc" id="dcnt">5/8</div></div>
       <div class="seg" id="dseg">${Array.from({ length: 8 }, (_, i) => `<i class="${i < 5 ? 'on' : ''}"></i>`).join('')}</div>
-      <div class="dl">${tasks.map(t => `<div class="di"><span class="ck">${ic('check', 14, 3)}</span>${t}</div>`).join('')}</div>
-      <div class="lockb" id="dlock">${ic('lock', 18, 2)} Završi projekat</div>
+      <div class="dl">${demoTasks.map(x => `<div class="di"><span class="ck">${ic('check', 14, 3)}</span>${esc(x)}</div>`).join('')}</div>
+      <div class="lockb" id="dlock">${ic('lock', 18, 2)} ${esc(L.demo_lock)}</div>
     </div>
+  </section>
+  <section class="sec2" id="how"><div class="s2h rv"><h2>${esc(L.how_h)}</h2><p>${esc(L.how_p)}</p></div>
+    <div class="steps3">${step(1, esc(L.s1t), esc(L.s1), art1)}${step(2, esc(L.s2t), esc(L.s2), art2)}${step(3, esc(L.s3t), esc(L.s3), art3)}</div></section>
+  <section class="sec2"><div class="s2h rv"><h2>${esc(L.feat_h)}</h2></div>
+    <div class="feat">${feats.map(([i, h, p], n) => `<div class="ft rv" style="--d:${n % 3}"><span class="fi">${ic(i, 22)}</span><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join('')}</div></section>
+  <section class="sec2 who rv"><div class="s2h"><h2>${esc(L.who_h)}</h2><p>${esc(L.who_p)}</p></div>
+    <div class="chips">${IND_KEYS.filter(k => k !== 'ot').map(k => `<span class="chip st">${esc(indName(k))}</span>`).join('')}</div></section>
+  <section class="cta2 rv"><div>${MARK(40, true)}<h2>${esc(L.end_h)}</h2><p>${esc(L.end_p)}</p></div><a class="btn btn-g btn-lg" href="#/start">${tr('registerCompany')}</a></section>
   </main>
-  <footer class="pub-foot"><span>Proov</span>${BYH()}</footer></div>`;
+  <footer class="pub-foot"><span class="row" style="gap:8px">${MARK(18)}<span>Proov</span></span>${BYH()}</footer></div>`;
 }
-let demoT;
-function runDemo() {
+let demoT, revObs;
+function runLanding() {
   clearTimeout(demoT);
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const rv = app.querySelectorAll('.rv');
+  if (reduce || !('IntersectionObserver' in window)) rv.forEach(x => x.classList.add('in'));
+  else {
+    if (revObs) revObs.disconnect();
+    revObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); revObs.unobserve(e.target); } }), { threshold: .2, rootMargin: '0px 0px -40px 0px' });
+    rv.forEach(x => revObs.observe(x));
+  }
+  if (reduce) return;
   let n = 5;
   const step = () => {
     const seg = document.getElementById('dseg'); if (!seg) return;
     if (n < 8) {
       seg.children[n].classList.add('on'); document.querySelectorAll('.demo .di')[n - 5].classList.add('on');
       n++; document.getElementById('dcnt').textContent = n + '/8';
-      if (n === 8) { const l = document.getElementById('dlock'); l.classList.add('go'); l.innerHTML = ic('check', 18, 2.6) + ' Predaj projekat'; }
+      if (n === 8) { const l = document.getElementById('dlock'); l.classList.add('go'); l.innerHTML = ic('check', 18, 2.6) + ' ' + esc(dict('land').demo_go); }
       demoT = setTimeout(step, 900);
     }
   };
   demoT = setTimeout(step, 1100);
 }
+
+/* ================= auth pages ================= */
 function sideHtml(cur) {
-  const steps = ['Tvoj račun', 'Firma', 'Ekipe', 'Šabloni'];
-  return `<aside class="side"><a class="logo dk" href="#/">${LOGO}</a>
-    ${cur ? `<ol class="steps">${steps.map((s, i) => `<li class="${i + 1 < cur ? 'done' : i + 1 === cur ? 'cur' : ''}"><span class="n">${i + 1 < cur ? ic('check', 14, 3) : i + 1}</span>${s}</li>`).join('')}</ol>` : ''}
-    <div class="grow"></div><p class="quote">Posao je gotov kad postoji dokaz.</p>${BYH(true)}</aside>`;
+  const steps = [tr('w_s1'), tr('w_s2'), tr('w_s3'), tr('w_s4')];
+  return `<aside class="side"><a class="logo dk" href="#/" aria-label="Proov">${LOGO(26, true)}</a>
+    ${cur ? `<ol class="steps">${steps.map((s, i) => `<li class="${i + 1 < cur ? 'done' : i + 1 === cur ? 'cur' : ''}"><span class="n">${i + 1 < cur ? ic('check', 14, 3) : i + 1}</span>${esc(s)}</li>`).join('')}</ol>` : ''}
+    <div class="grow"></div><p class="quote">${esc(tr('quote'))}</p>${BYH(true)}</aside>`;
 }
+const formTop = () => `<div class="ftop"><a class="logo mlogo" href="#/" aria-label="Proov">${LOGO(24)}</a>${langSel()}</div>`;
 function login() {
-  return `<div class="split">${sideHtml(0)}<div class="formwrap"><form class="form" data-form="login" novalidate>
-    <a class="logo mlogo" href="#/">${LOGO}</a>
-    <h1>Prijava</h1>
-    <div class="fld"><label for="le">Email</label><input id="le" name="email" type="email" autocomplete="email" required></div>
-    <div class="fld"><label for="lp">Lozinka</label><input id="lp" name="password" type="password" autocomplete="current-password" required></div>
+  return `<div class="split">${sideHtml(0)}<div class="formwrap"><form class="form" data-form="login" novalidate>${formTop()}
+    <h1>${tr('login')}</h1>
+    <div class="fld"><label for="le">${tr('email')}</label><input id="le" name="email" type="email" autocomplete="email" required></div>
+    <div class="fld"><label for="lp">${tr('password')}</label><input id="lp" name="password" type="password" autocomplete="current-password" required></div>
     <div class="err" role="alert"></div>
-    <button class="btn btn-p btn-lg btn-w" type="submit">Prijavi se</button>
-    <p class="foot">Nemaš račun? <a href="#/start">Registruj firmu</a></p>
-    <p class="hint" style="text-align:center">Radnici se prijavljuju preko linka koji dobiju od poslodavca.</p>
+    <button class="btn btn-p btn-lg btn-w" type="submit">${tr('loginBtn')}</button>
+    <p class="foot">${tr('noAccount')} <a href="#/start">${tr('registerCompany')}</a></p>
+    <p class="hint" style="text-align:center">${tr('workersViaLink')}</p>
   </form></div></div>`;
 }
 function wizard() {
   const w = ui.wiz, st = w.step;
   const ms = `<div class="mstep" aria-hidden="true">${[1, 2, 3, 4].map(i => `<i class="${i <= st ? 'on' : ''}"></i>`).join('')}</div>`;
   let b;
-  if (st === 1) b = `<h1>Registruj firmu</h1>
-    <div class="fld"><label for="w1n">Ime i prezime</label><input id="w1n" name="name" autocomplete="name" required value="${esc(w.name || '')}"></div>
-    <div class="fld"><label for="w1e">Email</label><input id="w1e" name="email" type="email" autocomplete="email" required value="${esc(w.email || '')}"></div>
-    <div class="fld"><label for="w1p">Lozinka</label><input id="w1p" name="password" type="password" autocomplete="new-password" minlength="8" required><span class="hint">Najmanje 8 znakova</span></div>
+  if (st === 1) b = `<h1>${tr('registerCompany')}</h1>
+    <div class="fld"><label for="w1n">${tr('fullName')}</label><input id="w1n" name="name" autocomplete="name" required value="${esc(w.name || '')}"></div>
+    <div class="fld"><label for="w1e">${tr('email')}</label><input id="w1e" name="email" type="email" autocomplete="email" required value="${esc(w.email || '')}"></div>
+    <div class="fld"><label for="w1p">${tr('password')}</label><input id="w1p" name="password" type="password" autocomplete="new-password" minlength="8" required><span class="hint">${tr('pwHint')}</span></div>
     <div class="err" role="alert"></div>
-    <button class="btn btn-p btn-lg btn-w" type="submit">Nastavi</button>
-    <p class="foot">Već imaš račun? <a href="#/prijava">Prijavi se</a></p>`;
-  else if (st === 2) b = `<h1>Tvoja firma</h1>
-    <div class="fld"><label for="w2n">Naziv firme</label><input id="w2n" name="org" autocomplete="organization" required value="${esc(w.org || '')}"></div>
-    <div class="fld"><span class="lbl" id="indl">Djelatnost</span><div class="chips" role="group" aria-labelledby="indl">${INDUSTRIES.map(i => `<button type="button" class="chip" data-act="ind" data-v="${esc(i)}" aria-pressed="${w.industry === i}">${esc(i)}</button>`).join('')}</div></div>
-    <div class="fld"><label for="w2c">Grad</label><input id="w2c" name="city" autocomplete="address-level2" value="${esc(w.city || '')}"></div>
+    <button class="btn btn-p btn-lg btn-w" type="submit">${tr('continue')}</button>
+    <p class="foot">${tr('haveAccount')} <a href="#/prijava">${tr('loginBtn')}</a></p>`;
+  else if (st === 2) b = `<h1>${tr('w2h')}</h1>
+    <div class="fld"><label for="w2n">${tr('companyName')}</label><input id="w2n" name="org" autocomplete="organization" required value="${esc(w.org || '')}"></div>
+    <div class="fld"><span class="lbl" id="indl">${tr('industry')}</span><div class="chips" role="group" aria-labelledby="indl">${IND_KEYS.map(i => `<button type="button" class="chip" data-act="ind" data-v="${i}" aria-pressed="${w.industry === i}">${esc(indName(i))}</button>`).join('')}</div></div>
+    <div class="fld"><label for="w2c">${tr('city')}</label><input id="w2c" name="city" autocomplete="address-level2" value="${esc(w.city || '')}"></div>
     <div class="err" role="alert"></div>
-    <button class="btn btn-p btn-lg btn-w" type="submit">Nastavi</button>`;
-  else if (st === 3) b = `<h1>Ekipe</h1><p class="sub">Radnici vide samo projekte svoje ekipe.</p>
-    <div class="stack" style="gap:10px">${w.teams.map((t, i) => `<div class="trow"><input class="inp" aria-label="Naziv ekipe ${i + 1}" data-b="wiz.teams.${i}.name" value="${esc(t.name)}" placeholder="Naziv ekipe"><label class="tg"><input type="checkbox" data-b="wiz.teams.${i}.sub" ${t.sub ? 'checked' : ''}> Podizvođač</label>${w.teams.length > 1 ? `<button type="button" class="ibtn" data-act="wteam-del" data-i="${i}" aria-label="Ukloni ekipu">${ic('x', 18)}</button>` : ''}</div>`).join('')}</div>
-    <button type="button" class="addt" data-act="wteam-add">${ic('plus', 18, 2)} Dodaj ekipu</button>
+    <button class="btn btn-p btn-lg btn-w" type="submit">${tr('continue')}</button>`;
+  else if (st === 3) b = `<h1>${tr('w3h')}</h1><p class="sub">${tr('w3sub')}</p>
+    <div class="stack" style="gap:10px">${w.teams.map((t, i) => `<div class="trow"><input class="inp" aria-label="${esc(tr('teamName'))} ${i + 1}" data-b="wiz.teams.${i}.name" value="${esc(t.name)}" placeholder="${esc(tr('teamName'))}"><label class="tg"><input type="checkbox" data-b="wiz.teams.${i}.sub" ${t.sub ? 'checked' : ''}> ${tr('subcontractor')}</label>${w.teams.length > 1 ? `<button type="button" class="ibtn" data-act="wteam-del" data-i="${i}" aria-label="${esc(tr('remove'))}">${ic('x', 18)}</button>` : ''}</div>`).join('')}</div>
+    <button type="button" class="addt" data-act="wteam-add">${ic('plus', 18, 2)} ${tr('addTeam')}</button>
     <div class="err" role="alert"></div>
-    <button class="btn btn-p btn-lg btn-w" type="submit">Nastavi</button>`;
+    <button class="btn btn-p btn-lg btn-w" type="submit">${tr('continue')}</button>`;
   else {
     const match = s => s.ind.includes(w.industry) || s.ind.includes('*');
     const list = STARTER.slice().sort((a, b) => match(b) - match(a));
     if (!w.picks) w.picks = list.filter(match).map(s => s.k);
-    b = `<h1>Šabloni zadataka</h1><p class="sub">Svaki zadatak traži fotografiju. Šablone kasnije možeš mijenjati.</p>
-      <div class="tplpick">${list.map(s => `<label class="tpc"><input type="checkbox" data-act="pick" value="${s.k}" ${w.picks.includes(s.k) ? 'checked' : ''}><span class="grow"><b>${esc(s.name)}</b><span class="xs mut">${s.tasks.length} zadataka: ${esc(s.tasks.slice(0, 3).map(t => t[0]).join(', '))}…</span></span></label>`).join('')}</div>
+    b = `<h1>${tr('w4h')}</h1><p class="sub">${tr('w4sub')}</p>
+      <div class="tplpick">${list.map(s => { const x = starter(s.k); return `<label class="tpc"><input type="checkbox" data-act="pick" value="${s.k}" ${w.picks.includes(s.k) ? 'checked' : ''}><span class="grow"><b>${esc(x.name)}</b><span class="xs mut">${esc(trn('nTasks', x.tasks.length))}: ${esc(x.tasks.slice(0, 3).map(t => t[0]).join(', '))}…</span></span></label>`; }).join('')}</div>
       <div class="err" role="alert"></div>
-      <button class="btn btn-g btn-lg btn-w" type="submit">${ic('check', 20, 2.4)} Otvori Proov</button>`;
+      <button class="btn btn-g btn-lg btn-w" type="submit">${ic('check', 20, 2.4)} ${tr('openProov')}</button>`;
   }
-  return `<div class="split">${sideHtml(st)}<div class="formwrap"><form class="form" data-form="wiz" novalidate><a class="logo mlogo" href="#/">${LOGO}</a>${ms}${b}</form></div></div>`;
+  return `<div class="split">${sideHtml(st)}<div class="formwrap"><form class="form" data-form="wiz" novalidate>${formTop()}${ms}${b}</form></div></div>`;
 }
 function noAccess() {
-  return `<div class="split">${sideHtml(0)}<div class="formwrap"><div class="form"><a class="logo mlogo" href="#/">${LOGO}</a>
-    <h1>Nemaš pristup</h1><p class="sub">Ovaj račun nije član nijedne firme.</p>
-    <a class="btn btn-p btn-lg btn-w" href="#/start">Registruj firmu</a><button class="btn btn-o btn-lg btn-w" data-act="logout">Odjavi se</button></div></div></div>`;
+  return `<div class="split">${sideHtml(0)}<div class="formwrap"><div class="form">${formTop()}
+    <h1>${tr('noAccessH')}</h1><p class="sub">${tr('noAccessP')}</p>
+    <a class="btn btn-p btn-lg btn-w" href="#/start">${tr('registerCompany')}</a><button class="btn btn-o btn-lg btn-w" data-act="logout">${tr('logout')}</button></div></div></div>`;
 }
-const loadingView = (t = '') => `<div class="loading"><span class="logo">${LOGO}</span><span class="spin"></span>${t ? `<span>${esc(t)}</span>` : ''}</div>`;
+const loadingView = (t = '') => `<div class="loading"><span class="ldm">${MARK(56)}</span>${t ? `<span>${esc(t)}</span>` : ''}</div>`;
 
 /* ================= manager shell ================= */
-const NAV = [['', 'Pregled', 'grid'], ['projekti', 'Projekti', 'folder'], ['kalendar', 'Kalendar', 'cal'], ['sabloni', 'Šabloni', 'list'], ['tim', 'Tim', 'team']];
+const NAV = [['', 'nav_overview', 'grid'], ['projekti', 'nav_projects', 'folder'], ['kalendar', 'nav_calendar', 'cal'], ['sabloni', 'nav_templates', 'list'], ['tim', 'nav_team', 'team']];
 function shell({ active, title, sub, body, actions, mact }) {
   const rc = S.projects.filter(p => p.status === 'review').length;
-  const nav = NAV.map(([k, l, i]) => `<a href="#/${k}" title="${l}" ${k === active ? 'aria-current="page"' : ''}>${ic(i)}<span class="rl">${l}</span>${k === '' && rc ? `<span class="badge rl">${rc}</span>` : ''}</a>`).join('');
-  const tabs = NAV.map(([k, l, i]) => `<a href="#/${k}" ${k === active ? 'aria-current="page"' : ''}>${ic(i, 22)}<span>${l}</span>${k === '' && rc ? `<em>${rc}</em>` : ''}</a>`).join('');
+  const nav = NAV.map(([k, l, i]) => `<a href="#/${k}" title="${esc(tr(l))}" ${k === active ? 'aria-current="page"' : ''}>${ic(i)}<span class="rl">${tr(l)}</span>${k === '' && rc ? `<span class="badge rl">${rc}</span>` : ''}</a>`).join('');
+  const tabs = NAV.map(([k, l, i]) => `<a href="#/${k}" ${k === active ? 'aria-current="page"' : ''}>${ic(i, 22)}<span>${tr(l)}</span>${k === '' && rc ? `<em>${rc}</em>` : ''}</a>`).join('');
   return `<div class="shell">
-  <aside class="rail"><a class="logo" href="#/" aria-label="Proov">${LOGO}</a><nav class="nav" aria-label="Glavni meni">${nav}</nav>
-    <a class="orgb" href="#/postavke" title="Postavke" ${active === 'postavke' ? 'aria-current="page"' : ''}><span class="av">${esc(initials(S.org.name))}</span><span class="grow rl"><span class="on" style="display:block">${esc(S.org.name)}</span><span class="xs mut">${esc(S.me.name)}</span></span></a></aside>
+  <aside class="rail"><a class="logo" href="#/" aria-label="Proov">${LOGO(22)}</a><nav class="nav" aria-label="${esc(tr('menu'))}">${nav}</nav>
+    <a class="orgb" href="#/postavke" title="${esc(tr('settings'))}" ${active === 'postavke' ? 'aria-current="page"' : ''}><span class="av">${esc(initials(S.org.name))}</span><span class="grow rl"><span class="on" style="display:block">${esc(S.org.name)}</span><span class="xs mut">${esc(S.me.name)}</span></span></a></aside>
   <main class="main">
-    <div class="mtop"><h1>${esc(title)}</h1><div class="acts">${mact || ''}<a class="av" href="#/postavke" aria-label="Postavke" style="text-decoration:none">${esc(initials(S.org.name))}</a></div></div>
+    <div class="mtop"><h1>${esc(title)}</h1><div class="acts">${mact || ''}<a class="av" href="#/postavke" aria-label="${esc(tr('settings'))}" style="text-decoration:none">${esc(initials(S.org.name))}</a></div></div>
     <div class="head only-d"><div>${sub ? `<div class="dt">${sub}</div>` : ''}<h1>${esc(title)}</h1></div>${actions ? `<div class="acts">${actions}</div>` : ''}</div>
     ${body}
-    <nav class="tabbar" aria-label="Glavni meni">${tabs}</nav>
+    <nav class="tabbar" aria-label="${esc(tr('menu'))}">${tabs}</nav>
   </main></div>`;
 }
-const newBtn = (cls = 'btn btn-p') => `<button class="${cls}" type="button" data-act="new-project">${ic('plus', 18, 2.2)} Novi projekat</button>`;
-const newIco = () => `<button class="ibtn" type="button" data-act="new-project" aria-label="Novi projekat" style="background:var(--forest);color:#fff;border-color:var(--forest)">${ic('plus', 20, 2.2)}</button>`;
+const newBtn = (cls = 'btn btn-p') => `<button class="${cls}" type="button" data-act="new-project">${ic('plus', 18, 2.2)} ${tr('newProject')}</button>`;
+const newIco = () => `<button class="ibtn dark" type="button" data-act="new-project" aria-label="${esc(tr('newProject'))}">${ic('plus', 20, 2.2)}</button>`;
 
 /* ---------- dashboard ---------- */
 function setupCard() {
   const tpl = S.templates.length > 0, wk = S.members.some(m => m.role === 'worker'), pr = S.projects.length > 0;
   if (tpl && wk && pr) return '';
   const item = (ok, label, btn) => `<li class="${ok ? 'dn' : ''}"><span class="grow">${label}</span>${ok ? '' : btn}</li>`;
-  return `<section class="card setup"><div class="stack" style="gap:8px"><h2>Postavi Proov</h2><p class="mut">Tri koraka i ekipa može na teren.</p></div>
-    <ol class="sl">${item(tpl, 'Napravi šablon zadataka', '<a class="btn btn-o btn-s" href="#/sabloni/novi">Napravi</a>')}
-    ${item(wk, 'Dodaj radnike', '<button class="btn btn-o btn-s" type="button" data-act="add-member">Dodaj</button>')}
-    ${item(pr, 'Pokreni prvi projekat', '<button class="btn btn-p btn-s" type="button" data-act="new-project">Pokreni</button>')}</ol></section>`;
+  return `<section class="card setup"><div class="stack" style="gap:8px">${MARK(40)}<h2>${tr('setupH')}</h2><p class="mut">${tr('setupP')}</p></div>
+    <ol class="sl">${item(tpl, tr('setup1'), `<a class="btn btn-o btn-s" href="#/sabloni/novi">${tr('create')}</a>`)}
+    ${item(wk, tr('setup2'), `<button class="btn btn-o btn-s" type="button" data-act="add-member">${tr('add')}</button>`)}
+    ${item(pr, tr('setup3'), `<button class="btn btn-p btn-s" type="button" data-act="new-project">${tr('start')}</button>`)}</ol></section>`;
 }
 function kpis() {
   const act = S.projects.filter(p => p.status !== 'completed'), rev = S.projects.filter(p => p.status === 'review'), late = act.filter(isLate);
   const ws = weekStart(0);
   const done = S.projects.filter(p => p.status === 'completed' && p.approved_at && new Date(p.approved_at) >= ws).length;
   const oldest = rev.map(p => p.submitted_at).sort()[0];
-  const k = (l, v, s, cls = '') => `<div class="kpi"><div class="l">${l}</div><div class="v ${cls}">${v}</div><div class="s">${esc(s)}</div></div>`;
-  return `<div class="card kpis">${k('Aktivni projekti', act.length, act.filter(p => p.status === 'in_progress').length + ' u toku')}
-    ${k('Čeka provjeru', rev.length, oldest ? 'najduže ' + dur(oldest) : 'ništa ne čeka', rev.length ? 't-amber' : '')}
-    ${k('Kasni', late.length, late.length ? late.map(p => p.name).join(', ') : 'sve u roku', late.length ? 't-red' : '')}
-    ${k('Završeno ove sedmice', done, 'sa foto-dokazom', 't-green')}</div>`;
+  const k = (l, v, s, cls = '') => `<div class="kpi"><div class="l">${l}</div><div class="v ${cls}" data-count="${v}">${v}</div><div class="s">${esc(s)}</div></div>`;
+  return `<div class="card kpis">${k(tr('k_active'), act.length, trn('k_inProgress', act.filter(p => p.status === 'in_progress').length))}
+    ${k(tr('k_review'), rev.length, oldest ? tr('k_oldest', { d: dur(oldest) }) : tr('k_nothing'), rev.length ? 't-amber' : '')}
+    ${k(tr('k_late'), late.length, late.length ? late.map(p => p.name).join(', ') : tr('k_onTime'), late.length ? 't-red' : '')}
+    ${k(tr('k_doneWeek'), done, tr('k_withProof'), 't-green')}</div>`;
 }
 function attCard(p) {
   const g = prog(p), ts = tasksOf(p.id).filter(t => t.photo_path);
   if (p.status === 'review') {
     const th = ts.slice(0, 3).map(t => `<span>${img(t.photo_path)}</span>`).join('') + (ts.length > 3 ? `<span class="more">+${ts.length - 3}</span>` : '');
     const oldH = (Date.now() - new Date(p.submitted_at)) > 4 * 36e5;
-    return `<div class="card att"><div class="sb"><span class="pill p-rev">Čeka provjeru</span><span class="xs ${oldH ? 't-amber b6' : 'mut'}">${fDT(p.submitted_at)}</span></div>
+    return `<div class="card att"><div class="sb"><span class="pill p-rev">${tr('st_review')}</span><span class="xs ${oldH ? 't-amber b6' : 'mut'}">${fDT(p.submitted_at)}</span></div>
       <div><div class="t">${esc(p.name)}</div><div class="xs mut">${esc(teamName(p.team_id))}${p.address ? ', ' + esc(p.address) : ''}</div></div>
       <div class="thumbs">${th}</div>
-      <div class="acts"><a class="btn btn-p grow" href="#/projekti/${p.id}">Pregledaj ${g.total} ${pl(g.total, 'dokaz', 'dokaza', 'dokaza')}</a></div></div>`;
+      <div class="acts"><a class="btn btn-p grow" href="#/projekti/${p.id}">${trn('reviewN', g.total)}</a></div></div>`;
   }
-  return `<div class="card att late"><div class="sb"><span class="pill p-late">Kasni ${daysLate(p)}</span><span class="xs mut">rok ${fDay(p.due_date)}</span></div>
+  return `<div class="card att late"><div class="sb"><span class="pill p-late">${trn('lateN', lateDays(p))}</span><span class="xs mut">${tr('dueShort', { d: fDay(p.due_date) })}</span></div>
     <div><div class="t">${esc(p.name)}</div><div class="xs mut">${esc(teamName(p.team_id))}</div></div>
     <div class="segl">${segs(p)}<span class="cnt">${g.done}/${g.total}</span></div>
-    <div class="acts"><a class="btn btn-o grow" href="#/projekti/${p.id}">Otvori</a><button class="btn btn-o" type="button" data-act="extend" data-p="${p.id}">+3 dana</button></div></div>`;
+    <div class="acts"><a class="btn btn-o grow" href="#/projekti/${p.id}">${tr('open')}</a><button class="btn btn-o" type="button" data-act="extend" data-p="${p.id}">${tr('plus3')}</button></div></div>`;
 }
 function attention() {
   const rev = S.projects.filter(p => p.status === 'review').sort((a, b) => a.submitted_at.localeCompare(b.submitted_at));
   const late = S.projects.filter(p => isLate(p) && p.status !== 'review');
   if (!rev.length && !late.length) return '';
-  return `<section class="stack"><h2 style="font-size:18px">Treba tvoju odluku</h2><div class="g3">${rev.concat(late).map(attCard).join('')}</div></section>`;
+  return `<section class="stack"><h2 class="h2">${tr('needsYou')}</h2><div class="g3">${rev.concat(late).map(attCard).join('')}</div></section>`;
 }
 function projTable(list) {
-  if (!list.length) return `<div class="empty"><div class="eico">${ic('folder', 24)}</div><h3>Nema projekata</h3>${isMgr() ? newBtn() : ''}</div>`;
+  if (!list.length) return `<div class="empty"><div class="eico">${ic('folder', 24)}</div><h3>${tr('noProjects')}</h3>${isMgr() ? newBtn() : ''}</div>`;
   const rows = list.map(p => { const g = prog(p); return `<tr class="click" data-href="#/projekti/${p.id}"><td><a class="nm" href="#/projekti/${p.id}">${esc(p.name)}</a>${p.address ? `<div class="sub">${esc(p.address)}</div>` : ''}</td><td class="c2">${esc(teamName(p.team_id))}</td><td style="width:240px"><div class="segl">${segs(p)}<span class="cnt">${g.done}/${g.total}</span></div></td><td class="tn ${isLate(p) ? 't-red b6' : 'c2'}">${fDay(p.due_date)}</td><td>${pill(p)}</td></tr>`; }).join('');
-  const cards = list.map(p => { const g = prog(p); return `<a class="pc" href="#/projekti/${p.id}"><div class="sb"><span class="nm">${esc(p.name)}</span>${pill(p)}</div><div class="segl">${segs(p)}<span class="cnt">${g.done}/${g.total}</span></div><div class="sb xs mut"><span>${esc(teamName(p.team_id))}</span><span class="${isLate(p) ? 't-red b6' : ''}">rok ${fDay(p.due_date)}</span></div></a>`; }).join('');
-  return `<table class="tb rsp"><thead><tr><th>Projekat</th><th>Ekipa</th><th>Foto-dokazi</th><th>Rok</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table><div class="cards">${cards}</div>`;
+  const cards = list.map(p => { const g = prog(p); return `<a class="pc" href="#/projekti/${p.id}"><div class="sb"><span class="nm">${esc(p.name)}</span>${pill(p)}</div><div class="segl">${segs(p)}<span class="cnt">${g.done}/${g.total}</span></div><div class="sb xs mut"><span>${esc(teamName(p.team_id))}</span><span class="${isLate(p) ? 't-red b6' : ''}">${tr('dueShort', { d: fDay(p.due_date) })}</span></div></a>`; }).join('');
+  return `<table class="tb rsp"><thead><tr><th>${tr('col_project')}</th><th>${tr('col_team')}</th><th>${tr('col_proof')}</th><th>${tr('col_due')}</th><th>${tr('col_status')}</th></tr></thead><tbody>${rows}</tbody></table><div class="cards">${cards}</div>`;
 }
 function activity(n) {
   const ev = S.events.slice(0, n);
-  return `<section class="card sec"><div class="sech"><h2>Aktivnost</h2></div>${ev.length ? ev.map(e => { const p = e.project_id && P(e.project_id); const who = memName(e.member_id); const txt = (e.kind === 'photo' || e.kind === 'submit') ? e.text : (who && e.kind !== 'reject' ? who + ': ' : '') + e.text; return `${p ? `<a class="li" href="#/projekti/${p.id}">` : '<div class="li">'}<span class="dot d-${e.kind}"></span><div class="grow"><div class="sm">${esc(txt)}</div><div class="xs mut">${p ? esc(p.name) + ', ' : ''}${fDT(e.created_at)}</div></div>${p ? '</a>' : '</div>'}`; }).join('') : '<p class="mut sm">Još nema aktivnosti.</p>'}</section>`;
+  return `<section class="card sec"><div class="sech"><h2>${tr('activity')}</h2></div>${ev.length ? ev.map(e => { const p = e.project_id && P(e.project_id); return `${p ? `<a class="li" href="#/projekti/${p.id}">` : '<div class="li">'}<span class="dot d-${e.kind}"></span><div class="grow"><div class="sm">${esc(evText(e))}</div><div class="xs mut">${p ? esc(p.name) + ', ' : ''}${fDT(e.created_at)}</div></div>${p ? '</a>' : '</div>'}`; }).join('') : `<p class="mut sm">${tr('noActivity')}</p>`}</section>`;
 }
 function dashboard() {
   const act = S.projects.filter(p => p.status !== 'completed');
   const has = S.projects.length > 0;
-  const body = setupCard() + (has ? kpis() + attention() + `<section class="card sec"><div class="sech"><h2>Projekti u toku</h2><a class="lnk sm" href="#/projekti">Svi</a></div>${projTable(act)}</section><div class="two">${calendar(true)}${activity(7)}</div>` : '');
-  return shell({ active: '', title: 'Pregled', sub: longDate(new Date()), body, actions: newBtn(), mact: newIco() });
+  const body = setupCard() + (has ? kpis() + attention() + `<section class="card sec"><div class="sech"><h2>${tr('inProgressH')}</h2><a class="lnk sm" href="#/projekti">${tr('all')}</a></div>${projTable(act)}</section><div class="two">${calendar(true)}${activity(7)}</div>` : '');
+  return shell({ active: '', title: tr('nav_overview'), sub: longDate(new Date()), body, actions: newBtn(), mact: newIco() });
 }
 
 /* ---------- projects ---------- */
 function projectsPage() {
   const groups = { active: S.projects.filter(p => p.status !== 'completed' && p.status !== 'review'), review: S.projects.filter(p => p.status === 'review'), done: S.projects.filter(p => p.status === 'completed').sort((a, b) => (b.approved_at || '').localeCompare(a.approved_at || '')) };
   const t = ui.ptab;
-  const tab = (k, l) => `<button type="button" data-act="ptab" data-v="${k}" aria-pressed="${t === k}">${l} ${groups[k].length}</button>`;
-  const body = `<div class="tabs" role="group" aria-label="Filter">${tab('active', 'Aktivni')}${tab('review', 'Na provjeri')}${tab('done', 'Završeni')}</div><section class="card sec">${projTable(groups[t])}</section>`;
-  return shell({ active: 'projekti', title: 'Projekti', body, actions: newBtn(), mact: newIco() });
+  const tab = (k, l) => `<button type="button" data-act="ptab" data-v="${k}" aria-pressed="${t === k}">${tr(l)} ${groups[k].length}</button>`;
+  const body = `<div class="tabs" role="group">${tab('active', 'tab_active')}${tab('review', 'tab_review')}${tab('done', 'tab_done')}</div><section class="card sec">${projTable(groups[t])}</section>`;
+  return shell({ active: 'projekti', title: tr('nav_projects'), body, actions: newBtn(), mact: newIco() });
 }
 function projectPage(id) {
   const p = P(id);
-  if (!p) return shell({ active: 'projekti', title: 'Projekat', body: `<div class="card empty"><h3>Projekat nije pronađen</h3><a class="btn btn-o" href="#/projekti">Nazad na projekte</a></div>` });
+  if (!p) return shell({ active: 'projekti', title: tr('project'), body: `<div class="card empty"><h3>${tr('projNotFound')}</h3><a class="btn btn-o" href="#/projekti">${tr('backToProjects')}</a></div>` });
   const g = prog(p), ts = tasksOf(p.id);
   const canApprove = p.status === 'review' && g.done === g.total;
   let actions = '';
-  if (p.status === 'completed') actions = `<a class="btn btn-g" href="#/izvjestaj/${p.id}">${ic('file', 18)} PDF izvještaj</a>`;
+  if (p.status === 'completed') actions = `<a class="btn btn-g" href="#/izvjestaj/${p.id}">${ic('file', 18)} ${tr('pdfReport')}</a>`;
   else {
-    actions = `<button class="btn btn-q" type="button" data-act="edit-project" data-p="${p.id}">${ic('edit', 18)} Uredi</button>`;
-    if (p.status === 'review') actions += `<button class="btn btn-g" type="button" data-act="approve" data-p="${p.id}" ${canApprove ? '' : 'disabled'}>${ic('check', 18, 2.4)} Odobri projekat</button>`;
+    actions = `<button class="btn btn-q" type="button" data-act="edit-project" data-p="${p.id}">${ic('edit', 18)} ${tr('edit')}</button>`;
+    if (p.status === 'review') actions += `<button class="btn btn-g" type="button" data-act="approve" data-p="${p.id}" ${canApprove ? '' : 'disabled'}>${ic('check', 18, 2.4)} ${tr('approveProject')}</button>`;
   }
-  const st = [['Kreirano', p.created_at], ['Početak rada', p.started_at], ['Predano', p.submitted_at], ['Odobreno', p.approved_at]];
+  const st = [[tr('stamp_created'), p.created_at], [tr('stamp_started'), p.started_at], [tr('stamp_submitted'), p.submitted_at], [tr('stamp_approved'), p.approved_at]];
   let banner = '';
-  if (p.status === 'review') banner = `<div class="banner b-amber">${ic('cam')}<span>Predano ${fDT(p.submitted_at)}. Pregledaj fotografije i odobri, ili vrati zadatak na doradu.</span></div>`;
-  else if (p.status === 'rework') banner = `<div class="banner b-red">${ic('cam')}<span>${g.rej} ${pl(g.rej, 'zadatak čeka', 'zadatka čekaju', 'zadataka čeka')} doradu.</span></div>`;
-  else if (p.status === 'completed') banner = `<div class="banner b-green">${ic('check', 20, 2.4)}<span>Odobreno ${fDT(p.approved_at)}${p.approved_by ? ', ' + esc(memName(p.approved_by)) : ''}.</span></div>`;
+  if (p.status === 'review') banner = `<div class="banner b-amber">${ic('cam')}<span>${tr('bn_review', { t: fDT(p.submitted_at) })}</span></div>`;
+  else if (p.status === 'rework') banner = `<div class="banner b-red">${ic('cam')}<span>${trn('bn_rework', g.rej)}</span></div>`;
+  else if (p.status === 'completed') banner = `<div class="banner b-green">${ic('check', 20, 2.4)}<span>${tr('bn_done', { t: fDT(p.approved_at), who: p.approved_by ? memName(p.approved_by) : '' })}</span></div>`;
   const canRej = isMgr() && ['review', 'in_progress', 'rework'].includes(p.status);
   const cards = ts.map((t, i) => {
     const s = t.status;
-    const pic = t.photo_path ? `<button type="button" class="photo" data-act="zoom" data-t="${t.id}" aria-label="Uvećaj: ${esc(t.title)}">${img(t.photo_path)}</button>` : `<div class="photo none">${ic('cam', 22)}<span>Čeka fotografiju</span></div>`;
-    const lab = { done: ['Dokaz', 'p-done'], rejected: ['Dorada', 'p-rew'], todo: ['Čeka', 'p-plan'] }[s];
-    const form = ui.rejecting === t.id ? `<form class="rejf" data-form="reject" data-t="${t.id}"><label class="lbl" for="rr">Šta treba popraviti?</label><textarea id="rr" class="inp" name="reason" required placeholder="Npr. slikaj izbliza, ne vidi se spoj"></textarea><div class="err" role="alert"></div><div class="acts"><button class="btn btn-r btn-s" type="submit">Vrati na doradu</button><button class="btn btn-q btn-s" type="button" data-act="rej-cancel">Odustani</button></div></form>` : '';
-    return `<div class="card tc ${s === 'rejected' ? 'rj' : ''}">${pic}<div class="tcb"><div class="sb"><span class="nm">${i + 1}. ${esc(t.title)}</span><span class="pill ${lab[1]}">${lab[0]}</span></div>
+    const pic = t.photo_path ? `<button type="button" class="photo" data-act="zoom" data-t="${t.id}" aria-label="${esc(tr('enlarge'))}: ${esc(t.title)}">${img(t.photo_path)}</button>` : `<div class="photo none">${ic('cam', 22)}<span>${tr('waitingPhoto')}</span></div>`;
+    const lab = { done: ['tl_proof', 'p-done'], rejected: ['tl_rework', 'p-rew'], todo: ['tl_wait', 'p-plan'] }[s];
+    const form = ui.rejecting === t.id ? `<form class="rejf" data-form="reject" data-t="${t.id}"><label class="lbl" for="rr">${tr('whatFix')}</label><textarea id="rr" class="inp" name="reason" required placeholder="${esc(tr('whatFixPh'))}"></textarea><div class="err" role="alert"></div><div class="acts"><button class="btn btn-r btn-s" type="submit">${tr('sendBack')}</button><button class="btn btn-q btn-s" type="button" data-act="rej-cancel">${tr('cancel')}</button></div></form>` : '';
+    return `<div class="card tc ${s === 'rejected' ? 'rj' : ''}">${pic}<div class="tcb"><div class="sb"><span class="nm">${i + 1}. ${esc(t.title)}</span><span class="pill ${lab[1]}">${tr(lab[0])}</span></div>
       ${t.done_at ? `<div class="xs mut">${t.done_by ? esc(memName(t.done_by)) + ', ' : ''}${fDT(t.done_at)}</div>` : ''}
       ${s === 'rejected' && t.reject_reason ? `<div class="sm t-red">${esc(t.reject_reason)}</div>` : ''}
-      ${canRej && s === 'done' && ui.rejecting !== t.id ? `<button class="btn btn-o btn-s" type="button" data-act="rej" data-t="${t.id}">Vrati na doradu</button>` : ''}${form}</div></div>`;
+      ${canRej && s === 'done' && ui.rejecting !== t.id ? `<button class="btn btn-o btn-s" type="button" data-act="rej" data-t="${t.id}">${tr('sendBack')}</button>` : ''}${form}</div></div>`;
   }).join('');
-  const body = `<a class="back" href="#/projekti">${ic('back', 16, 2.2)} Projekti</a>
+  const tplName = (S.templates.find(x => x.id === p.template_id) || {}).name || p.scope || '—';
+  const body = `<a class="back" href="#/projekti">${ic('back', 16, 2.2)} ${tr('nav_projects')}</a>
     <section class="card sec ph">
-      <div class="sb"><div class="meta"><span>${ic('team', 16)}${esc(teamName(p.team_id))}</span>${p.address ? `<span>${ic('pin', 16)}${esc(p.address)}</span>` : ''}<span class="${isLate(p) ? 't-red b6' : ''}">${ic('clock', 16)}Rok ${fDay(p.due_date)}${isLate(p) ? ', kasni ' + daysLate(p) : ''}</span></div>${pill(p)}</div>
+      <div class="sb"><div class="meta"><span>${ic('team', 16)}${esc(teamName(p.team_id))}</span>${p.address ? `<span>${ic('pin', 16)}${esc(p.address)}</span>` : ''}<span class="${isLate(p) ? 't-red b6' : ''}">${ic('clock', 16)}${tr('dueShort', { d: fDay(p.due_date) })}${isLate(p) ? ', ' + trn('lateN', lateDays(p)).toLowerCase() : ''}</span></div>${pill(p)}</div>
       <div class="segl big">${segs(p)}<span class="cnt">${g.done}/${g.total}</span></div>
-      <dl class="stamps">${st.map(([l, v]) => `<div><dt>${l}</dt><dd>${v ? fDT(v) : '—'}</dd></div>`).join('')}<div><dt>Šablon</dt><dd>${esc((S.templates.find(x => x.id === p.template_id) || {}).name || p.scope || '—')}</dd></div></dl>
+      <dl class="stamps">${st.map(([l, v]) => `<div><dt>${l}</dt><dd>${v ? fDT(v) : '—'}</dd></div>`).join('')}<div><dt>${tr('template')}</dt><dd>${esc(tplName)}</dd></div></dl>
     </section>
     ${banner}
     ${p.status !== 'completed' ? `<div class="only-m acts">${actions.replace(/btn btn-q/, 'btn btn-o')}</div>` : `<div class="only-m">${actions.replace('class="btn btn-g"', 'class="btn btn-g btn-w"')}</div>`}
@@ -501,16 +559,16 @@ function projectPage(id) {
 }
 function projectForm(p) {
   const edit = !!p, t = new Date();
-  if (!edit && !S.templates.length) return `<div class="dlg"><h2>Novi projekat</h2><p class="mut">Projekat se pravi iz šablona zadataka. Napravi prvi šablon.</p><div class="acts"><button class="btn btn-q" type="button" data-act="close">Zatvori</button><a class="btn btn-p" href="#/sabloni/novi" data-act="close-go">Napravi šablon</a></div></div>`;
+  if (!edit && !S.templates.length) return `<div class="dlg"><h2>${tr('newProject')}</h2><p class="mut">${tr('needTemplate')}</p><div class="acts"><button class="btn btn-q" type="button" data-act="close">${tr('close')}</button><a class="btn btn-p" href="#/sabloni/novi" data-act="close">${tr('createTemplate')}</a></div></div>`;
   return `<form class="dlg" data-form="${edit ? 'edit-project' : 'new-project'}" ${edit ? `data-p="${p.id}"` : ''} novalidate>
-    <h2>${edit ? 'Uredi projekat' : 'Novi projekat'}</h2>
-    <div class="fld"><label for="pn">Naziv</label><input id="pn" name="name" required value="${edit ? esc(p.name) : ''}" placeholder="Npr. Stan 7, Ilidža"></div>
-    <div class="fld"><label for="pa">Adresa</label><input id="pa" name="address" value="${edit ? esc(p.address || '') : ''}"></div>
-    ${edit ? '' : `<div class="fld"><label for="pt">Šablon</label><select id="pt" name="template">${S.templates.map(x => `<option value="${x.id}">${esc(x.name)} (${x.template_tasks.length})</option>`).join('')}</select></div>`}
-    <div class="fld"><label for="pe">Ekipa</label><select id="pe" name="team"><option value="">Bez ekipe</option>${S.teams.map(x => `<option value="${x.id}" ${edit && p.team_id === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
-    <div class="f2"><div class="fld"><label for="ps">Početak</label><input id="ps" name="start" type="date" required value="${edit ? p.start_date : isoD(t)}"></div><div class="fld"><label for="pd">Rok</label><input id="pd" name="due" type="date" required value="${edit ? p.due_date : isoD(addD(t, 5))}"></div></div>
+    <h2>${edit ? tr('editProject') : tr('newProject')}</h2>
+    <div class="fld"><label for="pn">${tr('name')}</label><input id="pn" name="name" required value="${edit ? esc(p.name) : ''}" placeholder="${esc(tr('projNamePh'))}"></div>
+    <div class="fld"><label for="pa">${tr('address')}</label><input id="pa" name="address" value="${edit ? esc(p.address || '') : ''}"></div>
+    ${edit ? '' : `<div class="fld"><label for="pt">${tr('template')}</label><select id="pt" name="template">${S.templates.map(x => `<option value="${x.id}">${esc(x.name)} (${x.template_tasks.length})</option>`).join('')}</select></div>`}
+    <div class="fld"><label for="pe">${tr('col_team')}</label><select id="pe" name="team"><option value="">${tr('noTeam')}</option>${S.teams.map(x => `<option value="${x.id}" ${edit && p.team_id === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+    <div class="f2"><div class="fld"><label for="ps">${tr('startDate')}</label><input id="ps" name="start" type="date" required value="${edit ? p.start_date : isoD(t)}"></div><div class="fld"><label for="pd">${tr('col_due')}</label><input id="pd" name="due" type="date" required value="${edit ? p.due_date : isoD(addD(t, 5))}"></div></div>
     <div class="err" role="alert"></div>
-    <div class="acts">${edit ? `<button class="btn btn-d" type="button" data-act="del-project" data-p="${p.id}" style="margin-right:auto">${ic('trash', 18)} Obriši</button>` : ''}<button class="btn btn-q" type="button" data-act="close">Odustani</button><button class="btn btn-p" type="submit">${edit ? 'Sačuvaj' : 'Napravi projekat'}</button></div>
+    <div class="acts">${edit ? `<button class="btn btn-d" type="button" data-act="del-project" data-p="${p.id}" style="margin-right:auto">${ic('trash', 18)} ${tr('delete')}</button>` : ''}<button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-p" type="submit">${edit ? tr('save') : tr('createProject')}</button></div>
   </form>`;
 }
 
@@ -521,8 +579,8 @@ function calendar(compact) {
   const idx = d => Math.round((d - ws) / DAY);
   const vis = S.projects.filter(p => p.status !== 'completed' && pd(p.start_date) <= we && (pd(p.due_date) >= ws || (isLate(p) && t0 >= ws)));
   const rows = S.teams.map(t => ({ id: t.id, name: t.name, sub: t.kind === 'subcontractor' }));
-  if (vis.some(p => !p.team_id)) rows.push({ id: null, name: 'Bez ekipe' });
-  let r = 2, cells = days.map((d, i) => `<div class="dh ${sameDay(d, t0) ? 'td' : ''}" style="grid-row:1;grid-column:${i + 2}">${sameDay(d, t0) ? `<span>${DN[d.getDay()]} ${d.getDate()}.</span>` : `${DN[d.getDay()]} ${d.getDate()}.`}</div>`).join('');
+  if (vis.some(p => !p.team_id)) rows.push({ id: null, name: tr('noTeam') });
+  let r = 2, cells = days.map((d, i) => `<div class="dh ${sameDay(d, t0) ? 'td' : ''}" style="grid-row:1;grid-column:${i + 2}">${sameDay(d, t0) ? `<span>${esc(dayHead(d))}</span>` : esc(dayHead(d))}</div>`).join('');
   for (const row of rows) {
     const ps = vis.filter(p => (p.team_id || null) === row.id).sort((a, b) => a.start_date.localeCompare(b.start_date));
     const lanes = [];
@@ -534,31 +592,29 @@ function calendar(compact) {
       return { p, s, e, li };
     });
     const n = Math.max(1, lanes.length);
-    cells += `<div class="tm" style="grid-row:${r}/span ${n};grid-column:1">${esc(row.name)}${row.sub ? '<div class="xs mut" style="font-weight:400">podizvođač</div>' : ''}</div>`;
+    cells += `<div class="tm" style="grid-row:${r}/span ${n};grid-column:1">${esc(row.name)}${row.sub ? `<div class="xs mut" style="font-weight:400">${tr('subcontractorL')}</div>` : ''}</div>`;
     placed.forEach(x => {
       const ov = placed.find(y => y !== x && y.s <= x.e && x.s <= y.e);
       const g = prog(x.p);
-      cells += `<a class="blk k-${tone(x.p)} ${ov ? 'ovl' : ''}" href="#/projekti/${x.p.id}" style="grid-row:${r + x.li};grid-column:${x.s + 2}/span ${x.e - x.s + 1}" title="${esc(x.p.name)}"><b>${esc(x.p.name)}</b>${ov ? 'Preklapanje termina' : x.p.status === 'review' ? 'Čeka provjeru' : `${g.done}/${g.total}${isLate(x.p) ? ', kasni' : ''}`}</a>`;
+      cells += `<a class="blk k-${tone(x.p)} ${ov ? 'ovl' : ''}" href="#/projekti/${x.p.id}" style="grid-row:${r + x.li};grid-column:${x.s + 2}/span ${x.e - x.s + 1};--d:${x.s}" title="${esc(x.p.name)}"><b>${esc(x.p.name)}</b>${ov ? tr('overlap') : x.p.status === 'review' ? tr('st_review') : `${g.done}/${g.total}${isLate(x.p) ? ', ' + tr('late').toLowerCase() : ''}`}</a>`;
     });
-    if (!placed.length) cells += `<div class="blk free" style="grid-row:${r};grid-column:2/span 5">Slobodno</div>`;
+    if (!placed.length) cells += `<div class="blk free" style="grid-row:${r};grid-column:2/span 5">${tr('free')}</div>`;
     r += n;
   }
   const agDays = days.map(d => ({ d, ps: vis.filter(p => pd(p.start_date) <= d && (pd(p.due_date) >= d || (isLate(p) && sameDay(d, t0)))) })).filter(x => x.ps.length);
-  const agenda = agDays.length ? agDays.map(({ d, ps }) => {
-    return `<div class="agd"><h3 class="${sameDay(d, t0) ? 'td' : ''}">${DL[d.getDay()]}, ${d.getDate()}. ${MN[d.getMonth()]}</h3>${ps.length ? ps.map(p => `<a class="li" href="#/projekti/${p.id}"><span class="dot d-${tone(p)}"></span><span class="grow"><span class="nm b6">${esc(p.name)}</span><span class="xs mut" style="display:block">${esc(teamName(p.team_id))}</span></span>${pill(p)}</a>`).join('') : ''}</div>`;
-  }).join('') : '<p class="sm mut">Ove sedmice nema planiranih radova.</p>';
-  const nav = compact ? `<a class="lnk sm" href="#/kalendar">Kalendar</a>` : `<div class="wnav"><button class="ibtn" type="button" data-act="week" data-d="-1" aria-label="Prethodna sedmica">${ic('back', 18, 2)}</button><button class="btn btn-o btn-s" type="button" data-act="week" data-d="0">Danas</button><button class="ibtn" type="button" data-act="week" data-d="1" aria-label="Sljedeća sedmica">${ic('next', 18, 2)}</button></div>`;
-  const title = `${days[0].getDate()}. ${days[0].getMonth() !== days[4].getMonth() ? MN[days[0].getMonth()] + ' ' : ''}do ${days[4].getDate()}. ${MN[days[4].getMonth()]}`;
-  return `<section class="card sec"><div class="sech"><h2>${compact ? 'Ova sedmica' : title}</h2>${nav}</div>
-    ${rows.length ? `<div class="calw"><div class="ox"><div class="cal">${cells}</div></div></div><div class="agenda">${agenda}</div>` : `<div class="empty"><h3>Nema ekipa</h3><a class="btn btn-o" href="#/tim">Dodaj ekipu</a></div>`}</section>`;
+  const agenda = agDays.length ? agDays.map(({ d, ps }) => `<div class="agd"><h3 class="${sameDay(d, t0) ? 'td' : ''}">${esc(longDate(d))}</h3>${ps.map(p => `<a class="li" href="#/projekti/${p.id}"><span class="dot d-${tone(p)}"></span><span class="grow"><span class="nm b6">${esc(p.name)}</span><span class="xs mut" style="display:block">${esc(teamName(p.team_id))}</span></span>${pill(p)}</a>`).join('')}</div>`).join('') : `<p class="sm mut">${tr('noWeekWork')}</p>`;
+  const nav = compact ? `<a class="lnk sm" href="#/kalendar">${tr('nav_calendar')}</a>` : `<div class="wnav"><button class="ibtn" type="button" data-act="week" data-d="-1" aria-label="${esc(tr('prevWeek'))}">${ic('back', 18, 2)}</button><button class="btn btn-o btn-s" type="button" data-act="week" data-d="0">${tr('today')}</button><button class="ibtn" type="button" data-act="week" data-d="1" aria-label="${esc(tr('nextWeek'))}">${ic('next', 18, 2)}</button></div>`;
+  const title = `${fmt({ day: 'numeric', month: 'long' }).format(days[0])} – ${fmt({ day: 'numeric', month: 'long' }).format(days[4])}`;
+  return `<section class="card sec"><div class="sech"><h2>${compact ? tr('thisWeek') : esc(title)}</h2>${nav}</div>
+    ${rows.length ? `<div class="calw"><div class="ox"><div class="cal">${cells}</div></div></div><div class="agenda">${agenda}</div>` : `<div class="empty"><h3>${tr('noTeams')}</h3><a class="btn btn-o" href="#/tim">${tr('addTeam')}</a></div>`}</section>`;
 }
-const calendarPage = () => shell({ active: 'kalendar', title: 'Kalendar', body: calendar(false), actions: newBtn(), mact: newIco() });
+const calendarPage = () => shell({ active: 'kalendar', title: tr('nav_calendar'), body: calendar(false), actions: newBtn(), mact: newIco() });
 
 /* ---------- templates ---------- */
 function templatesPage() {
-  const body = S.templates.length ? `<div class="g3">${S.templates.map(t => `<a class="card tplc" href="#/sabloni/${t.id}"><div><h3>${esc(t.name)}</h3><div class="xs mut">${t.template_tasks.length} ${pl(t.template_tasks.length, 'zadatak', 'zadatka', 'zadataka')}${t.scope ? ', ' + esc(t.scope) : ''}</div></div><ol>${t.template_tasks.slice(0, 4).map(x => `<li>${esc(x.title)}</li>`).join('')}</ol>${t.template_tasks.length > 4 ? `<span class="more">i još ${t.template_tasks.length - 4}</span>` : ''}</a>`).join('')}</div>`
-    : `<div class="card empty"><div class="eico">${ic('list', 24)}</div><h3>Nema šablona</h3><p>Šablon je lista zadataka koja se kopira u svaki novi projekat.</p><a class="btn btn-p" href="#/sabloni/novi">Napravi šablon</a></div>`;
-  return shell({ active: 'sabloni', title: 'Šabloni', body, actions: `<a class="btn btn-p" href="#/sabloni/novi">${ic('plus', 18, 2.2)} Novi šablon</a>`, mact: `<a class="ibtn" href="#/sabloni/novi" aria-label="Novi šablon" style="background:var(--forest);color:#fff;border-color:var(--forest)">${ic('plus', 20, 2.2)}</a>` });
+  const body = S.templates.length ? `<div class="g3">${S.templates.map(t => `<a class="card tplc" href="#/sabloni/${t.id}"><div><h3>${esc(t.name)}</h3><div class="xs mut">${esc(trn('nTasks', t.template_tasks.length))}${t.scope ? ', ' + esc(t.scope) : ''}</div></div><ol>${t.template_tasks.slice(0, 4).map(x => `<li>${esc(x.title)}</li>`).join('')}</ol>${t.template_tasks.length > 4 ? `<span class="more">${tr('andMore', { n: t.template_tasks.length - 4 })}</span>` : ''}</a>`).join('')}</div>`
+    : `<div class="card empty"><div class="eico">${ic('list', 24)}</div><h3>${tr('noTemplates')}</h3><p>${tr('templateExplain')}</p><a class="btn btn-p" href="#/sabloni/novi">${tr('createTemplate')}</a></div>`;
+  return shell({ active: 'sabloni', title: tr('nav_templates'), body, actions: `<a class="btn btn-p" href="#/sabloni/novi">${ic('plus', 18, 2.2)} ${tr('newTemplate')}</a>`, mact: `<a class="ibtn dark" href="#/sabloni/novi" aria-label="${esc(tr('newTemplate'))}">${ic('plus', 20, 2.2)}</a>` });
 }
 function templateEditor(id) {
   const key = id || 'novi';
@@ -568,154 +624,155 @@ function templateEditor(id) {
     ui.tplKey = key;
   }
   const T = ui.tpl;
-  if (id && !S.templates.find(x => x.id === id)) return shell({ active: 'sabloni', title: 'Šablon', body: `<div class="card empty"><h3>Šablon nije pronađen</h3><a class="btn btn-o" href="#/sabloni">Nazad</a></div>` });
+  if (id && !S.templates.find(x => x.id === id)) return shell({ active: 'sabloni', title: tr('template'), body: `<div class="card empty"><h3>${tr('tplNotFound')}</h3><a class="btn btn-o" href="#/sabloni">${tr('back')}</a></div>` });
   const rows = T.tasks.map((t, i) => `<div class="tet"><span class="num">${i + 1}</span><div>
-      <input class="inp" aria-label="Zadatak ${i + 1}" data-b="tpl.tasks.${i}.title" value="${esc(t.title)}" placeholder="Npr. Montaža razvodne table">
-      <details ${t.cl ? 'open' : ''}><summary>${ic('cam', 15)} Šta slika mora pokazati${t.cl ? ` (${t.cl.split('\n').filter(Boolean).length})` : ''}</summary><textarea class="inp" aria-label="Šta slika mora pokazati, zadatak ${i + 1}" data-b="tpl.tasks.${i}.cl" placeholder="Jedna stavka po redu">${esc(t.cl)}</textarea></details></div>
-      <div class="ctl"><button type="button" data-act="tmove" data-i="${i}" data-d="-1" aria-label="Pomjeri gore" ${i === 0 ? 'disabled' : ''}>${ic('up', 18, 2)}</button><button type="button" data-act="tmove" data-i="${i}" data-d="1" aria-label="Pomjeri dole" ${i === T.tasks.length - 1 ? 'disabled' : ''}>${ic('down', 18, 2)}</button><button type="button" data-act="tdel" data-i="${i}" aria-label="Obriši zadatak" ${T.tasks.length === 1 ? 'disabled' : ''}>${ic('trash', 18)}</button></div></div>`).join('');
-  const body = `<a class="back" href="#/sabloni">${ic('back', 16, 2.2)} Šabloni</a>
+      <input class="inp" aria-label="${esc(tr('task'))} ${i + 1}" data-b="tpl.tasks.${i}.title" value="${esc(t.title)}" placeholder="${esc(tr('taskPh'))}">
+      <details ${t.cl ? 'open' : ''}><summary>${ic('cam', 15)} ${tr('mustShow')}${t.cl ? ` (${t.cl.split('\n').filter(Boolean).length})` : ''}</summary><textarea class="inp" aria-label="${esc(tr('mustShow'))} ${i + 1}" data-b="tpl.tasks.${i}.cl" placeholder="${esc(tr('onePerLine'))}">${esc(t.cl)}</textarea></details></div>
+      <div class="ctl"><button type="button" data-act="tmove" data-i="${i}" data-d="-1" aria-label="${esc(tr('moveUp'))}" ${i === 0 ? 'disabled' : ''}>${ic('up', 18, 2)}</button><button type="button" data-act="tmove" data-i="${i}" data-d="1" aria-label="${esc(tr('moveDown'))}" ${i === T.tasks.length - 1 ? 'disabled' : ''}>${ic('down', 18, 2)}</button><button type="button" data-act="tdel" data-i="${i}" aria-label="${esc(tr('deleteTask'))}" ${T.tasks.length === 1 ? 'disabled' : ''}>${ic('trash', 18)}</button></div></div>`).join('');
+  const body = `<a class="back" href="#/sabloni">${ic('back', 16, 2.2)} ${tr('nav_templates')}</a>
     <form class="stack" data-form="tpl" novalidate style="gap:18px">
-      <section class="card sec"><div class="f2"><div class="fld"><label for="tn">Naziv šablona</label><input id="tn" data-b="tpl.name" value="${esc(T.name)}" placeholder="Npr. Kupatilo, keramika" required></div><div class="fld"><label for="ts">Vrsta radova</label><input id="ts" data-b="tpl.scope" value="${esc(T.scope)}" placeholder="Npr. Keramika"></div></div></section>
-      <div class="sb" style="align-items:center"><h2 style="font-size:18px">Zadaci</h2><span class="xs mut">${T.tasks.length} ${pl(T.tasks.length, 'zadatak', 'zadatka', 'zadataka')}, svaki traži fotografiju</span></div>
-      <div class="ted">${rows}<button type="button" class="addt" data-act="tadd">${ic('plus', 18, 2)} Dodaj zadatak</button></div>
+      <section class="card sec"><div class="f2"><div class="fld"><label for="tn">${tr('templateName')}</label><input id="tn" data-b="tpl.name" value="${esc(T.name)}" placeholder="${esc(tr('templateNamePh'))}" required></div><div class="fld"><label for="ts">${tr('workType')}</label><input id="ts" data-b="tpl.scope" value="${esc(T.scope)}" placeholder="${esc(tr('workTypePh'))}"></div></div></section>
+      <div class="sb" style="align-items:center"><h2 style="font-size:18px">${tr('tasks')}</h2><span class="xs mut">${esc(trn('nTasksPhoto', T.tasks.length))}</span></div>
+      <div class="ted">${rows}<button type="button" class="addt" data-act="tadd">${ic('plus', 18, 2)} ${tr('addTask')}</button></div>
       <div class="err" role="alert"></div>
-      <div class="savebar">${T.id ? `<button class="btn btn-d" type="button" data-act="tpl-del" style="margin-right:auto">${ic('trash', 18)} Obriši</button>` : ''}<a class="btn btn-q" href="#/sabloni">Odustani</a><button class="btn btn-p" type="submit">Sačuvaj šablon</button></div>
+      <div class="savebar">${T.id ? `<button class="btn btn-d" type="button" data-act="tpl-del" style="margin-right:auto">${ic('trash', 18)} ${tr('delete')}</button>` : ''}<a class="btn btn-q" href="#/sabloni">${tr('cancel')}</a><button class="btn btn-p" type="submit">${tr('saveTemplate')}</button></div>
     </form>`;
-  return shell({ active: 'sabloni', title: T.id ? 'Uredi šablon' : 'Novi šablon', body });
+  return shell({ active: 'sabloni', title: T.id ? tr('editTemplate') : tr('newTemplate'), body });
 }
 
 /* ---------- team ---------- */
 function teamPage() {
   const mrow = m => {
     const owner = m.role === 'owner';
-    const st = m.user_id ? '<span class="st on">Prijavljen</span>' : '<span class="st">Nije se prijavio</span>';
-    return `<div class="mrow"><span class="av">${esc(initials(m.name))}</span><div class="grow"><div class="nm">${esc(m.name)}${m.id === S.me.id ? ' <span class="xs mut">(ti)</span>' : ''}</div><div class="row" style="gap:10px">${owner ? '<span class="xs mut">Vlasnik</span>' : m.role === 'manager' ? '<span class="xs mut">Menadžer</span>' : ''}${m.active ? (owner ? '' : st) : '<span class="xs t-red">Pristup isključen</span>'}</div></div>
-      ${!owner && m.active ? `<button class="btn btn-o btn-s" type="button" data-act="invite" data-m="${m.id}">${ic('link', 16)} <span class="only-d" style="display:inline">Link</span></button>` : ''}
-      ${isMgr() && !(owner && m.id !== S.me.id) ? `<button class="ibtn" type="button" data-act="edit-member" data-m="${m.id}" aria-label="Uredi ${esc(m.name)}">${ic('edit', 18)}</button>` : ''}</div>`;
+    const st = m.user_id ? `<span class="st on">${tr('loggedIn')}</span>` : `<span class="st">${tr('notLoggedIn')}</span>`;
+    return `<div class="mrow"><span class="av">${esc(initials(m.name))}</span><div class="grow"><div class="nm">${esc(m.name)}${m.id === S.me.id ? ` <span class="xs mut">(${tr('you')})</span>` : ''}</div><div class="row" style="gap:10px">${owner ? `<span class="xs mut">${tr('r_owner')}</span>` : m.role === 'manager' ? `<span class="xs mut">${tr('r_manager')}</span>` : ''}${m.active ? (owner ? '' : st) : `<span class="xs t-red">${tr('accessOff')}</span>`}</div></div>
+      ${!owner && m.active ? `<button class="btn btn-o btn-s" type="button" data-act="invite" data-m="${m.id}">${ic('link', 16)} <span class="only-d" style="display:inline">${tr('link')}</span></button>` : ''}
+      ${isMgr() && !(owner && m.id !== S.me.id) ? `<button class="ibtn" type="button" data-act="edit-member" data-m="${m.id}" aria-label="${esc(tr('edit'))}: ${esc(m.name)}">${ic('edit', 18)}</button>` : ''}</div>`;
   };
   const mgmt = S.members.filter(m => m.role !== 'worker');
-  const teams = S.teams.map(t => { const ms = S.members.filter(m => m.role === 'worker' && m.team_id === t.id); return `<section class="card sec"><div class="tmh"><h2>${esc(t.name)}${t.kind === 'subcontractor' ? '<span class="pill p-sub">Podizvođač</span>' : ''}</h2><div class="acts"><button class="btn btn-q btn-s" type="button" data-act="add-member" data-team="${t.id}">${ic('plus', 16, 2.2)} Radnik</button><button class="ibtn" type="button" data-act="edit-team" data-t="${t.id}" aria-label="Uredi ekipu ${esc(t.name)}">${ic('edit', 18)}</button></div></div>${ms.length ? ms.map(mrow).join('') : '<p class="xs mut" style="padding:10px 0 2px">Nema radnika.</p>'}</section>`; }).join('');
+  const teams = S.teams.map(t => { const ms = S.members.filter(m => m.role === 'worker' && m.team_id === t.id); return `<section class="card sec"><div class="tmh"><h2>${esc(t.name)}${t.kind === 'subcontractor' ? `<span class="pill p-sub">${tr('subcontractor')}</span>` : ''}</h2><div class="acts"><button class="btn btn-q btn-s" type="button" data-act="add-member" data-team="${t.id}">${ic('plus', 16, 2.2)} ${tr('worker')}</button><button class="ibtn" type="button" data-act="edit-team" data-t="${t.id}" aria-label="${esc(tr('editTeam'))}: ${esc(t.name)}">${ic('edit', 18)}</button></div></div>${ms.length ? ms.map(mrow).join('') : `<p class="xs mut" style="padding:10px 0 2px">${tr('noWorkers')}</p>`}</section>`; }).join('');
   const loose = S.members.filter(m => m.role === 'worker' && !m.team_id);
-  const body = `<section class="card sec"><div class="tmh"><h2>Uprava</h2></div>${mgmt.map(mrow).join('')}</section>${teams}${loose.length ? `<section class="card sec"><div class="tmh"><h2>Bez ekipe</h2></div>${loose.map(mrow).join('')}</section>` : ''}`;
-  return shell({ active: 'tim', title: 'Tim', body, actions: `<button class="btn btn-o" type="button" data-act="edit-team">${ic('plus', 18, 2.2)} Ekipa</button><button class="btn btn-p" type="button" data-act="add-member">${ic('plus', 18, 2.2)} Radnik</button>`, mact: `<button class="ibtn" type="button" data-act="add-member" aria-label="Dodaj radnika" style="background:var(--forest);color:#fff;border-color:var(--forest)">${ic('plus', 20, 2.2)}</button>` });
+  const body = `<section class="card sec"><div class="tmh"><h2>${tr('management')}</h2></div>${mgmt.map(mrow).join('')}</section>${teams}${loose.length ? `<section class="card sec"><div class="tmh"><h2>${tr('noTeam')}</h2></div>${loose.map(mrow).join('')}</section>` : ''}`;
+  return shell({ active: 'tim', title: tr('nav_team'), body, actions: `<button class="btn btn-o" type="button" data-act="edit-team">${ic('plus', 18, 2.2)} ${tr('team')}</button><button class="btn btn-p" type="button" data-act="add-member">${ic('plus', 18, 2.2)} ${tr('worker')}</button>`, mact: `<button class="ibtn dark" type="button" data-act="add-member" aria-label="${esc(tr('addWorker'))}">${ic('plus', 20, 2.2)}</button>` });
 }
 const inviteLink = tok => BASE + '#/poziv/' + tok;
 function invitePanel(m, tok) {
-  const link = inviteLink(tok), msg = `Zdravo ${m.name.split(' ')[0]}, ovo je tvoj link za Proov: ${link}`;
-  return `<div class="invite"><span class="sm">${esc(m.name.split(' ')[0])} otvori link na telefonu i odmah je prijavljen. Link je samo za ${m.role === 'manager' ? 'njega' : 'njega ili nju'}.</span><code>${esc(link)}</code>
-    <div class="acts"><button class="btn btn-p btn-s" type="button" data-act="copy" data-v="${esc(link)}">${ic('copy', 16)} Kopiraj</button><a class="btn btn-o btn-s" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${WA} WhatsApp</a>${navigator.share ? `<button class="btn btn-o btn-s" type="button" data-act="share" data-v="${esc(link)}" data-n="${esc(m.name)}">${ic('share', 16)} Pošalji</button>` : ''}</div></div>`;
+  const link = inviteLink(tok), first = m.name.split(' ')[0], msg = tr('inviteMsg', { name: first, link });
+  return `<div class="invite"><span class="sm">${tr('inviteHow', { name: esc(first) })}</span><code>${esc(link)}</code>
+    <div class="acts"><button class="btn btn-p btn-s" type="button" data-act="copy" data-v="${esc(link)}">${ic('copy', 16)} ${tr('copy')}</button><a class="btn btn-o btn-s" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${WA} WhatsApp</a>${navigator.share ? `<button class="btn btn-o btn-s" type="button" data-act="share" data-v="${esc(link)}" data-n="${esc(first)}">${ic('share', 16)} ${tr('send')}</button>` : ''}</div></div>`;
 }
 function memberForm(m, teamId) {
   const edit = !!m, owner = S.me.role === 'owner';
   const role = edit ? m.role : 'worker';
   return `<form class="dlg" data-form="${edit ? 'edit-member' : 'add-member'}" ${edit ? `data-m="${m.id}"` : ''} novalidate>
-    <h2>${edit ? 'Uredi člana' : 'Novi radnik'}</h2>
-    <div class="fld"><label for="mn">Ime i prezime</label><input id="mn" name="name" required value="${edit ? esc(m.name) : ''}"></div>
-    <div class="fld"><label for="mt">Ekipa</label><select id="mt" name="team"><option value="">Bez ekipe</option>${S.teams.map(t => `<option value="${t.id}" ${(edit ? m.team_id : teamId) === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>
-    ${(!edit || m.role !== 'owner') && owner ? `<div class="fld"><span class="lbl">Uloga</span><div class="chips" role="radiogroup"><label class="tg" style="color:var(--ink);font-size:15px;margin-right:12px"><input type="radio" name="role" value="worker" ${role === 'worker' ? 'checked' : ''}> Radnik</label><label class="tg" style="color:var(--ink);font-size:15px"><input type="radio" name="role" value="manager" ${role === 'manager' ? 'checked' : ''}> Menadžer</label></div></div>` : `<input type="hidden" name="role" value="${role}">`}
-    ${edit && m.role !== 'owner' ? `<label class="tg" style="color:var(--ink);font-size:15px"><input type="checkbox" name="active" ${m.active ? 'checked' : ''}> Pristup aktivan</label>` : ''}
+    <h2>${edit ? tr('editMember') : tr('newWorker')}</h2>
+    <div class="fld"><label for="mn">${tr('fullName')}</label><input id="mn" name="name" required value="${edit ? esc(m.name) : ''}"></div>
+    <div class="fld"><label for="mt">${tr('col_team')}</label><select id="mt" name="team"><option value="">${tr('noTeam')}</option>${S.teams.map(t => `<option value="${t.id}" ${(edit ? m.team_id : teamId) === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>
+    ${(!edit || m.role !== 'owner') && owner ? `<div class="fld"><span class="lbl">${tr('role')}</span><div class="chips" role="radiogroup"><label class="tg big"><input type="radio" name="role" value="worker" ${role === 'worker' ? 'checked' : ''}> ${tr('worker')}</label><label class="tg big"><input type="radio" name="role" value="manager" ${role === 'manager' ? 'checked' : ''}> ${tr('r_manager')}</label></div></div>` : `<input type="hidden" name="role" value="${role}">`}
+    ${edit && m.role !== 'owner' ? `<label class="tg big"><input type="checkbox" name="active" ${m.active ? 'checked' : ''}> ${tr('accessOn')}</label>` : ''}
     <div class="err" role="alert"></div>
-    <div class="acts">${edit && m.role !== 'owner' && m.active ? `<button class="btn btn-q" type="button" data-act="reset-invite" data-m="${m.id}" style="margin-right:auto">Novi link</button>` : ''}<button class="btn btn-q" type="button" data-act="close">Odustani</button><button class="btn btn-p" type="submit">${edit ? 'Sačuvaj' : 'Dodaj'}</button></div>
+    <div class="acts">${edit && m.role !== 'owner' && m.active ? `<button class="btn btn-q" type="button" data-act="reset-invite" data-m="${m.id}" style="margin-right:auto">${tr('newLink')}</button>` : ''}<button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-p" type="submit">${edit ? tr('save') : tr('add')}</button></div>
   </form>`;
 }
 function teamForm(t) {
-  return `<form class="dlg" data-form="team" ${t ? `data-t="${t.id}"` : ''} novalidate><h2>${t ? 'Uredi ekipu' : 'Nova ekipa'}</h2>
-    <div class="fld"><label for="tmn">Naziv ekipe</label><input id="tmn" name="name" required value="${t ? esc(t.name) : ''}" placeholder="Npr. Ekipa 2"></div>
-    <label class="tg" style="color:var(--ink);font-size:15px"><input type="checkbox" name="sub" ${t && t.kind === 'subcontractor' ? 'checked' : ''}> Vanjski podizvođač</label>
+  return `<form class="dlg" data-form="team" ${t ? `data-t="${t.id}"` : ''} novalidate><h2>${t ? tr('editTeam') : tr('newTeam')}</h2>
+    <div class="fld"><label for="tmn">${tr('teamName')}</label><input id="tmn" name="name" required value="${t ? esc(t.name) : ''}" placeholder="${esc(tr('teamNamePh'))}"></div>
+    <label class="tg big"><input type="checkbox" name="sub" ${t && t.kind === 'subcontractor' ? 'checked' : ''}> ${tr('externalSub')}</label>
     <div class="err" role="alert"></div>
-    <div class="acts">${t ? `<button class="btn btn-d" type="button" data-act="del-team" data-t="${t.id}" style="margin-right:auto">${ic('trash', 18)} Obriši</button>` : ''}<button class="btn btn-q" type="button" data-act="close">Odustani</button><button class="btn btn-p" type="submit">Sačuvaj</button></div></form>`;
+    <div class="acts">${t ? `<button class="btn btn-d" type="button" data-act="del-team" data-t="${t.id}" style="margin-right:auto">${ic('trash', 18)} ${tr('delete')}</button>` : ''}<button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-p" type="submit">${tr('save')}</button></div></form>`;
 }
 
 /* ---------- settings ---------- */
 function settingsPage() {
   const owner = S.me.role === 'owner', email = S.session.user.email || '';
-  const body = `<section class="card sec"><form class="stack" data-form="org" novalidate><h2 style="font-size:18px">Firma</h2>
-      <div class="f2"><div class="fld"><label for="on">Naziv</label><input id="on" name="name" value="${esc(S.org.name)}" ${owner ? '' : 'disabled'} required></div><div class="fld"><label for="oc">Grad</label><input id="oc" name="city" value="${esc(S.org.city || '')}" ${owner ? '' : 'disabled'}></div></div>
-      <div class="fld"><label for="oi">Djelatnost</label><select id="oi" name="industry" ${owner ? '' : 'disabled'}>${INDUSTRIES.map(i => `<option ${S.org.industry === i ? 'selected' : ''}>${esc(i)}</option>`).join('')}</select></div>
-      <div class="err" role="alert"></div>${owner ? '<div class="acts"><button class="btn btn-p" type="submit">Sačuvaj</button></div>' : ''}</form></section>
-    <section class="card sec stack"><h2 style="font-size:18px">Račun</h2><div class="row"><span class="av">${esc(initials(S.me.name))}</span><div class="grow"><div class="b6">${esc(S.me.name)}</div>${email.includes('@radnik.proov.ba') ? '' : `<div class="xs mut">${esc(email)}</div>`}</div><button class="btn btn-o" type="button" data-act="logout">${ic('logout', 18)} Odjava</button></div></section>
-    <div style="display:flex;justify-content:center;padding:8px 0 16px">${BYH()}</div>`;
-  return shell({ active: 'postavke', title: 'Postavke', body });
+  const body = `<section class="card sec"><form class="stack" data-form="org" novalidate><h2 style="font-size:18px">${tr('company')}</h2>
+      <div class="f2"><div class="fld"><label for="on">${tr('name')}</label><input id="on" name="name" value="${esc(S.org.name)}" ${owner ? '' : 'disabled'} required></div><div class="fld"><label for="oc">${tr('city')}</label><input id="oc" name="city" value="${esc(S.org.city || '')}" ${owner ? '' : 'disabled'}></div></div>
+      <div class="fld"><label for="oi">${tr('industry')}</label><select id="oi" name="industry" ${owner ? '' : 'disabled'}>${IND_KEYS.map(i => `<option value="${i}" ${S.org.industry === i || S.org.industry === indName(i) ? 'selected' : ''}>${esc(indName(i))}</option>`).join('')}</select></div>
+      <div class="err" role="alert"></div>${owner ? `<div class="acts"><button class="btn btn-p" type="submit">${tr('save')}</button></div>` : ''}</form></section>
+    <section class="card sec stack"><h2 style="font-size:18px">${tr('language')}</h2><div class="row">${langSel('wide')}</div><p class="xs mut">${tr('langNote')}</p></section>
+    <section class="card sec stack"><h2 style="font-size:18px">${tr('account')}</h2><div class="row"><span class="av">${esc(initials(S.me.name))}</span><div class="grow"><div class="b6">${esc(S.me.name)}</div>${email.includes('@radnik.proov.ba') ? '' : `<div class="xs mut">${esc(email)}</div>`}</div><button class="btn btn-o" type="button" data-act="logout">${ic('logout', 18)} ${tr('logout')}</button></div></section>
+    <div class="row" style="justify-content:center;padding:8px 0 16px;gap:8px">${MARK(18)}${BYH()}</div>`;
+  return shell({ active: 'postavke', title: tr('settings'), body });
 }
 
 /* ---------- report ---------- */
 function reportPage(id) {
   const p = P(id);
-  if (!p) return `<div class="rep-wrap"><p>Projekat nije pronađen. <a href="#/">Nazad</a></p></div>`;
+  if (!p) return `<div class="rep-wrap"><p>${tr('projNotFound')} <a href="#/">${tr('back')}</a></p></div>`;
   const g = prog(p), ts = tasksOf(p.id), draft = p.status !== 'completed';
-  const st = [['Kreirano', p.created_at], ['Početak rada', p.started_at], ['Predano na provjeru', p.submitted_at], ['Odobreno', p.approved_at]];
-  return `<div class="rep-wrap"><div class="rep-bar noprint"><a class="btn btn-o" href="#/projekti/${p.id}">${ic('back', 16, 2.2)} Nazad</a><button class="btn btn-p" type="button" data-act="print">${ic('file', 18)} Preuzmi PDF</button></div>
-  <article class="rep">${draft ? '<div class="draft">Nacrt. Projekat još nije odobren.</div>' : ''}
-    <header class="rh"><div><span class="logo" style="font-size:24px">${LOGO}</span><div class="xs mut" style="margin-top:6px">${esc(S.org.name)}</div></div><div class="xs mut">Izvještaj ${esc(p.id.slice(0, 8).toUpperCase())}<br>${fFull(new Date().toISOString())}</div></header>
-    <h1>Izvještaj o izvršenim radovima</h1>
-    <table class="ri"><tr><th>Projekat</th><td>${esc(p.name)}</td><th>Izvođač</th><td>${esc(S.org.name)}</td></tr>
-      <tr><th>Vrsta radova</th><td>${esc(p.scope || '—')}</td><th>Ekipa</th><td>${esc(teamName(p.team_id))}</td></tr>
-      <tr><th>Adresa</th><td>${esc(p.address || '—')}</td><th>Rok</th><td>${fDay(p.due_date)}${pd(p.due_date).getFullYear()}.</td></tr></table>
-    <h2>Vremenski zapis</h2>
-    <table class="ri">${st.map(([l, v]) => `<tr><th>${l}</th><td>${v ? fFull(v) : '—'}</td></tr>`).join('')}${p.approved_by ? `<tr><th>Odobrio</th><td>${esc(memName(p.approved_by))}</td></tr>` : ''}</table>
-    <h2>Zadaci i foto-dokazi, ${g.done} od ${g.total}</h2>
-    <div class="rt">${ts.map((t, i) => `<figure>${t.photo_path && t.status === 'done' ? (photoUrl(t.photo_path) ? `<img src="${esc(photoUrl(t.photo_path))}" alt="${esc(t.title)}">` : '<div class="photo"><span class="shimmer"></span></div>') : `<div class="photo none">${t.status === 'rejected' ? 'Na doradi' : 'Nema fotografije'}</div>`}<figcaption><b>${i + 1}. ${esc(t.title)}</b><span>${t.done_at && t.status === 'done' ? fFull(t.done_at) : '—'}${t.done_by ? ', ' + esc(memName(t.done_by)) : ''}</span></figcaption></figure>`).join('')}</div>
-    <div class="sign"><div><span></span>Izvođač</div><div><span></span>Investitor ili nadzor</div></div>
-    <div class="rf"><span>Fotografije su nepromjenjive i vremenski označene u Proov sistemu.</span>${BYH()}</div>
+  const st = [[tr('stamp_created'), p.created_at], [tr('stamp_started'), p.started_at], [tr('stamp_submittedL'), p.submitted_at], [tr('stamp_approved'), p.approved_at]];
+  return `<div class="rep-wrap"><div class="rep-bar noprint"><a class="btn btn-o" href="#/projekti/${p.id}">${ic('back', 16, 2.2)} ${tr('back')}</a><div class="acts">${langSel()}<button class="btn btn-p" type="button" data-act="print">${ic('file', 18)} ${tr('downloadPdf')}</button></div></div>
+  <article class="rep">${draft ? `<div class="draft">${tr('draft')}</div>` : ''}
+    <header class="rh"><div><div class="b6" style="font-size:18px">${esc(S.org.name)}</div><div class="xs mut">${esc(S.org.city || '')}</div></div><div class="xs mut">${tr('reportNo', { n: esc(p.id.slice(0, 8).toUpperCase()) })}<br>${fFull(new Date().toISOString())}</div></header>
+    <h1>${tr('reportH')}</h1>
+    <table class="ri"><tr><th>${tr('project')}</th><td>${esc(p.name)}</td><th>${tr('contractor')}</th><td>${esc(S.org.name)}</td></tr>
+      <tr><th>${tr('workType')}</th><td>${esc(p.scope || '—')}</td><th>${tr('col_team')}</th><td>${esc(teamName(p.team_id))}</td></tr>
+      <tr><th>${tr('address')}</th><td>${esc(p.address || '—')}</td><th>${tr('col_due')}</th><td>${fDate(p.due_date)}</td></tr></table>
+    <h2>${tr('timeline')}</h2>
+    <table class="ri">${st.map(([l, v]) => `<tr><th>${l}</th><td>${v ? fFull(v) : '—'}</td></tr>`).join('')}${p.approved_by ? `<tr><th>${tr('approvedBy')}</th><td>${esc(memName(p.approved_by))}</td></tr>` : ''}</table>
+    <h2>${tr('tasksProof', { d: g.done, t: g.total })}</h2>
+    <div class="rt">${ts.map((t, i) => `<figure>${t.photo_path && t.status === 'done' ? (photoUrl(t.photo_path) ? `<img src="${esc(photoUrl(t.photo_path))}" alt="${esc(t.title)}">` : '<div class="photo"><span class="shimmer"></span></div>') : `<div class="photo none">${t.status === 'rejected' ? tr('inRework') : tr('noPhoto')}</div>`}<figcaption><b>${i + 1}. ${esc(t.title)}</b><span>${t.done_at && t.status === 'done' ? fFull(t.done_at) : '—'}${t.done_by ? ', ' + esc(memName(t.done_by)) : ''}</span></figcaption></figure>`).join('')}</div>
+    <div class="sign"><div><span></span>${tr('contractor')}</div><div><span></span>${tr('investor')}</div></div>
+    <div class="rf"><span class="row" style="gap:8px">${MARK(18)}<span>${tr('reportFoot')}</span></span>${BYH()}</div>
   </article></div>`;
 }
 
 /* ================= worker ================= */
-const offBanner = () => (!navigator.onLine ? `<div class="banner b-amber">${ic('nosig')}<span>Nema signala. Fotografije se čuvaju na telefonu.</span></div>` : '');
+const offBanner = () => (!navigator.onLine ? `<div class="banner b-amber">${ic('nosig')}<span>${tr('offline')}</span></div>` : '');
 function wHome() {
   const ord = { rework: 0, in_progress: 1, planned: 2, review: 3 };
   const list = S.projects.filter(p => p.status !== 'completed').sort((a, b) => ord[a.status] - ord[b.status] || a.due_date.localeCompare(b.due_date));
   const q = S.queue.length;
-  return `<div class="ws"><header class="wh"><div class="top"><div class="grow"><div class="ws2">${esc(S.org.name)}</div><h1>Zdravo, ${esc(S.me.name.split(' ')[0])}</h1></div><button class="ibtn dk" type="button" data-act="logout" aria-label="Odjava">${ic('logout', 20)}</button></div></header>
-    <div class="wb">${offBanner()}${q ? `<div class="banner b-amber">${ic('nosig')}<span>${q} ${pl(q, 'fotografija čeka', 'fotografije čekaju', 'fotografija čeka')} slanje.</span></div>` : ''}
-    ${list.length ? list.map(p => { const g = prog(p); return `<a class="card wp" href="#/p/${p.id}"><div class="sb"><span class="nm">${esc(p.name)}</span>${pill(p)}</div>${p.address ? `<div class="xs mut" style="margin-top:-6px">${esc(p.address)}</div>` : ''}<div class="segl">${segs(p)}<span class="cnt">${g.done}/${g.total}</span></div><div class="xs mut">Rok ${fDay(p.due_date)}</div></a>`; }).join('') : `<div class="card empty"><div class="eico">${ic('folder', 24)}</div><h3>Nema projekata</h3><p>Kad dobiješ projekat, pojavit će se ovdje.</p></div>`}
-    </div><div style="display:flex;justify-content:center;padding:6px 0 18px">${BYH()}</div></div>`;
+  return `<div class="ws"><header class="wh"><div class="top"><div class="grow"><div class="ws2 row" style="gap:8px">${MARK(18, true)}${esc(S.org.name)}</div><h1>${tr('hello', { name: esc(S.me.name.split(' ')[0]) })}</h1></div>${langSel('dk')}<button class="ibtn dk" type="button" data-act="logout" aria-label="${esc(tr('logout'))}">${ic('logout', 20)}</button></div></header>
+    <div class="wb">${offBanner()}${q ? `<div class="banner b-amber">${ic('nosig')}<span>${trn('queuedN', q)}</span></div>` : ''}
+    ${list.length ? list.map(p => { const g = prog(p); return `<a class="card wp" href="#/p/${p.id}"><div class="sb"><span class="nm">${esc(p.name)}</span>${pill(p)}</div>${p.address ? `<div class="xs mut" style="margin-top:-6px">${esc(p.address)}</div>` : ''}<div class="segl">${segs(p)}<span class="cnt">${g.done}/${g.total}</span></div><div class="xs mut">${tr('dueShort', { d: fDay(p.due_date) })}</div></a>`; }).join('') : `<div class="card empty"><div class="eico">${ic('folder', 24)}</div><h3>${tr('noProjects')}</h3><p>${tr('noProjectsW')}</p></div>`}
+    </div><div class="row" style="justify-content:center;padding:6px 0 18px">${BYH()}</div></div>`;
 }
 function wTaskRow(p, t, locked) {
   const s = tStatus(t), href = `#/z/${p.id}/${t.id}`;
-  if (s === 'rejected') return `<div class="card task rj"><div class="sb"><span class="nm">${esc(t.title)}</span><span class="pill p-rew">Dorada</span></div>${t.reject_reason ? `<div class="sm t-red">${esc(t.reject_reason)}</div>` : ''}${locked ? '' : `<a class="btn btn-r btn-lg" href="${href}">${ic('cam', 20, 2)} Slikaj ponovo</a>`}</div>`;
-  if (s === 'done' || s === 'pending') { const path = s === 'pending' ? qItem(t.id).path : t.photo_path; return `<a class="card task" href="${href}"><span class="th">${img(path, '', 'th')}</span><div class="grow"><div class="nm">${esc(t.title)}</div><div class="xs mut">${s === 'pending' ? 'Čeka signal' : fDT(t.done_at)}</div></div>${s === 'pending' ? `<span class="okw" role="img" aria-label="Čeka slanje">${ic('nosig', 16, 2)}</span>` : `<span class="ok" role="img" aria-label="Završeno">${ic('check', 16, 3)}</span>`}</a>`; }
-  return `<div class="card task"><div class="grow"><div class="nm">${esc(t.title)}</div></div>${locked ? '' : `<a class="btn btn-p" href="${href}">${ic('cam', 18, 2)} Slikaj</a>`}</div>`;
+  if (s === 'rejected') return `<div class="card task rj"><div class="sb"><span class="nm">${esc(t.title)}</span><span class="pill p-rew">${tr('tl_rework')}</span></div>${t.reject_reason ? `<div class="sm t-red">${esc(t.reject_reason)}</div>` : ''}${locked ? '' : `<a class="btn btn-r btn-lg" href="${href}">${ic('cam', 20, 2)} ${tr('reshoot')}</a>`}</div>`;
+  if (s === 'done' || s === 'pending') { const path = s === 'pending' ? qItem(t.id).path : t.photo_path; return `<a class="card task" href="${href}"><span class="th">${img(path, '', 'th')}</span><div class="grow"><div class="nm">${esc(t.title)}</div><div class="xs mut">${s === 'pending' ? tr('waitSignal') : fDT(t.done_at)}</div></div>${s === 'pending' ? `<span class="okw" role="img" aria-label="${esc(tr('waitSignal'))}">${ic('nosig', 16, 2)}</span>` : `<span class="ok ${fresh(t.done_at) ? 'pop' : ''}" role="img" aria-label="${esc(tr('st_done'))}">${ic('check', 16, 3)}</span>`}</a>`; }
+  return `<div class="card task"><div class="grow"><div class="nm">${esc(t.title)}</div></div>${locked ? '' : `<a class="btn btn-p" href="${href}">${ic('cam', 18, 2)} ${tr('shoot')}</a>`}</div>`;
 }
 function wProject(id) {
   const p = P(id);
-  if (!p) return `<div class="ws"><div class="wb"><div class="card empty"><h3>Projekat nije dostupan</h3><a class="btn btn-o" href="#/">Nazad</a></div></div></div>`;
+  if (!p) return `<div class="ws"><div class="wb"><div class="card empty"><h3>${tr('projNA')}</h3><a class="btn btn-o" href="#/">${tr('back')}</a></div></div></div>`;
   const g = prog(p), pct = g.total ? Math.round(g.done / g.total * 100) : 0, locked = p.status === 'review' || p.status === 'completed';
   const f = ui.filter, ord = { rejected: 0, todo: 1, pending: 2, done: 3 };
   const shown = tasksOf(p.id).filter(t => { const s = tStatus(t); return f === 'all' || (f === 'todo' && (s === 'todo' || s === 'pending')) || f === s; }).sort((a, b) => ord[tStatus(a)] - ord[tStatus(b)] || a.position - b.position);
-  const chip = (k, l, c, cls = '') => `<button type="button" class="chip ${cls}" data-act="filter" data-f="${k}" aria-pressed="${f === k}">${l} ${c}</button>`;
+  const chip = (k, l, c, cls = '') => `<button type="button" class="chip ${cls}" data-act="filter" data-f="${k}" aria-pressed="${f === k}">${tr(l)} ${c}</button>`;
   const missing = g.todo + g.rej;
   let foot;
-  if (p.status === 'review') foot = `<div class="banner b-blue">${ic('clock')}<span>Predano ${fDT(p.submitted_at)}. Čeka provjeru.</span></div>`;
-  else if (p.status === 'completed') foot = `<div class="banner b-green">${ic('check', 20, 2.4)}<span>Odobreno.</span></div>`;
-  else if (!missing && !g.pend) foot = `<button class="btn btn-g btn-lg btn-w" type="button" data-act="submit" data-p="${p.id}">${ic('check', 20, 2.6)} Predaj projekat</button>`;
-  else foot = `<button class="btn btn-lg btn-w" type="button" disabled>${ic('lock', 18, 2)} Predaj projekat</button><div class="xs mut">${missing ? `Još ${missing} ${pl(missing, 'zadatak', 'zadatka', 'zadataka')} bez fotografije` : `Čeka slanje ${g.pend} ${pl(g.pend, 'fotografije', 'fotografije', 'fotografija')}`}</div>`;
-  return `<div class="ws"><header class="wh"><div class="top"><a class="ibtn dk" href="#/" aria-label="Nazad">${ic('back', 20, 2.2)}</a><div class="grow"><h1>${esc(p.name)}</h1>${p.address ? `<div class="ws2">${esc(p.address)}</div>` : ''}</div></div>
-      <div><div class="sb sm"><span>${g.done} od ${g.total} s fotografijom</span><span class="pct">${pct}%</span></div><div style="display:flex;margin-top:8px">${segs(p)}</div></div></header>
-    <div class="chips" style="padding:14px 16px 0;flex-wrap:nowrap;overflow-x:auto">${chip('all', 'Sve', g.total)}${chip('todo', 'Za uraditi', g.todo + g.pend)}${g.rej ? chip('rejected', 'Dorada', g.rej, 'cr') : ''}${chip('done', 'Gotovo', g.done)}</div>
-    <div class="wb">${offBanner()}${shown.map(t => wTaskRow(p, t, locked)).join('') || '<p class="mut sm" style="text-align:center;padding:20px">Ništa ovdje.</p>'}</div>
+  if (p.status === 'review') foot = `<div class="banner b-blue">${ic('clock')}<span>${tr('submittedAt', { t: fDT(p.submitted_at) })}</span></div>`;
+  else if (p.status === 'completed') foot = `<div class="banner b-green">${ic('check', 20, 2.4)}<span>${tr('approved')}</span></div>`;
+  else if (!missing && !g.pend) foot = `<button class="btn btn-g btn-lg btn-w glow" type="button" data-act="submit" data-p="${p.id}">${ic('check', 20, 2.6)} ${tr('submitProject')}</button>`;
+  else foot = `<button class="btn btn-lg btn-w" type="button" disabled>${ic('lock', 18, 2)} ${tr('submitProject')}</button><div class="xs mut">${missing ? trn('missingN', missing) : trn('pendingN', g.pend)}</div>`;
+  return `<div class="ws"><header class="wh"><div class="top"><a class="ibtn dk" href="#/" aria-label="${esc(tr('back'))}">${ic('back', 20, 2.2)}</a><div class="grow"><h1>${esc(p.name)}</h1>${p.address ? `<div class="ws2">${esc(p.address)}</div>` : ''}</div></div>
+      <div><div class="sb sm"><span>${tr('withPhoto', { d: g.done, t: g.total })}</span><span class="pct">${pct}%</span></div><div style="display:flex;margin-top:8px">${segs(p)}</div></div></header>
+    <div class="chips" style="padding:14px 16px 0;flex-wrap:nowrap;overflow-x:auto">${chip('all', 'f_all', g.total)}${chip('todo', 'f_todo', g.todo + g.pend)}${g.rej ? chip('rejected', 'tl_rework', g.rej, 'cr') : ''}${chip('done', 'f_done', g.done)}</div>
+    <div class="wb">${offBanner()}${shown.map(t => wTaskRow(p, t, locked)).join('') || `<p class="mut sm" style="text-align:center;padding:20px">${tr('nothingHere')}</p>`}</div>
     <footer class="wf">${foot}</footer></div>`;
 }
 function wTask(pid, tid) {
   const p = P(pid), t = tasksOf(pid).find(x => x.id === tid);
-  if (!p || !t) return `<div class="ws"><div class="wb"><div class="card empty"><h3>Zadatak nije dostupan</h3><a class="btn btn-o" href="#/">Nazad</a></div></div></div>`;
+  if (!p || !t) return `<div class="ws"><div class="wb"><div class="card empty"><h3>${tr('taskNA')}</h3><a class="btn btn-o" href="#/">${tr('back')}</a></div></div></div>`;
   const i = tasksOf(pid).indexOf(t) + 1, n = tasksOf(pid).length, d = ui.draft && ui.draft.tid === tid ? ui.draft : null;
   const locked = p.status === 'review' || p.status === 'completed', s = tStatus(t);
-  const cl = (t.checklist && t.checklist.length ? t.checklist : DEFAULT_CL).map(x => `<li>${ic('check', 14, 3)}<span>${esc(x)}</span></li>`).join('');
+  const cl = (t.checklist && t.checklist.length ? t.checklist : dict('defaultCl')).map(x => `<li>${ic('check', 14, 3)}<span>${esc(x)}</span></li>`).join('');
   const curPath = s === 'pending' ? qItem(t.id).path : t.photo_path;
   let shot;
-  if (d) shot = `<div class="shot has"><img src="${d.src}" alt="Nova fotografija"></div>${d.issues.length ? `<div class="banner b-amber">${esc(d.issues.join('. '))}. Provjeri ili slikaj ponovo.</div>` : ''}`;
+  if (d) shot = `<div class="shot has fresh"><img src="${d.src}" alt="${esc(tr('newPhoto'))}"><span class="flash"></span></div>${d.issues.length ? `<div class="banner b-amber">${esc(d.issues.map(x => tr(x)).join('. '))}. ${tr('checkOrRetake')}</div>` : ''}`;
   else if (curPath) shot = `<div class="shot has ${s === 'rejected' ? 'old' : ''}">${img(curPath)}</div>`;
-  else shot = `<label class="shot" for="cam">${ic('cam', 42, 1.6)}<span>Dodirni da slikaš</span></label>`;
+  else shot = `<label class="shot" for="cam"><svg class="vf" viewBox="0 0 100 100" aria-hidden="true"><path d="M12 28V12h16M72 12h16v16M88 72v16H72M28 88H12V72" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>${ic('cam', 40, 1.6)}<span>${tr('tapToShoot')}</span></label>`;
   let foot;
-  if (locked) foot = `<div class="banner b-blue">${ic('lock', 18, 2)}<span>Projekat je predan, izmjene nisu moguće.</span></div>`;
-  else if (d) foot = `<div class="frow"><label class="btn btn-o btn-lg" for="cam">${ic('cam', 18, 2)} Ponovo</label><button class="btn btn-g btn-lg grow" type="button" data-act="confirm" data-p="${pid}" data-t="${tid}">${ic('check', 20, 2.6)} Potvrdi</button></div>`;
-  else if (curPath && s !== 'rejected') foot = `<label class="btn btn-o btn-lg btn-w" for="cam">${ic('cam', 18, 2)} Zamijeni fotografiju</label>`;
-  else foot = `<label class="btn btn-p btn-lg btn-w" for="cam">${ic('cam', 20, 2)} ${s === 'rejected' ? 'Slikaj ponovo' : 'Slikaj'}</label>`;
-  return `<div class="ws"><header class="wh lt"><div class="top"><a class="ibtn" href="#/p/${pid}" aria-label="Nazad">${ic('back', 20, 2.2)}</a><div class="grow"><div class="ws2">${i} od ${n}, ${esc(p.name)}</div><h1>${esc(t.title)}</h1></div></div></header>
+  if (locked) foot = `<div class="banner b-blue">${ic('lock', 18, 2)}<span>${tr('lockedNote')}</span></div>`;
+  else if (d) foot = `<div class="frow"><label class="btn btn-o btn-lg" for="cam">${ic('cam', 18, 2)} ${tr('again')}</label><button class="btn btn-g btn-lg grow" type="button" data-act="confirm" data-p="${pid}" data-t="${tid}">${ic('check', 20, 2.6)} ${tr('confirm')}</button></div>`;
+  else if (curPath && s !== 'rejected') foot = `<label class="btn btn-o btn-lg btn-w" for="cam">${ic('cam', 18, 2)} ${tr('replacePhoto')}</label>`;
+  else foot = `<label class="btn btn-p btn-lg btn-w" for="cam">${ic('cam', 20, 2)} ${s === 'rejected' ? tr('reshoot') : tr('shoot')}</label>`;
+  return `<div class="ws"><header class="wh lt"><div class="top"><a class="ibtn" href="#/p/${pid}" aria-label="${esc(tr('back'))}">${ic('back', 20, 2.2)}</a><div class="grow"><div class="ws2">${tr('xOfY', { i, n })}, ${esc(p.name)}</div><h1>${esc(t.title)}</h1></div></div></header>
     <div class="wb" style="gap:14px">${offBanner()}
       ${s === 'rejected' && !d && t.reject_reason ? `<div class="banner b-red">${esc(t.reject_reason)}</div>` : ''}
-      <div class="card cl"><div class="sm b6 mut">Slika mora pokazati</div><ul>${cl}</ul></div>
+      <div class="card cl"><div class="sm b6 mut">${tr('mustShowW')}</div><ul>${cl}</ul></div>
       ${shot}
       ${locked ? '' : `<input id="cam" class="vh" type="file" accept="image/*" capture="environment" data-act="file" data-t="${tid}">`}
     </div><footer class="wf">${foot}</footer></div>`;
@@ -727,14 +784,14 @@ function render() {
   const r = parts(), [a, b, c] = r, key = r.join('/');
   const changed = key !== ui.last;
   if (changed) { ui.rejecting = null; if (a !== 'z') { if (ui.draft) URL.revokeObjectURL(ui.draft.src); ui.draft = null; } if (a !== 'p') ui.filter = 'all'; if (a !== 'sabloni') ui.tplKey = null; }
-  let html;
+  let html, isLanding = false;
   if (S.booting) html = loadingView();
   else if (!S.session) {
-    if (a === 'start') { if (!ui.wiz || ui.wiz.step > 1) ui.wiz = { step: 1, teams: [{ name: 'Ekipa 1', sub: false }] }; html = wizard(); }
+    if (a === 'start') { if (!ui.wiz || ui.wiz.step > 1) ui.wiz = { step: 1, teams: [{ name: tr('team') + ' 1', sub: false }] }; html = wizard(); }
     else if (a === 'prijava') html = login();
-    else html = landing();
+    else { html = landing(); isLanding = true; }
   } else if (!S.me) {
-    if (a === 'start' || !(S.session.user.user_metadata || {}).invited) { if (!ui.wiz || ui.wiz.step < 2) ui.wiz = Object.assign(ui.wiz || {}, { step: 2, teams: [{ name: 'Ekipa 1', sub: false }] }); html = wizard(); }
+    if (a === 'start' || !(S.session.user.user_metadata || {}).invited) { if (!ui.wiz || ui.wiz.step < 2) ui.wiz = Object.assign(ui.wiz || {}, { step: 2, teams: [{ name: tr('team') + ' 1', sub: false }] }); html = wizard(); }
     else html = noAccess();
   } else if (a === 'start' && ui.wiz && ui.wiz.step >= 3) html = wizard();
   else if (isMgr()) {
@@ -750,13 +807,24 @@ function render() {
     else if (a === 'z' && b && c) html = wTask(b, c);
     else html = wHome();
   }
-  app.innerHTML = html;
+  app.innerHTML = `<div class="${changed ? 'view' : ''}">${html}</div>`;
   if (changed) {
     ui.last = key; window.scrollTo(0, 0);
-    const h = app.querySelector('h1:not(.mtop h1)') || app.querySelector('h1');
+    const h = app.querySelector('.head h1') || app.querySelector('h1');
     document.title = (h && S.session ? h.textContent.trim() + ' · ' : '') + 'Proov';
+    if (!isLanding) countUp();
   }
-  if (!S.session && !a) runDemo();
+  if (isLanding && changed) runLanding();
+  else if (isLanding) app.querySelectorAll('.rv').forEach(x => x.classList.add('in'));
+}
+function countUp() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  app.querySelectorAll('[data-count]').forEach(el => {
+    const n = +el.dataset.count; if (!n) return;
+    const t0 = performance.now(), d = 650;
+    const step = now => { const k = Math.min(1, (now - t0) / d); el.textContent = Math.round(n * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
+    el.textContent = '0'; requestAnimationFrame(step);
+  });
 }
 
 /* ================= actions ================= */
@@ -767,7 +835,7 @@ async function logout() {
   ui.wiz = null; location.hash = '#/'; render();
 }
 async function redeem(token) {
-  app.innerHTML = loadingView('Prijavljujem');
+  app.innerHTML = loadingView(tr('signingIn'));
   try {
     await sb.auth.signOut({ scope: 'local' }).catch(() => {});
     const d = await fn({ action: 'redeem', token });
@@ -777,14 +845,14 @@ async function redeem(token) {
     S.session = r.data.session;
     await loadMembership();
     history.replaceState(null, '', '#/'); ui.last = null; render();
-    toast('Prijavljen si. Dodaj Proov na početni ekran telefona.');
+    toast(tr('signedInTip'));
   } catch (e) {
     S.session = null;
-    app.innerHTML = `<div class="split">${sideHtml(0)}<div class="formwrap"><div class="form"><a class="logo mlogo" href="#/">${LOGO}</a><h1>Link ne radi</h1><p class="sub">${esc(errMsg(e))}</p><a class="btn btn-o btn-lg btn-w" href="#/">Početna</a></div></div></div>`;
+    app.innerHTML = `<div class="split">${sideHtml(0)}<div class="formwrap"><div class="form">${formTop()}<h1>${tr('linkBroken')}</h1><p class="sub">${esc(errMsg(e))}</p><a class="btn btn-o btn-lg btn-w" href="#/">${tr('home')}</a></div></div></div>`;
   }
 }
 async function approve(id) {
-  try { await rpc('approve_project', { p_id: id }); await refresh(); toast('Projekat je odobren', `#/izvjestaj/${id}`, 'Izvještaj'); }
+  try { await rpc('approve_project', { p_id: id }); await refresh(); toast(tr('approvedToast'), `#/izvjestaj/${id}`, tr('report')); }
   catch (e) { toast(errMsg(e)); softRender(); }
 }
 async function confirmShot(pid, tid) {
@@ -793,16 +861,16 @@ async function confirmShot(pid, tid) {
   const path = `${p.org_id}/${p.id}/${t.id}/${Date.now()}.jpg`;
   localUrls[path] = d.src;
   const item = { id: path, path, taskId: t.id, projectId: p.id, orgId: p.org_id, blob: d.blob, title: t.title, createdAt: Date.now() };
-  const btn = app.querySelector('[data-act=confirm]'); if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin" style="width:18px;height:18px;border-width:2px;border-top-color:#fff"></span>'; }
+  const btn = app.querySelector('[data-act=confirm]'); if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin sm light"></span>'; }
   ui.draft = null;
   let queued = false;
   if (navigator.onLine) {
     try { await uploadItem(item); }
-    catch (e) { if (netErr(e)) queued = true; else { toast(errMsg(e)); if (btn) { btn.disabled = false; } ui.draft = d; render(); return; } }
+    catch (e) { if (netErr(e)) queued = true; else { toast(errMsg(e)); if (btn) btn.disabled = false; ui.draft = d; render(); return; } }
   } else queued = true;
   if (queued) { await DB.put(item).catch(() => {}); S.queue.push(item); }
   go(`#/p/${pid}`);
-  toast(queued ? 'Sačuvano na telefonu, šalje se kad bude signala' : 'Zadatak je potvrđen');
+  toast(queued ? tr('savedOffline') : tr('taskConfirmed'));
   if (!queued) await refresh();
 }
 async function saveWizard(form) {
@@ -810,76 +878,76 @@ async function saveWizard(form) {
   if (w.step === 1) {
     const name = String(fd.get('name') || '').trim(), email = String(fd.get('email') || '').trim(), password = String(fd.get('password') || '');
     Object.assign(w, { name, email });
-    if (!name) throw U('Upiši ime i prezime.');
+    if (!name) throw U('e_name');
     await fn({ action: 'signup', email, password, name });
     const r = await sb.auth.signInWithPassword({ email, password }); if (r.error) throw r.error;
     S.session = r.data.session; w.step = 2; return;
   }
   if (w.step === 2) {
     w.org = String(fd.get('org') || '').trim(); w.city = String(fd.get('city') || '').trim();
-    if (w.org.length < 2) throw U('Upiši naziv firme.');
-    if (!w.industry) throw U('Izaberi djelatnost.');
-    const owner = (S.session.user.user_metadata && S.session.user.user_metadata.name) || w.name || 'Vlasnik';
+    if (w.org.length < 2) throw U('e_company');
+    if (!w.industry) throw U('e_industry');
+    const owner = (S.session.user.user_metadata && S.session.user.user_metadata.name) || w.name || 'Owner';
     await rpc('create_organization', { p_name: w.org, p_industry: w.industry, p_city: w.city, p_owner_name: owner });
     w.step = 3; location.hash = '#/start';
     await loadMembership(); return;
   }
   if (w.step === 3) {
     const rows = w.teams.map(t => ({ org_id: S.me.org_id, name: String(t.name || '').trim(), kind: t.sub ? 'subcontractor' : 'internal' })).filter(t => t.name);
-    if (!rows.length) throw U('Dodaj barem jednu ekipu.');
+    if (!rows.length) throw U('e_team');
     const { error } = await sb.from('teams').insert(rows); if (error) throw error;
     w.step = 4; return;
   }
   if (w.step === 4) {
     for (const k of w.picks || []) {
-      const s = STARTER.find(x => x.k === k); if (!s) continue;
+      const s = starter(k); if (!s) continue;
       await rpc('save_template', { p_org: S.me.org_id, p_id: null, p_name: s.name, p_scope: s.scope, p_tasks: s.tasks.map(([title, checklist]) => ({ title, checklist })) });
     }
-    await loadAll(); ui.wiz = null; location.hash = '#/'; toast('Dobro došli u Proov');
+    await loadAll(); ui.wiz = null; location.hash = '#/'; toast(tr('welcome'));
   }
 }
 
 /* ================= events ================= */
 document.addEventListener('click', async e => {
-  const tr = e.target.closest('tr[data-href]');
-  if (tr && !e.target.closest('a,button')) { location.hash = tr.dataset.href; return; }
+  const tr0 = e.target.closest('tr[data-href]');
+  if (tr0 && !e.target.closest('a,button')) { location.hash = tr0.dataset.href; return; }
   const el = e.target.closest('[data-act]');
-  if (!el || el.tagName === 'INPUT') return;
+  if (!el || el.tagName === 'INPUT' || el.tagName === 'SELECT') return;
   const a = el.dataset.act;
   try {
     switch (a) {
       case 'close': closeModal(); break;
-      case 'close-go': closeModal(); break;
       case 'logout': await logout(); break;
+      case 'scroll': { const x = document.getElementById(el.dataset.to); if (x) x.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); break; }
       case 'ind': ui.wiz.industry = el.dataset.v; ui.wiz.picks = null; app.querySelectorAll('[data-act=ind]').forEach(b => b.setAttribute('aria-pressed', b === el)); break;
-      case 'wteam-add': ui.wiz.teams.push({ name: 'Ekipa ' + (ui.wiz.teams.length + 1), sub: false }); render(); break;
+      case 'wteam-add': ui.wiz.teams.push({ name: tr('team') + ' ' + (ui.wiz.teams.length + 1), sub: false }); render(); break;
       case 'wteam-del': ui.wiz.teams.splice(+el.dataset.i, 1); render(); break;
       case 'new-project': modal(projectForm(null)); break;
       case 'edit-project': modal(projectForm(P(el.dataset.p))); break;
-      case 'del-project': modal(`<div class="dlg"><h2>Obrisati projekat?</h2><p class="mut">Projekat i sve njegove fotografije više neće biti dostupni.</p><div class="acts"><button class="btn btn-q" type="button" data-act="close">Odustani</button><button class="btn btn-r" type="button" data-act="del-project-yes" data-p="${el.dataset.p}">Obriši</button></div></div>`); break;
-      case 'del-project-yes': { const { error } = await sb.from('projects').delete().eq('id', el.dataset.p); if (error) throw error; closeModal(); await refresh(); go('#/projekti'); toast('Projekat je obrisan'); break; }
+      case 'del-project': modal(`<div class="dlg"><h2>${tr('delProjectQ')}</h2><p class="mut">${tr('delProjectP')}</p><div class="acts"><button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-r" type="button" data-act="del-project-yes" data-p="${el.dataset.p}">${tr('delete')}</button></div></div>`); break;
+      case 'del-project-yes': { const { error } = await sb.from('projects').delete().eq('id', el.dataset.p); if (error) throw error; closeModal(); await refresh(); go('#/projekti'); toast(tr('projectDeleted')); break; }
       case 'approve': el.disabled = true; await approve(el.dataset.p); break;
-      case 'extend': { const p = P(el.dataset.p); const due = isoD(addD(today0() > pd(p.due_date) ? today0() : pd(p.due_date), 3)); await rpc('update_project', { p_id: p.id, p_name: p.name, p_address: p.address, p_team: p.team_id, p_start: p.start_date, p_due: due }); await refresh(); toast('Novi rok ' + fDay(due)); break; }
+      case 'extend': { const p = P(el.dataset.p); const due = isoD(addD(today0() > pd(p.due_date) ? today0() : pd(p.due_date), 3)); await rpc('update_project', { p_id: p.id, p_name: p.name, p_address: p.address, p_team: p.team_id, p_start: p.start_date, p_due: due }); await refresh(); toast(tr('newDue', { d: fDay(due) })); break; }
       case 'rej': ui.rejecting = el.dataset.t; render(); setTimeout(() => { const x = document.getElementById('rr'); if (x) x.focus(); }); break;
       case 'rej-cancel': ui.rejecting = null; render(); break;
-      case 'zoom': { const t = S.tasks.find(x => x.id === el.dataset.t); const u = t && photoUrl(t.photo_path); if (u) modal(`<img src="${esc(u)}" alt="${esc(t.title)}"><div class="zc"><span><b>${esc(t.title)}</b><span style="color:#8FA398"> · ${t.done_by ? esc(memName(t.done_by)) + ', ' : ''}${t.done_at ? fDT(t.done_at) : ''}</span></span><button class="btn btn-o btn-s" type="button" data-act="close">Zatvori</button></div>`, 'zoom'); break; }
+      case 'zoom': { const t = S.tasks.find(x => x.id === el.dataset.t); const u = t && photoUrl(t.photo_path); if (u) modal(`<img src="${esc(u)}" alt="${esc(t.title)}"><div class="zc"><span><b>${esc(t.title)}</b><span style="color:#8FA398"> · ${t.done_by ? esc(memName(t.done_by)) + ', ' : ''}${t.done_at ? fDT(t.done_at) : ''}</span></span><button class="btn btn-o btn-s" type="button" data-act="close">${tr('close')}</button></div>`, 'zoom'); break; }
       case 'ptab': ui.ptab = el.dataset.v; render(); break;
       case 'week': ui.week = el.dataset.d === '0' ? 0 : ui.week + Number(el.dataset.d); render(); break;
       case 'tadd': ui.tpl.tasks.push({ title: '', cl: '' }); render(); setTimeout(() => { const ins = app.querySelectorAll('.tet input'); if (ins.length) ins[ins.length - 1].focus(); }); break;
       case 'tdel': ui.tpl.tasks.splice(+el.dataset.i, 1); render(); break;
       case 'tmove': { const i = +el.dataset.i, j = i + Number(el.dataset.d), T = ui.tpl.tasks; if (j >= 0 && j < T.length) { [T[i], T[j]] = [T[j], T[i]]; render(); } break; }
-      case 'tpl-del': modal(`<div class="dlg"><h2>Obrisati šablon?</h2><p class="mut">Postojeći projekti ostaju netaknuti.</p><div class="acts"><button class="btn btn-q" type="button" data-act="close">Odustani</button><button class="btn btn-r" type="button" data-act="tpl-del-yes">Obriši</button></div></div>`); break;
-      case 'tpl-del-yes': { const { error } = await sb.from('templates').delete().eq('id', ui.tpl.id); if (error) throw error; closeModal(); await refresh(); go('#/sabloni'); toast('Šablon je obrisan'); break; }
+      case 'tpl-del': modal(`<div class="dlg"><h2>${tr('delTplQ')}</h2><p class="mut">${tr('delTplP')}</p><div class="acts"><button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-r" type="button" data-act="tpl-del-yes">${tr('delete')}</button></div></div>`); break;
+      case 'tpl-del-yes': { const { error } = await sb.from('templates').delete().eq('id', ui.tpl.id); if (error) throw error; closeModal(); await refresh(); go('#/sabloni'); toast(tr('tplDeleted')); break; }
       case 'add-member': modal(memberForm(null, el.dataset.team || '')); break;
       case 'edit-member': modal(memberForm(S.members.find(m => m.id === el.dataset.m))); break;
       case 'edit-team': modal(teamForm(el.dataset.t ? S.teams.find(t => t.id === el.dataset.t) : null)); break;
-      case 'del-team': { const { error } = await sb.from('teams').delete().eq('id', el.dataset.t); if (error) throw error; closeModal(); await refresh(); toast('Ekipa je obrisana'); break; }
-      case 'invite': { const m = S.members.find(x => x.id === el.dataset.m); let tok = S.invites[m.id]; if (!tok) { tok = await rpc('reset_invite', { p_member: m.id }); S.invites[m.id] = tok; } modal(`<div class="dlg"><h2>Link za ${esc(m.name)}</h2>${invitePanel(m, tok)}<div class="acts"><button class="btn btn-q" type="button" data-act="close">Gotovo</button></div></div>`); break; }
-      case 'reset-invite': { const m = S.members.find(x => x.id === el.dataset.m); const tok = await rpc('reset_invite', { p_member: m.id }); S.invites[m.id] = tok; modal(`<div class="dlg"><h2>Novi link za ${esc(m.name)}</h2><p class="xs mut">Stari link više ne radi.</p>${invitePanel(m, tok)}<div class="acts"><button class="btn btn-q" type="button" data-act="close">Gotovo</button></div></div>`); break; }
-      case 'copy': await navigator.clipboard.writeText(el.dataset.v).then(() => toast('Link je kopiran'), () => toast('Kopiraj link ručno')); break;
-      case 'share': navigator.share({ title: 'Proov', text: `Zdravo ${el.dataset.n.split(' ')[0]}, ovo je tvoj link za Proov:`, url: el.dataset.v }).catch(() => {}); break;
+      case 'del-team': { const { error } = await sb.from('teams').delete().eq('id', el.dataset.t); if (error) throw error; closeModal(); await refresh(); toast(tr('teamDeleted')); break; }
+      case 'invite': { const m = S.members.find(x => x.id === el.dataset.m); let tok = S.invites[m.id]; if (!tok) { tok = await rpc('reset_invite', { p_member: m.id }); S.invites[m.id] = tok; } modal(`<div class="dlg"><h2>${tr('linkFor', { name: esc(m.name) })}</h2>${invitePanel(m, tok)}<div class="acts"><button class="btn btn-q" type="button" data-act="close">${tr('done')}</button></div></div>`); break; }
+      case 'reset-invite': { const m = S.members.find(x => x.id === el.dataset.m); const tok = await rpc('reset_invite', { p_member: m.id }); S.invites[m.id] = tok; modal(`<div class="dlg"><h2>${tr('newLinkFor', { name: esc(m.name) })}</h2><p class="xs mut">${tr('oldLinkDead')}</p>${invitePanel(m, tok)}<div class="acts"><button class="btn btn-q" type="button" data-act="close">${tr('done')}</button></div></div>`); break; }
+      case 'copy': await navigator.clipboard.writeText(el.dataset.v).then(() => toast(tr('copied')), () => toast(tr('copyManually'))); break;
+      case 'share': navigator.share({ title: 'Proov', text: tr('inviteMsg', { name: el.dataset.n, link: '' }).trim(), url: el.dataset.v }).catch(() => {}); break;
       case 'filter': ui.filter = el.dataset.f; render(); break;
-      case 'submit': el.disabled = true; await rpc('submit_project', { p_id: el.dataset.p }); await refresh(); toast('Projekat je predan na provjeru'); break;
+      case 'submit': el.disabled = true; await rpc('submit_project', { p_id: el.dataset.p }); await refresh(); toast(tr('submittedToast')); break;
       case 'confirm': await confirmShot(el.dataset.p, el.dataset.t); break;
       case 'print': { const ims = [...app.querySelectorAll('.rep img')]; await Promise.all(ims.map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; }))); window.print(); break; }
     }
@@ -893,10 +961,14 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', async e => {
   const el = e.target;
-  if (el.dataset.act === 'pick') { const w = ui.wiz; w.picks = [...app.querySelectorAll('[data-act=pick]:checked')].map(x => x.value); }
+  if (el.dataset.act === 'lang') {
+    LANG = el.value; localStorage.setItem('proov-lang', LANG); document.documentElement.lang = LANG;
+    const y = window.scrollY; ui.last = null; render(); window.scrollTo(0, y); return;
+  }
+  if (el.dataset.act === 'pick') { ui.wiz.picks = [...app.querySelectorAll('[data-act=pick]:checked')].map(x => x.value); }
   if (el.dataset.act === 'file' && el.files && el.files[0]) {
     try { const r = await compress(el.files[0]); if (ui.draft) URL.revokeObjectURL(ui.draft.src); ui.draft = Object.assign({ tid: el.dataset.t }, r); render(); }
-    catch (_) { toast('Fotografiju nije moguće učitati.'); }
+    catch (_) { toast(tr('photoLoadErr')); }
   }
 });
 document.addEventListener('submit', async e => {
@@ -911,47 +983,47 @@ document.addEventListener('submit', async e => {
     }
     if (k === 'wiz') { await saveWizard(f); ui.last = null; render(); return; }
     if (k === 'new-project' || k === 'edit-project') {
-      if (!v('name')) throw U('Upiši naziv projekta.');
+      if (!v('name')) throw U('e_projName');
       if (v('due') < v('start')) throw new Error('projects_due_check');
       if (k === 'new-project') {
         const id = await rpc('create_project', { p_org: S.me.org_id, p_name: v('name'), p_address: v('address'), p_team: v('team') || null, p_template: v('template'), p_start: v('start'), p_due: v('due') });
-        closeModal(); await refresh(); go('#/projekti/' + id); toast('Projekat je napravljen');
+        closeModal(); await refresh(); go('#/projekti/' + id); toast(tr('projectCreated'));
       } else {
         await rpc('update_project', { p_id: f.dataset.p, p_name: v('name'), p_address: v('address'), p_team: v('team') || null, p_start: v('start'), p_due: v('due') });
-        closeModal(); await refresh(); toast('Sačuvano');
+        closeModal(); await refresh(); toast(tr('saved'));
       }
       return;
     }
-    if (k === 'reject') { const reason = v('reason'); if (!reason) throw new Error('reason_required'); await rpc('reject_task', { p_task: f.dataset.t, p_reason: reason }); ui.rejecting = null; await refresh(); toast('Vraćeno ekipi na doradu'); return; }
+    if (k === 'reject') { const reason = v('reason'); if (!reason) throw new Error('reason_required'); await rpc('reject_task', { p_task: f.dataset.t, p_reason: reason }); ui.rejecting = null; await refresh(); toast(tr('sentBackToast')); return; }
     if (k === 'tpl') {
       const T = ui.tpl;
-      if (!T.name.trim()) throw U('Upiši naziv šablona.');
+      if (!T.name.trim()) throw U('e_tplName');
       const tasks = T.tasks.filter(t => t.title.trim()).map(t => ({ title: t.title.trim(), checklist: t.cl.split('\n').map(x => x.trim()).filter(Boolean) }));
       if (!tasks.length) throw new Error('tasks_required');
       await rpc('save_template', { p_org: S.me.org_id, p_id: T.id, p_name: T.name, p_scope: T.scope, p_tasks: tasks });
-      await refresh(); ui.tplKey = null; go('#/sabloni'); toast('Šablon je sačuvan'); return;
+      await refresh(); ui.tplKey = null; go('#/sabloni'); toast(tr('tplSaved')); return;
     }
     if (k === 'add-member') {
-      if (!v('name')) throw U('Upiši ime.');
+      if (!v('name')) throw U('e_name');
       const res = await rpc('add_member', { p_org: S.me.org_id, p_name: v('name'), p_role: v('role') || 'worker', p_team: v('team') || null, p_phone: null });
       await refresh(); S.invites[res.member_id] = res.token;
       const m = S.members.find(x => x.id === res.member_id) || { name: v('name'), role: v('role') };
-      modal(`<div class="dlg"><h2>${esc(m.name)} je dodan</h2>${invitePanel(m, res.token)}<div class="acts"><button class="btn btn-q" type="button" data-act="close">Gotovo</button></div></div>`);
+      modal(`<div class="dlg"><div class="okbig">${ic('check', 26, 3)}</div><h2>${tr('memberAdded', { name: esc(m.name) })}</h2>${invitePanel(m, res.token)}<div class="acts"><button class="btn btn-q" type="button" data-act="close">${tr('done')}</button></div></div>`);
       return;
     }
     if (k === 'edit-member') {
       const m = S.members.find(x => x.id === f.dataset.m);
       await rpc('update_member', { p_member: m.id, p_name: v('name'), p_role: v('role') || m.role, p_team: v('team') || null, p_active: m.role === 'owner' ? true : fd.get('active') === 'on' });
-      closeModal(); await refresh(); toast('Sačuvano'); return;
+      closeModal(); await refresh(); toast(tr('saved')); return;
     }
     if (k === 'team') {
       const row = { name: v('name'), kind: fd.get('sub') === 'on' ? 'subcontractor' : 'internal' };
-      if (!row.name) throw U('Upiši naziv ekipe.');
+      if (!row.name) throw U('e_teamName');
       const q = f.dataset.t ? sb.from('teams').update(row).eq('id', f.dataset.t) : sb.from('teams').insert(Object.assign({ org_id: S.me.org_id }, row));
       const { error } = await q; if (error) throw error;
-      closeModal(); await refresh(); toast('Sačuvano'); return;
+      closeModal(); await refresh(); toast(tr('saved')); return;
     }
-    if (k === 'org') { await rpc('update_organization', { p_org: S.me.org_id, p_name: v('name'), p_industry: v('industry'), p_city: v('city') }); await refresh(); toast('Sačuvano'); return; }
+    if (k === 'org') { await rpc('update_organization', { p_org: S.me.org_id, p_name: v('name'), p_industry: v('industry'), p_city: v('city') }); await refresh(); toast(tr('saved')); return; }
   } catch (err) {
     const m = err && err.user ? err.message : errMsg(err);
     setErr(f, m); if (!f.querySelector('.err')) toast(m);
@@ -968,12 +1040,13 @@ setInterval(() => { if (S.queue.length) flushQueue(); }, 30000);
   const r = parts();
   if (r[0] === 'poziv' && r[1]) { S.booting = false; await redeem(r[1]); }
   else {
+    render();
     try {
       const { data } = await sb.auth.getSession();
       S.session = data.session;
       if (S.session) await loadMembership();
     } catch (e) { toast(errMsg(e)); }
-    S.booting = false; render();
+    S.booting = false; ui.last = null; render();
   }
   sb.auth.onAuthStateChange((ev, session) => {
     if (ev === 'SIGNED_OUT' && S.session) { S.session = null; S.me = null; render(); }
