@@ -635,3 +635,52 @@ it: {
     f9t: "Rifacimento con motivo", f9: "Rimandi una foto insufficiente con una breve spiegazione, e il dipendente sa esattamente cosa correggere."
   });
 })(window.PROOV_I18N);
+
+/* v5: optional photo, task editor */
+(function (D) {
+  const add = (l, o, land) => { Object.assign(D[l], o); Object.assign(D[l].land, land); };
+  add('bs', {
+    photoReq: "Fotografija obavezna", photoReqOn: "Radnik ne može predati projekat bez slike.", photoReqOff: "Radnik samo potvrdi da je gotovo. Slika je po želji.", noPhotoNeeded: "Fotografija nije obavezna",
+    markDone: "Označi kao gotovo", confirmed: "Potvrđeno", confirmedNoPhoto: "Potvrđeno bez fotografije", addPhotoOpt: "Dodaj fotografiju", quickAdd: "Brzo dodaj", clAddPh: "Dodaj stavku i pritisni Enter",
+    checkWhat: "Šta radnik treba provjeriti", previewH: "Ovako radnik vidi zadatak", tplStats: "{p} s fotografijom", taskTitlePh: "Šta treba uraditi?", ev_confirm: "{who} je potvrdio „{task}“",
+    clSuggest: ["Cijeli rad je u kadru", "Detalj izbliza", "Oznake su čitljive", "Prije zatvaranja zida", "Mjerni instrument čitljiv", "Stanje prije radova", "Očišćeno nakon rada"],
+    missingN: { one: "Još {n} zadatak nije gotov", few: "Još {n} zadatka nisu gotova", other: "Još {n} zadataka nije gotovo" },
+    w4sub: "Zadaci s fotografijom kao dokazom. Šablone kasnije možeš mijenjati."
+  }, { s2: "Radnik otvori zadatak, vidi šta slika mora pokazati i fotografiše. Projekat se ne može predati dok nije urađen svaki zadatak i snimljena svaka obavezna fotografija." });
+  add('en', {
+    photoReq: "Photo required", photoReqOn: "The worker cannot submit the project without a photo.", photoReqOff: "The worker just confirms it is done. A photo is optional.", noPhotoNeeded: "Photo not required",
+    markDone: "Mark as done", confirmed: "Confirmed", confirmedNoPhoto: "Confirmed without photo", addPhotoOpt: "Add a photo", quickAdd: "Quick add", clAddPh: "Add an item and press Enter",
+    checkWhat: "What the worker should check", previewH: "This is how the worker sees the task", tplStats: "{p} with photo", taskTitlePh: "What needs to be done?", ev_confirm: "{who} confirmed “{task}”",
+    clSuggest: ["Whole job in frame", "Close-up detail", "Labels legible", "Before closing the wall", "Gauge legible", "Condition before work", "Cleaned up after work"],
+    missingN: { one: "{n} task still open", other: "{n} tasks still open" },
+    w4sub: "Tasks with photo proof. You can edit templates later."
+  }, { s2: "A worker opens a task, sees what the photo must show and takes it. The project cannot be submitted until every task is done and every required photo is taken." });
+  add('de', {
+    photoReq: "Foto erforderlich", photoReqOn: "Der Mitarbeiter kann das Projekt ohne Foto nicht einreichen.", photoReqOff: "Der Mitarbeiter bestätigt nur, dass es erledigt ist. Ein Foto ist freiwillig.", noPhotoNeeded: "Foto nicht erforderlich",
+    markDone: "Als erledigt markieren", confirmed: "Bestätigt", confirmedNoPhoto: "Ohne Foto bestätigt", addPhotoOpt: "Foto hinzufügen", quickAdd: "Schnell hinzufügen", clAddPh: "Punkt eingeben und Enter drücken",
+    checkWhat: "Was der Mitarbeiter prüfen soll", previewH: "So sieht der Mitarbeiter die Aufgabe", tplStats: "{p} mit Foto", taskTitlePh: "Was ist zu tun?", ev_confirm: "{who} hat „{task}“ bestätigt",
+    clSuggest: ["Ganze Arbeit im Bild", "Detail aus der Nähe", "Beschriftung lesbar", "Vor dem Verschließen", "Messgerät lesbar", "Zustand vor der Arbeit", "Nach der Arbeit gereinigt"],
+    missingN: { one: "Noch {n} Aufgabe offen", other: "Noch {n} Aufgaben offen" },
+    w4sub: "Aufgaben mit Fotonachweis. Vorlagen können Sie später ändern."
+  }, { s2: "Der Mitarbeiter öffnet die Aufgabe, sieht, was das Foto zeigen muss, und fotografiert. Das Projekt lässt sich erst einreichen, wenn jede Aufgabe erledigt und jedes Pflichtfoto aufgenommen ist." });
+  add('fr', {
+    photoReq: "Photo obligatoire", photoReqOn: "L’employé ne peut pas soumettre le projet sans photo.", photoReqOff: "L’employé confirme simplement que c’est fait. La photo est facultative.", noPhotoNeeded: "Photo non obligatoire",
+    markDone: "Marquer comme fait", confirmed: "Confirmé", confirmedNoPhoto: "Confirmé sans photo", addPhotoOpt: "Ajouter une photo", quickAdd: "Ajout rapide", clAddPh: "Ajoutez un élément et appuyez sur Entrée",
+    checkWhat: "Ce que l’employé doit vérifier", previewH: "Voici comment l’employé voit la tâche", tplStats: "{p} avec photo", taskTitlePh: "Que faut-il faire ?", ev_confirm: "{who} a confirmé « {task} »",
+    clSuggest: ["Tout le travail dans le cadre", "Détail en gros plan", "Inscriptions lisibles", "Avant fermeture du mur", "Appareil de mesure lisible", "État avant travaux", "Nettoyé après travaux"],
+    missingN: { one: "Encore {n} tâche à faire", other: "Encore {n} tâches à faire" },
+    w4sub: "Des tâches avec preuve photo. Vous pourrez modifier les modèles plus tard."
+  }, { s2: "L’employé ouvre la tâche, voit ce que la photo doit montrer et la prend. Le projet ne peut être soumis que lorsque chaque tâche est faite et chaque photo obligatoire prise." });
+  add('it', {
+    photoReq: "Foto obbligatoria", photoReqOn: "Il dipendente non può inviare il progetto senza foto.", photoReqOff: "Il dipendente conferma solo che è fatto. La foto è facoltativa.", noPhotoNeeded: "Foto non obbligatoria",
+    markDone: "Segna come fatto", confirmed: "Confermato", confirmedNoPhoto: "Confermato senza foto", addPhotoOpt: "Aggiungi una foto", quickAdd: "Aggiunta rapida", clAddPh: "Aggiungi una voce e premi Invio",
+    checkWhat: "Cosa deve controllare il dipendente", previewH: "Così il dipendente vede l’attività", tplStats: "{p} con foto", taskTitlePh: "Cosa bisogna fare?", ev_confirm: "{who} ha confermato “{task}”",
+    clSuggest: ["Tutto il lavoro nell’inquadratura", "Dettaglio da vicino", "Scritte leggibili", "Prima di chiudere la parete", "Strumento di misura leggibile", "Stato prima dei lavori", "Pulito dopo il lavoro"],
+    missingN: { one: "Ancora {n} attività da fare", other: "Ancora {n} attività da fare" },
+    w4sub: "Attività con prova fotografica. Potrai modificare i modelli in seguito."
+  }, { s2: "Il dipendente apre l’attività, vede cosa deve mostrare la foto e scatta. Il progetto si può inviare solo quando ogni attività è fatta e ogni foto obbligatoria è scattata." });
+})(window.PROOV_I18N);
+(function (D) {
+  const w = { bs: "{d} od {t} gotovo", en: "{d} of {t} done", de: "{d} von {t} erledigt", fr: "{d} sur {t} faites", it: "{d} di {t} fatte" };
+  for (const l in w) D[l].withPhoto = w[l];
+})(window.PROOV_I18N);

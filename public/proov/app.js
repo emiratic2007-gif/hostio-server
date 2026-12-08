@@ -87,6 +87,7 @@ const I = {
   target: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.6v.4"/>',
+  camoff: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M3 3l18 18"/>',
   scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 9v6M11 9v6M14 9v6M17 9v6"/>'
 };
 const ic = (n, s = 20, w = 1.8) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
@@ -159,6 +160,7 @@ function evText(e) {
   switch (e.kind) {
     case 'photo': return m.task ? tr('ev_photo', { who, task: m.task }) : e.text;
     case 'submit': return tr('ev_submit', { who });
+    case 'confirm': return m.task ? tr('ev_confirm', { who, task: m.task }) : e.text;
     case 'reject': return m.task ? tr('ev_reject', { task: m.task, reason: m.reason || '' }) : e.text;
     case 'approve': return tr('ev_approve', { who });
     case 'create': return e.project_id ? tr('ev_create_p', { who }) : tr('ev_create_o', { who });
@@ -199,10 +201,11 @@ const DB = {
   del(id) { return this.tx('readwrite', s => s.delete(id)); }
 };
 async function loadQueue() {
-  try { const items = (await DB.all()) || []; S.queue = items.filter(i => S.me && i.orgId === S.me.org_id); S.queue.forEach(i => { if (!localUrls[i.path]) localUrls[i.path] = URL.createObjectURL(i.blob); }); } catch (_) { S.queue = []; }
+  try { const items = (await DB.all()) || []; S.queue = items.filter(i => S.me && i.orgId === S.me.org_id); S.queue.forEach(i => { if (i.blob && i.path && !localUrls[i.path]) localUrls[i.path] = URL.createObjectURL(i.blob); }); } catch (_) { S.queue = []; }
 }
 const netErr = e => !navigator.onLine || /fetch|network|timeout|Load failed/i.test(String(e && (e.message || e)));
 async function uploadItem(it) {
+  if (it.kind === 'confirm') { const c = await sb.rpc('confirm_task', { p_task: it.taskId, p_lat: it.lat ?? null, p_lng: it.lng ?? null, p_acc: it.acc ?? null }); if (c.error) throw c.error; return; }
   const up = await sb.storage.from('photos').upload(it.path, it.blob, { contentType: 'image/jpeg', upsert: false });
   if (up.error && !/exists|duplicate/i.test(up.error.message || '')) throw up.error;
   const r = await sb.rpc('complete_task', { p_task: it.taskId, p_photo_path: it.path, p_lat: it.lat ?? null, p_lng: it.lng ?? null, p_acc: it.acc ?? null });
@@ -724,8 +727,11 @@ function projectPage(id) {
   const intelPanel = ['review', 'in_progress', 'rework'].includes(p.status) && g.done ? `<section class="card intelp"><span class="ipi">${INTEL(30, 'idle')}</span><div class="grow"><div class="row" style="gap:10px;flex-wrap:wrap"><b>${tr('intelPanelH')}</b><span class="pill p-soon">${tr('intelSoon')}</span></div><p class="sm mut">${tr('intelPanelP')}</p></div></section>` : '';
   const cards = ts.map((t, i) => {
     const s = t.status;
-    const pic = t.photo_path ? `<button type="button" class="photo" data-act="zoom" data-t="${t.id}" aria-label="${esc(tr('enlarge'))}: ${esc(t.title)}">${img(t.photo_path)}</button>` : `<div class="photo none">${ic('cam', 22)}<span>${tr('waitingPhoto')}</span></div>`;
-    const lab = { done: ['tl_proof', 'p-done'], rejected: ['tl_rework', 'p-rew'], todo: ['tl_wait', 'p-plan'] }[s];
+    const opt = t.photo_required === false;
+    const pic = t.photo_path ? `<button type="button" class="photo" data-act="zoom" data-t="${t.id}" aria-label="${esc(tr('enlarge'))}: ${esc(t.title)}">${img(t.photo_path)}</button>`
+      : opt ? (s === 'done' ? `<div class="photo none np yes">${ic('check', 28, 2.6)}<span>${tr('confirmedNoPhoto')}</span></div>` : `<div class="photo none np">${ic('camoff', 22)}<span>${tr('noPhotoNeeded')}</span></div>`)
+      : `<div class="photo none">${ic('cam', 22)}<span>${tr('waitingPhoto')}</span></div>`;
+    const lab = { done: [t.photo_path ? 'tl_proof' : 'confirmed', 'p-done'], rejected: ['tl_rework', 'p-rew'], todo: ['tl_wait', 'p-plan'] }[s];
     const form = ui.rejecting === t.id ? `<form class="rejf" data-form="reject" data-t="${t.id}"><label class="lbl" for="rr">${tr('whatFix')}</label><textarea id="rr" class="inp" name="reason" required placeholder="${esc(tr('whatFixPh'))}"></textarea><div class="err" role="alert"></div><div class="acts"><button class="btn btn-r btn-s" type="submit">${tr('sendBack')}</button><button class="btn btn-q btn-s" type="button" data-act="rej-cancel">${tr('cancel')}</button></div></form>` : '';
     return `<div class="card tc ${s === 'rejected' ? 'rj' : ''}">${pic}<div class="tcb"><div class="sb"><span class="nm">${i + 1}. ${esc(t.title)}</span><span class="pill ${lab[1]}">${tr(lab[0])}</span></div>
       ${t.done_at ? `<div class="xs mut">${t.done_by ? esc(memName(t.done_by)) + ', ' : ''}${fDT(t.done_at)}</div>` : ''}${s !== 'todo' ? gpsChip(p, t) : ''}
@@ -805,33 +811,63 @@ const calendarPage = () => shell({ active: 'kalendar', title: tr('nav_calendar')
 
 /* ---------- templates ---------- */
 function templatesPage() {
-  const body = S.templates.length ? `<div class="g3">${S.templates.map(t => `<a class="card tplc" href="#/sabloni/${t.id}"><div><h3>${esc(t.name)}</h3><div class="xs mut">${esc(trn('nTasks', t.template_tasks.length))}${t.scope ? ', ' + esc(t.scope) : ''}</div></div><ol>${t.template_tasks.slice(0, 4).map(x => `<li>${esc(x.title)}</li>`).join('')}</ol>${t.template_tasks.length > 4 ? `<span class="more">${tr('andMore', { n: t.template_tasks.length - 4 })}</span>` : ''}</a>`).join('')}</div>`
+  const body = S.templates.length ? `<div class="g3">${S.templates.map(t => `<a class="card tplc" href="#/sabloni/${t.id}"><div><h3>${esc(t.name)}</h3><div class="xs mut">${esc(trn('nTasks', t.template_tasks.length))}${t.scope ? ', ' + esc(t.scope) : ''}</div></div><ol>${t.template_tasks.slice(0, 4).map(x => `<li><span>${esc(x.title)}</span>${x.photo_required === false ? `<span class="nf" title="${esc(tr('noPhotoNeeded'))}">${ic('camoff', 15)}</span>` : ''}</li>`).join('')}</ol>${t.template_tasks.length > 4 ? `<span class="more">${tr('andMore', { n: t.template_tasks.length - 4 })}</span>` : ''}</a>`).join('')}</div>`
     : `<div class="card empty"><div class="eico">${ic('list', 24)}</div><h3>${tr('noTemplates')}</h3><p>${tr('templateExplain')}</p><a class="btn btn-p" href="#/sabloni/novi">${tr('createTemplate')}</a></div>`;
   return shell({ active: 'sabloni', title: tr('nav_templates'), body, actions: `<a class="btn btn-p" href="#/sabloni/novi">${ic('plus', 18, 2.2)} ${tr('newTemplate')}</a>`, mact: `<a class="ibtn dark" href="#/sabloni/novi" aria-label="${esc(tr('newTemplate'))}">${ic('plus', 20, 2.2)}</a>` });
+}
+function tplQuick(T) {
+  const ind = S.org && S.org.industry, have = new Set(T.tasks.map(t => t.title.trim().toLowerCase()));
+  let keys = STARTER.filter(x => x.ind.includes(ind)).map(x => x.k);
+  if (!keys.length) keys = STARTER.map(x => x.k);
+  const out = [], seen = new Set();
+  keys.forEach(k => ((starter(k) || {}).tasks || []).forEach(([title, cl]) => { const l = title.toLowerCase(); if (!have.has(l) && !seen.has(l)) { seen.add(l); out.push([title, cl]); } }));
+  return out.slice(0, 8);
+}
+function tplPreview() {
+  const T = ui.tpl, i = Math.max(0, Math.min(ui.tplFocus || 0, T.tasks.length - 1)), t = T.tasks[i] || { title: '', cl: [], photo: true };
+  const cl = t.cl.length ? t.cl : dict('defaultCl');
+  return `<div class="pv-ph"><div class="pv-top"><span class="pv-k">${tr('xOfY', { i: i + 1, n: T.tasks.length })}${T.name ? ', ' + esc(T.name) : ''}</span><b class="${t.title.trim() ? '' : 'ph'}">${esc(t.title.trim() || tr('taskTitlePh'))}</b></div>
+    <div class="pv-b"><div class="pv-cl"><span>${t.photo ? tr('mustShowW') : tr('checkWhat')}</span>${cl.map(c => `<i>${ic('check', 11, 3)}<em>${esc(c)}</em></i>`).join('')}</div>
+    ${t.photo ? `<div class="pv-shot"><svg class="vf" viewBox="0 0 100 100" aria-hidden="true"><path d="M12 28V12h16M72 12h16v16M88 72v16H72M28 88H12V72" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>${ic('cam', 26, 1.8)}<span>${tr('tapToShoot')}</span></div>` : `<div class="pv-np">${ic('check', 24, 2.6)}<span>${tr('noPhotoNeeded')}</span></div>`}</div>
+    <div class="pv-f"><span class="${t.photo ? '' : 'g'}">${t.photo ? ic('cam', 15, 2) + ' ' + tr('shoot') : ic('check', 15, 2.6) + ' ' + tr('markDone')}</span></div></div>`;
 }
 function templateEditor(id) {
   const key = id || 'novi';
   if (ui.tplKey !== key) {
     const t = id && S.templates.find(x => x.id === id);
-    ui.tpl = t ? { id: t.id, name: t.name, scope: t.scope || '', tasks: t.template_tasks.map(x => ({ title: x.title, cl: (x.checklist || []).join('\n') })) } : { id: null, name: '', scope: '', tasks: [{ title: '', cl: '' }] };
-    ui.tplKey = key;
+    ui.tpl = t ? { id: t.id, name: t.name, scope: t.scope || '', tasks: t.template_tasks.map(x => ({ title: x.title, cl: [...(x.checklist || [])], photo: x.photo_required !== false })) } : { id: null, name: '', scope: '', tasks: [{ title: '', cl: [], photo: true }] };
+    ui.tplKey = key; ui.tplFocus = 0; ui.tplNew = null;
   }
   const T = ui.tpl;
   if (id && !S.templates.find(x => x.id === id)) return shell({ active: 'sabloni', title: tr('template'), body: `<div class="card empty"><h3>${tr('tplNotFound')}</h3><a class="btn btn-o" href="#/sabloni">${tr('back')}</a></div>` });
-  const rows = T.tasks.map((t, i) => `<div class="tet"><span class="num">${i + 1}</span><div>
-      <input class="inp" aria-label="${esc(tr('task'))} ${i + 1}" data-b="tpl.tasks.${i}.title" value="${esc(t.title)}" placeholder="${esc(tr('taskPh'))}">
-      <details ${t.cl ? 'open' : ''}><summary>${ic('cam', 15)} ${tr('mustShow')}${t.cl ? ` (${t.cl.split('\n').filter(Boolean).length})` : ''}</summary><textarea class="inp" aria-label="${esc(tr('mustShow'))} ${i + 1}" data-b="tpl.tasks.${i}.cl" placeholder="${esc(tr('onePerLine'))}">${esc(t.cl)}</textarea></details></div>
-      <div class="ctl"><button type="button" data-act="tmove" data-i="${i}" data-d="-1" aria-label="${esc(tr('moveUp'))}" ${i === 0 ? 'disabled' : ''}>${ic('up', 18, 2)}</button><button type="button" data-act="tmove" data-i="${i}" data-d="1" aria-label="${esc(tr('moveDown'))}" ${i === T.tasks.length - 1 ? 'disabled' : ''}>${ic('down', 18, 2)}</button><button type="button" data-act="tdel" data-i="${i}" aria-label="${esc(tr('deleteTask'))}" ${T.tasks.length === 1 ? 'disabled' : ''}>${ic('trash', 18)}</button></div></div>`).join('');
+  const sug = dict('clSuggest'), quick = tplQuick(T), nPhoto = T.tasks.filter(t => t.photo).length, nw = ui.tplNew; ui.tplNew = null;
+  const card = (t, i) => {
+    const free = sug.filter(x => !t.cl.includes(x)).slice(0, 5);
+    return `<article class="tk ${ui.tplFocus === i ? 'focus' : ''} ${t.photo ? '' : 'nop'} ${nw === i ? 'new' : ''}" data-i="${i}">
+    <div class="tkh"><span class="tkn">${i + 1}</span><input class="tkt" aria-label="${esc(tr('task'))} ${i + 1}" data-b="tpl.tasks.${i}.title" data-tk="${i}" value="${esc(t.title)}" placeholder="${esc(tr('taskTitlePh'))}" autocomplete="off">
+      <div class="tkc"><button type="button" data-act="tmove" data-i="${i}" data-d="-1" aria-label="${esc(tr('moveUp'))}" ${i === 0 ? 'disabled' : ''}>${ic('up', 18, 2)}</button><button type="button" data-act="tmove" data-i="${i}" data-d="1" aria-label="${esc(tr('moveDown'))}" ${i === T.tasks.length - 1 ? 'disabled' : ''}>${ic('down', 18, 2)}</button><button type="button" data-act="tdel" data-i="${i}" aria-label="${esc(tr('deleteTask'))}" ${T.tasks.length === 1 ? 'disabled' : ''}>${ic('trash', 18)}</button></div></div>
+    <div class="tkb">
+      <div class="tkl">${ic(t.photo ? 'cam' : 'list', 15, 2)} ${t.photo ? tr('mustShow') : tr('checkWhat')}</div>
+      <div class="clc">${t.cl.map((c, j) => `<span class="clchip">${esc(c)}<button type="button" data-act="cl-del" data-i="${i}" data-j="${j}" aria-label="${esc(tr('remove'))}: ${esc(c)}">${ic('x', 13, 2.4)}</button></span>`).join('')}<input class="clin" data-cl="${i}" placeholder="${esc(tr('clAddPh'))}" aria-label="${esc(tr('clAddPh'))}" autocomplete="off"></div>
+      ${free.length ? `<div class="cls">${free.map(x => `<button type="button" data-act="cl-add" data-i="${i}" data-v="${esc(x)}">${ic('plus', 12, 2.6)} ${esc(x)}</button>`).join('')}</div>` : ''}
+      <label class="sw"><input type="checkbox" data-act="tphoto" data-i="${i}" ${t.photo ? 'checked' : ''}><span class="swt" aria-hidden="true"></span><span class="swx"><b>${tr('photoReq')}</b><span class="xs mut">${t.photo ? tr('photoReqOn') : tr('photoReqOff')}</span></span>${ic(t.photo ? 'cam' : 'camoff', 20, 1.8)}</label>
+    </div></article>`;
+  };
   const body = `<a class="back" href="#/sabloni">${ic('back', 16, 2.2)} ${tr('nav_templates')}</a>
-    <form class="stack" data-form="tpl" novalidate style="gap:18px">
-      <section class="card sec"><div class="f2"><div class="fld"><label for="tn">${tr('templateName')}</label><input id="tn" data-b="tpl.name" value="${esc(T.name)}" placeholder="${esc(tr('templateNamePh'))}" required></div><div class="fld"><label for="ts">${tr('workType')}</label><input id="ts" data-b="tpl.scope" value="${esc(T.scope)}" placeholder="${esc(tr('workTypePh'))}"></div></div></section>
-      <div class="sb" style="align-items:center"><h2 style="font-size:18px">${tr('tasks')}</h2><span class="xs mut">${esc(trn('nTasksPhoto', T.tasks.length))}</span></div>
-      <div class="ted">${rows}<button type="button" class="addt" data-act="tadd">${ic('plus', 18, 2)} ${tr('addTask')}</button></div>
+    <form class="tpled" data-form="tpl" novalidate><div class="tpcol">
+      <section class="card tph"><input id="tn" class="tpn" data-b="tpl.name" value="${esc(T.name)}" placeholder="${esc(tr('templateName'))}" aria-label="${esc(tr('templateName'))}" required autocomplete="off">
+        <div class="tps"><label for="ts">${ic('list', 15, 2)} ${tr('workType')}</label><input id="ts" data-b="tpl.scope" value="${esc(T.scope)}" placeholder="${esc(tr('workTypePh'))}" autocomplete="off"></div>
+        <p class="xs mut">${tr('templateExplain')}</p></section>
+      <div class="tpst"><h2>${tr('tasks')}</h2><span class="tpc2"><span>${ic('list', 14, 2)} ${esc(trn('nTasks', T.tasks.length))}</span><span>${ic('cam', 14, 2)} ${tr('tplStats', { p: nPhoto })}</span></span></div>
+      <div class="tks">${T.tasks.map(card).join('')}<button type="button" class="addt" data-act="tadd">${ic('plus', 18, 2)} ${tr('addTask')}</button></div>
+      ${quick.length ? `<section class="qa"><div class="qah">${ic('plus', 15, 2.4)} ${tr('quickAdd')}</div><div class="qal">${quick.map(([title], q) => `<button type="button" data-act="tquick" data-q="${q}">${esc(title)}</button>`).join('')}</div></section>` : ''}
       <div class="err" role="alert"></div>
       <div class="savebar">${T.id ? `<button class="btn btn-d" type="button" data-act="tpl-del" style="margin-right:auto">${ic('trash', 18)} ${tr('delete')}</button>` : ''}<a class="btn btn-q" href="#/sabloni">${tr('cancel')}</a><button class="btn btn-p" type="submit">${tr('saveTemplate')}</button></div>
-    </form>`;
+    </div><aside class="tpv" aria-hidden="true"><div class="tpvh">${tr('previewH')}</div><div id="pv">${tplPreview()}</div></aside></form>`;
   return shell({ active: 'sabloni', title: T.id ? tr('editTemplate') : tr('newTemplate'), body });
 }
+const tplFocusEl = sel => setTimeout(() => { const x = app.querySelector(sel); if (x) { x.focus(); if (x.scrollIntoView && !x.closest('.tk.focus')) x.scrollIntoView({ block: 'nearest' }); } });
+const tplAddTask = (at, title = '', cl = []) => { ui.tpl.tasks.splice(at, 0, { title, cl: [...cl], photo: true }); ui.tplFocus = at; ui.tplNew = at; render(); tplFocusEl(title ? `.clin[data-cl="${at}"]` : `.tkt[data-tk="${at}"]`); };
 
 /* ---------- team ---------- */
 function teamPage() {
@@ -907,7 +943,7 @@ function reportPage(id) {
     <h2>${tr('timeline')}</h2>
     <table class="ri">${st.map(([l, v]) => `<tr><th>${l}</th><td>${v ? fFull(v) : '—'}</td></tr>`).join('')}${p.approved_by ? `<tr><th>${tr('approvedBy')}</th><td>${esc(memName(p.approved_by))}</td></tr>` : ''}</table>
     <h2>${tr('tasksProof', { d: g.done, t: g.total })}</h2>
-    <div class="rt">${ts.map((t, i) => `<figure>${t.photo_path && t.status === 'done' ? (photoUrl(t.photo_path) ? `<img src="${esc(photoUrl(t.photo_path))}" alt="${esc(t.title)}">` : '<div class="photo"><span class="shimmer"></span></div>') : `<div class="photo none">${t.status === 'rejected' ? tr('inRework') : tr('noPhoto')}</div>`}<figcaption><b>${i + 1}. ${esc(t.title)}</b><span>${t.done_at && t.status === 'done' ? fFull(t.done_at) : '—'}${t.done_by ? ', ' + esc(memName(t.done_by)) : ''}</span>${t.status === 'done' && gpsInfo(p, t) ? `<span class="rg ${gpsInfo(p, t).cls}">${ic('pin', 12, 2)} ${esc(gpsInfo(p, t).text)}${t.photo_lat != null ? ` (${t.photo_lat.toFixed(5)}, ${t.photo_lng.toFixed(5)})` : ''}</span>` : ''}</figcaption></figure>`).join('')}</div>
+    <div class="rt">${ts.map((t, i) => `<figure>${t.photo_path && t.status === 'done' ? (photoUrl(t.photo_path) ? `<img src="${esc(photoUrl(t.photo_path))}" alt="${esc(t.title)}">` : '<div class="photo"><span class="shimmer"></span></div>') : `<div class="photo none ${t.status === 'done' ? 'np yes' : ''}">${t.status === 'rejected' ? tr('inRework') : t.status === 'done' ? tr('confirmedNoPhoto') : tr('noPhoto')}</div>`}<figcaption><b>${i + 1}. ${esc(t.title)}</b><span>${t.done_at && t.status === 'done' ? fFull(t.done_at) : '—'}${t.done_by ? ', ' + esc(memName(t.done_by)) : ''}</span>${t.status === 'done' && gpsInfo(p, t) ? `<span class="rg ${gpsInfo(p, t).cls}">${ic('pin', 12, 2)} ${esc(gpsInfo(p, t).text)}${t.photo_lat != null ? ` (${t.photo_lat.toFixed(5)}, ${t.photo_lng.toFixed(5)})` : ''}</span>` : ''}</figcaption></figure>`).join('')}</div>
     <div class="sign"><div><span></span>${tr('contractor')}</div><div><span></span>${tr('investor')}</div></div>
     <div class="rf"><span class="row" style="gap:8px">${MARK(18)}<span>${tr('reportFoot')}</span></span>${BYH()}</div>
   </article></div>`;
@@ -926,8 +962,11 @@ function wHome() {
 }
 function wTaskRow(p, t, locked) {
   const s = tStatus(t), href = `#/z/${p.id}/${t.id}`, x = v => xt(p.id, v);
-  if (s === 'rejected') return `<div class="card task rj"><div class="sb"><span class="nm tx">${esc(x(t.title))}</span><span class="pill p-rew">${tr('tl_rework')}</span></div>${t.reject_reason ? `<div class="sm t-red tx">${esc(x(t.reject_reason))}</div>` : ''}${locked ? '' : `<a class="btn btn-r btn-lg" href="${href}">${ic('cam', 20, 2)} ${tr('reshoot')}</a>`}</div>`;
-  if (s === 'done' || s === 'pending') { const path = s === 'pending' ? qItem(t.id).path : t.photo_path; return `<a class="card task" href="${href}"><span class="th">${img(path, '', 'th')}</span><div class="grow"><div class="nm tx">${esc(x(t.title))}</div><div class="xs mut">${s === 'pending' ? tr('waitSignal') : fDT(t.done_at)}</div></div>${s === 'pending' ? `<span class="okw" role="img" aria-label="${esc(tr('waitSignal'))}">${ic('nosig', 16, 2)}</span>` : `<span class="ok ${fresh(t.done_at) ? 'pop' : ''}" role="img" aria-label="${esc(tr('st_done'))}">${ic('check', 16, 3)}</span>`}</a>`; }
+  const opt = t.photo_required === false;
+  const okBtn = `<button class="btn btn-g ${s === 'rejected' ? 'btn-lg' : ''}" type="button" data-act="wconfirm" data-p="${p.id}" data-t="${t.id}">${ic('check', 18, 2.6)} ${s === 'rejected' ? tr('markDone') : tr('done')}</button>`;
+  if (s === 'rejected') return `<div class="card task rj"><div class="sb"><span class="nm tx">${esc(x(t.title))}</span><span class="pill p-rew">${tr('tl_rework')}</span></div>${t.reject_reason ? `<div class="sm t-red tx">${esc(x(t.reject_reason))}</div>` : ''}${locked ? '' : opt ? okBtn : `<a class="btn btn-r btn-lg" href="${href}">${ic('cam', 20, 2)} ${tr('reshoot')}</a>`}</div>`;
+  if (s === 'done' || s === 'pending') { const path = s === 'pending' ? qItem(t.id).path : t.photo_path; return `<a class="card task" href="${href}">${path ? `<span class="th">${img(path, '', 'th')}</span>` : `<span class="th thc">${ic('check', 22, 2.6)}</span>`}<div class="grow"><div class="nm tx">${esc(x(t.title))}</div><div class="xs mut">${s === 'pending' ? tr('waitSignal') : fDT(t.done_at) + (path ? '' : ', ' + tr('confirmed').toLowerCase())}</div></div>${s === 'pending' ? `<span class="okw" role="img" aria-label="${esc(tr('waitSignal'))}">${ic('nosig', 16, 2)}</span>` : `<span class="ok ${fresh(t.done_at) ? 'pop' : ''}" role="img" aria-label="${esc(tr('st_done'))}">${ic('check', 16, 3)}</span>`}</a>`; }
+  if (opt) return `<div class="card task"><a class="grow tl" href="${href}"><div class="nm tx">${esc(x(t.title))}</div><div class="xs mut np">${ic('camoff', 14)} ${tr('noPhotoNeeded')}</div></a>${locked ? '' : okBtn}</div>`;
   return `<div class="card task"><div class="grow"><div class="nm tx">${esc(x(t.title))}</div></div>${locked ? '' : `<a class="btn btn-p" href="${href}">${ic('cam', 18, 2)} ${tr('shoot')}</a>`}</div>`;
 }
 function wProject(id) {
@@ -967,7 +1006,8 @@ function wTask(pid, tid) {
   const locked = p.status === 'review' || p.status === 'completed', s = tStatus(t);
   ensureTr(pid);
   const x = v => xt(pid, v), fx = [ui.trFlash === pid ? 'txa' : '', ui.trBusy === pid ? 'txbusy' : ''].join(' ');
-  const cl = (t.checklist && t.checklist.length ? t.checklist.map(x) : dict('defaultCl')).map(c => `<li>${ic('check', 14, 3)}<span class="tx">${esc(c)}</span></li>`).join('');
+  const opt = t.photo_required === false;
+  const cl = (t.checklist && t.checklist.length ? t.checklist.map(x) : opt ? [] : dict('defaultCl')).map(c => `<li>${ic('check', 14, 3)}<span class="tx">${esc(c)}</span></li>`).join('');
   const curPath = s === 'pending' ? qItem(t.id).path : t.photo_path;
   let shot;
   if (d) {
@@ -977,16 +1017,19 @@ function wTask(pid, tid) {
     shot = `<div class="shot has fresh"><img src="${d.src}" alt="${esc(tr('newPhoto'))}"><span class="flash"></span><span class="shotgps">${gp}</span></div>${q}`;
   }
   else if (curPath) shot = `<div class="shot has ${s === 'rejected' ? 'old' : ''}">${img(curPath)}</div>`;
+  else if (opt) shot = (s === 'done' || s === 'pending') ? `<div class="nps yes">${ic('check', 34, 2.6)}<b>${tr('confirmed')}</b><span>${s === 'pending' ? tr('waitSignal') : fDT(t.done_at)}</span></div>` : `<div class="nps">${ic('camoff', 30, 1.8)}<b>${tr('noPhotoNeeded')}</b><span>${tr('photoReqOff')}</span></div>`;
   else shot = `<label class="shot" for="cam"><svg class="vf" viewBox="0 0 100 100" aria-hidden="true"><path d="M12 28V12h16M72 12h16v16M88 72v16H72M28 88H12V72" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>${ic('cam', 40, 1.6)}<span>${tr('tapToShoot')}</span></label>`;
   let foot;
   if (locked) foot = `<div class="banner b-blue">${ic('lock', 18, 2)}<span>${tr('lockedNote')}</span></div>`;
   else if (d) foot = `<div class="frow"><label class="btn btn-o btn-lg" for="cam">${ic('cam', 18, 2)} ${tr('again')}</label><button class="btn btn-g btn-lg grow" type="button" data-act="confirm" data-p="${pid}" data-t="${tid}">${ic('check', 20, 2.6)} ${tr('confirm')}</button></div>`;
   else if (curPath && s !== 'rejected') foot = `<label class="btn btn-o btn-lg btn-w" for="cam">${ic('cam', 18, 2)} ${tr('replacePhoto')}</label>`;
+  else if (opt && (s === 'done' || s === 'pending')) foot = `<label class="btn btn-o btn-lg btn-w" for="cam">${ic('cam', 18, 2)} ${tr('addPhotoOpt')}</label>`;
+  else if (opt) foot = `<div class="frow"><label class="btn btn-o btn-lg" for="cam" aria-label="${esc(tr('addPhotoOpt'))}">${ic('cam', 20, 2)}</label><button class="btn btn-g btn-lg grow" type="button" data-act="wconfirm" data-p="${pid}" data-t="${tid}">${ic('check', 20, 2.6)} ${tr('markDone')}</button></div>`;
   else foot = `<label class="btn btn-p btn-lg btn-w" for="cam">${ic('cam', 20, 2)} ${s === 'rejected' ? tr('reshoot') : tr('shoot')}</label>`;
   return `<div class="ws"><header class="wh lt"><div class="top"><a class="ibtn" href="#/p/${pid}" aria-label="${esc(tr('back'))}">${ic('back', 20, 2.2)}</a><div class="grow"><div class="ws2">${tr('xOfY', { i, n })}, ${esc(p.name)}</div><h1 class="tx">${esc(x(t.title))}</h1></div></div><div class="trrow">${trBtn(pid, 'lt')}</div></header>
     <div class="wb ${fx}" style="gap:14px">${offBanner()}
       ${s === 'rejected' && !d && t.reject_reason ? `<div class="banner b-red"><span class="tx">${esc(x(t.reject_reason))}</span></div>` : ''}
-      <div class="card cl"><div class="sm b6 mut">${tr('mustShowW')}</div><ul>${cl}</ul></div>
+      ${cl ? `<div class="card cl"><div class="sm b6 mut">${opt ? tr('checkWhat') : tr('mustShowW')}</div><ul>${cl}</ul></div>` : ''}
       ${shot}
       ${locked ? '' : `<input id="cam" class="vh" type="file" accept="image/*" capture="environment" data-act="file" data-t="${tid}">`}
     </div><footer class="wf">${foot}</footer></div>`;
@@ -1091,6 +1134,24 @@ async function confirmShot(pid, tid) {
   toast(queued ? tr('savedOffline') : tr('taskConfirmed'));
   if (!queued) await refresh();
 }
+async function confirmNoPhoto(pid, tid, el) {
+  const p = P(pid), t = tasksOf(pid).find(x => x.id === tid);
+  if (!p || !t) return;
+  if (el) { el.disabled = true; el.innerHTML = '<span class="spin sm light"></span>'; }
+  warmGeo();
+  let g = geoFresh();
+  if (!g && ui.geoP) g = await Promise.race([ui.geoP, new Promise(res => setTimeout(() => res(null), 2500))]);
+  const item = { id: 'c-' + t.id + '-' + Date.now(), kind: 'confirm', taskId: t.id, projectId: p.id, orgId: p.org_id, title: t.title, createdAt: Date.now(), lat: g ? g.lat : null, lng: g ? g.lng : null, acc: g ? g.acc : null };
+  let queued = !navigator.onLine;
+  if (!queued) {
+    try { await uploadItem(item); }
+    catch (e) { if (netErr(e)) queued = true; else { toast(errMsg(e)); render(); return; } }
+  }
+  if (queued) { await DB.put(item).catch(() => {}); S.queue.push(item); }
+  if (parts()[0] === 'z') go(`#/p/${pid}`);
+  toast(queued ? tr('savedOffline') : tr('taskConfirmed'));
+  if (!queued) await refresh(); else render();
+}
 async function saveWizard(form) {
   const w = ui.wiz, fd = new FormData(form);
   if (w.step === 1) {
@@ -1159,9 +1220,13 @@ document.addEventListener('click', async e => {
       case 'zoom': { const t = S.tasks.find(x => x.id === el.dataset.t); const u = t && photoUrl(t.photo_path); if (u) modal(`<img src="${esc(u)}" alt="${esc(t.title)}"><div class="zc"><span><b>${esc(t.title)}</b><span style="color:#8FA398"> · ${t.done_by ? esc(memName(t.done_by)) + ', ' : ''}${t.done_at ? fDT(t.done_at) : ''}</span> ${gpsChip(P(t.project_id) || {}, t)}</span><button class="btn btn-o btn-s" type="button" data-act="close">${tr('close')}</button></div>`, 'zoom'); break; }
       case 'ptab': ui.ptab = el.dataset.v; render(); break;
       case 'week': ui.week = el.dataset.d === '0' ? 0 : ui.week + Number(el.dataset.d); render(); break;
-      case 'tadd': ui.tpl.tasks.push({ title: '', cl: '' }); render(); setTimeout(() => { const ins = app.querySelectorAll('.tet input'); if (ins.length) ins[ins.length - 1].focus(); }); break;
-      case 'tdel': ui.tpl.tasks.splice(+el.dataset.i, 1); render(); break;
-      case 'tmove': { const i = +el.dataset.i, j = i + Number(el.dataset.d), T = ui.tpl.tasks; if (j >= 0 && j < T.length) { [T[i], T[j]] = [T[j], T[i]]; render(); } break; }
+      case 'tadd': tplAddTask(ui.tpl.tasks.length); break;
+      case 'tquick': { const q = tplQuick(ui.tpl)[+el.dataset.q]; if (!q) break; const T = ui.tpl.tasks; if (T.length === 1 && !T[0].title.trim() && !T[0].cl.length) T.splice(0, 1); tplAddTask(T.length, q[0], q[1]); break; }
+      case 'tdel': ui.tpl.tasks.splice(+el.dataset.i, 1); ui.tplFocus = Math.max(0, Math.min(ui.tplFocus, ui.tpl.tasks.length - 1)); render(); break;
+      case 'tmove': { const i = +el.dataset.i, j = i + Number(el.dataset.d), T = ui.tpl.tasks; if (j >= 0 && j < T.length) { [T[i], T[j]] = [T[j], T[i]]; ui.tplFocus = j; render(); } break; }
+      case 'cl-add': { const i = +el.dataset.i; ui.tpl.tasks[i].cl.push(el.dataset.v); ui.tplFocus = i; render(); tplFocusEl(`.clin[data-cl="${i}"]`); break; }
+      case 'cl-del': { const i = +el.dataset.i; ui.tpl.tasks[i].cl.splice(+el.dataset.j, 1); ui.tplFocus = i; render(); tplFocusEl(`.clin[data-cl="${i}"]`); break; }
+      case 'wconfirm': await confirmNoPhoto(el.dataset.p, el.dataset.t, el); break;
       case 'tpl-del': modal(`<div class="dlg"><h2>${tr('delTplQ')}</h2><p class="mut">${tr('delTplP')}</p><div class="acts"><button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-r" type="button" data-act="tpl-del-yes">${tr('delete')}</button></div></div>`); break;
       case 'tpl-del-yes': { const { error } = await sb.from('templates').delete().eq('id', ui.tpl.id); if (error) throw error; closeModal(); await refresh(); go('#/sabloni'); toast(tr('tplDeleted')); break; }
       case 'add-member': modal(memberForm(null, el.dataset.team || '')); break;
@@ -1184,6 +1249,13 @@ document.addEventListener('input', e => {
   const path = b.split('.'), root = path.shift();
   let o = ui[root]; while (path.length > 1) o = o[path.shift()];
   o[path[0]] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+  if (root === 'tpl') { const pv = document.getElementById('pv'); if (pv) pv.innerHTML = tplPreview(); }
+});
+document.addEventListener('focusin', e => {
+  const k = e.target.closest && e.target.closest('.tk'); if (!k || !ui.tpl) return;
+  const i = +k.dataset.i; if (ui.tplFocus === i) return;
+  ui.tplFocus = i; app.querySelectorAll('.tk').forEach(x => x.classList.toggle('focus', x === k));
+  const pv = document.getElementById('pv'); if (pv) pv.innerHTML = tplPreview();
 });
 document.addEventListener('change', async e => {
   const el = e.target;
@@ -1191,6 +1263,7 @@ document.addEventListener('change', async e => {
     LANG = el.value; localStorage.setItem('proov-lang', LANG); document.documentElement.lang = LANG;
     const y = window.scrollY; ui.last = null; render(); window.scrollTo(0, y); return;
   }
+  if (el.dataset.act === 'tphoto') { ui.tpl.tasks[+el.dataset.i].photo = el.checked; ui.tplFocus = +el.dataset.i; render(); return; }
   if (el.dataset.act === 'pick') { ui.wiz.picks = [...app.querySelectorAll('[data-act=pick]:checked')].map(x => x.value); }
   if (el.dataset.act === 'file' && el.files && el.files[0]) {
     warmGeo();
@@ -1226,8 +1299,9 @@ document.addEventListener('submit', async e => {
     if (k === 'reject') { const reason = v('reason'); if (!reason) throw new Error('reason_required'); await rpc('reject_task', { p_task: f.dataset.t, p_reason: reason }); ui.rejecting = null; await refresh(); toast(tr('sentBackToast')); return; }
     if (k === 'tpl') {
       const T = ui.tpl;
+      app.querySelectorAll('.clin').forEach(inp => { const v = inp.value.trim(); if (v) { T.tasks[+inp.dataset.cl].cl.push(v); inp.value = ''; } });
       if (!T.name.trim()) throw U('e_tplName');
-      const tasks = T.tasks.filter(t => t.title.trim()).map(t => ({ title: t.title.trim(), checklist: t.cl.split('\n').map(x => x.trim()).filter(Boolean) }));
+      const tasks = T.tasks.filter(t => t.title.trim()).map(t => ({ title: t.title.trim(), checklist: t.cl.map(x => x.trim()).filter(Boolean), photo: t.photo }));
       if (!tasks.length) throw new Error('tasks_required');
       await rpc('save_template', { p_org: S.me.org_id, p_id: T.id, p_name: T.name, p_scope: T.scope, p_tasks: tasks });
       await refresh(); ui.tplKey = null; go('#/sabloni'); toast(tr('tplSaved')); return;
@@ -1258,7 +1332,17 @@ document.addEventListener('submit', async e => {
     setErr(f, m); if (!f.querySelector('.err')) toast(m);
   } finally { busy(f, false); }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pa' && dlg.contains(e.target)) { e.preventDefault(); geocode(); } });
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if (e.key === 'Enter' && t.id === 'pa' && dlg.contains(t)) { e.preventDefault(); geocode(); return; }
+  if (t.classList && t.classList.contains('clin')) {
+    const i = +t.dataset.cl, cl = ui.tpl.tasks[i].cl, v = t.value.trim();
+    if (e.key === 'Enter') { e.preventDefault(); if (v) { cl.push(v); render(); tplFocusEl(`.clin[data-cl="${i}"]`); } }
+    else if (e.key === 'Backspace' && !t.value && cl.length) { e.preventDefault(); cl.pop(); render(); tplFocusEl(`.clin[data-cl="${i}"]`); }
+    return;
+  }
+  if (e.key === 'Enter' && t.classList && t.classList.contains('tkt')) { e.preventDefault(); tplAddTask(+t.dataset.tk + 1); }
+});
 document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('wmore')) ui.wopen = e.target.open; }, true);
 window.addEventListener('hashchange', () => { closeModal(); render(); });
 window.addEventListener('online', () => { flushQueue(); softRender(); });
