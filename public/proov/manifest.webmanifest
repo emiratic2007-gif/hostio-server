@@ -1,0 +1,15 @@
+{
+  "name": "Proov",
+  "short_name": "Proov",
+  "description": "Projekti, raspored i foto-dokaz za terenske ekipe.",
+  "start_url": "/proov/",
+  "scope": "/proov/",
+  "display": "standalone",
+  "background_color": "#EDF0E8",
+  "theme_color": "#0E2419",
+  "icons": [
+    { "src": "/proov/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/proov/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/proov/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
