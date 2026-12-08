@@ -771,3 +771,25 @@ it: {
   };
   for (const l in T) Object.assign(D[l], T[l]);
 })(window.PROOV_I18N);
+
+/* v7: start work, time on site */
+(function (D) {
+  const T = {
+    bs: { startWork: "Započni rad", startNote: "Prije početka možeš pregledati sve. Kad započneš, gazda vidi koliko si vremena na objektu.", needStart: "Prvo započni rad na projektu.", workingSince: "Radiš od {t}", stopWork: "Završi", workStarted: "Rad je započet", workStopped: "Rad je završen",
+      onSiteH: "Vrijeme na objektu", onSiteTotal: "Ukupno {d}", nobodyStarted: "Niko još nije započeo rad na ovom projektu.", workingNow: "Radi sada", sinceT: "od {t}", lastOn: "Završio {t}", durHM: "{h} h {m} min", hoursWeek: "Vrijeme ove sedmice", workingAt: "Radi na {p} od {t}",
+      ev_start: "{who} je započeo rad", ev_stop: "{who} je završio rad", col_worker: "Radnik", col_first: "Početak", col_last: "Kraj", col_total: "Ukupno", not_started: "Prvo započni rad na projektu." },
+    en: { startWork: "Start work", startNote: "You can look through everything before you start. Once you start, your employer sees how long you are on site.", needStart: "Start work on the project first.", workingSince: "Working since {t}", stopWork: "Stop", workStarted: "Work started", workStopped: "Work stopped",
+      onSiteH: "Time on site", onSiteTotal: "Total {d}", nobodyStarted: "Nobody has started work on this project yet.", workingNow: "Working now", sinceT: "since {t}", lastOn: "Stopped {t}", durHM: "{h} h {m} min", hoursWeek: "Time this week", workingAt: "Working on {p} since {t}",
+      ev_start: "{who} started work", ev_stop: "{who} stopped work", col_worker: "Worker", col_first: "Start", col_last: "End", col_total: "Total", not_started: "Start work on the project first." },
+    de: { startWork: "Arbeit beginnen", startNote: "Vor dem Start können Sie alles ansehen. Sobald Sie beginnen, sieht Ihr Arbeitgeber, wie lange Sie vor Ort sind.", needStart: "Beginnen Sie zuerst die Arbeit am Projekt.", workingSince: "Arbeitet seit {t}", stopWork: "Beenden", workStarted: "Arbeit begonnen", workStopped: "Arbeit beendet",
+      onSiteH: "Zeit vor Ort", onSiteTotal: "Gesamt {d}", nobodyStarted: "An diesem Projekt hat noch niemand mit der Arbeit begonnen.", workingNow: "Arbeitet gerade", sinceT: "seit {t}", lastOn: "Beendet {t}", durHM: "{h} Std. {m} Min.", hoursWeek: "Zeit diese Woche", workingAt: "Arbeitet an {p} seit {t}",
+      ev_start: "{who} hat mit der Arbeit begonnen", ev_stop: "{who} hat die Arbeit beendet", col_worker: "Mitarbeiter", col_first: "Beginn", col_last: "Ende", col_total: "Gesamt", not_started: "Beginnen Sie zuerst die Arbeit am Projekt." },
+    fr: { startWork: "Commencer le travail", startNote: "Vous pouvez tout consulter avant de commencer. Dès que vous commencez, votre employeur voit le temps passé sur place.", needStart: "Commencez d’abord le travail sur le projet.", workingSince: "Au travail depuis {t}", stopWork: "Terminer", workStarted: "Travail commencé", workStopped: "Travail terminé",
+      onSiteH: "Temps sur place", onSiteTotal: "Total {d}", nobodyStarted: "Personne n’a encore commencé le travail sur ce projet.", workingNow: "Au travail", sinceT: "depuis {t}", lastOn: "Terminé {t}", durHM: "{h} h {m} min", hoursWeek: "Temps cette semaine", workingAt: "Sur {p} depuis {t}",
+      ev_start: "{who} a commencé le travail", ev_stop: "{who} a terminé le travail", col_worker: "Employé", col_first: "Début", col_last: "Fin", col_total: "Total", not_started: "Commencez d’abord le travail sur le projet." },
+    it: { startWork: "Inizia il lavoro", startNote: "Prima di iniziare puoi vedere tutto. Quando inizi, il datore di lavoro vede quanto tempo sei in cantiere.", needStart: "Prima inizia il lavoro sul progetto.", workingSince: "Al lavoro dalle {t}", stopWork: "Termina", workStarted: "Lavoro iniziato", workStopped: "Lavoro terminato",
+      onSiteH: "Tempo in cantiere", onSiteTotal: "Totale {d}", nobodyStarted: "Nessuno ha ancora iniziato il lavoro su questo progetto.", workingNow: "Al lavoro ora", sinceT: "dalle {t}", lastOn: "Terminato {t}", durHM: "{h} h {m} min", hoursWeek: "Tempo questa settimana", workingAt: "Su {p} dalle {t}",
+      ev_start: "{who} ha iniziato il lavoro", ev_stop: "{who} ha terminato il lavoro", col_worker: "Dipendente", col_first: "Inizio", col_last: "Fine", col_total: "Totale", not_started: "Prima inizia il lavoro sul progetto." }
+  };
+  for (const l in T) { const o = T[l]; D[l].err.not_started = o.not_started; delete o.not_started; Object.assign(D[l], o); }
+})(window.PROOV_I18N);

@@ -95,6 +95,8 @@ const I = {
   shirt: '<path d="M8 3l-5 3 2 5 3-1v11h8V10l3 1 2-5-5-3a4 4 0 0 1-8 0z"/>',
   heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
   bolt: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
+  play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+  stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/>',
   camoff: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M3 3l18 18"/>',
   scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 9v6M11 9v6M14 9v6M17 9v6"/>'
 };
@@ -138,7 +140,7 @@ const errMsg = e => {
 const U = k => Object.assign(new Error(tr(k)), { user: true });
 
 /* ================= state ================= */
-const S = { session: null, me: null, org: null, teams: [], members: [], invites: {}, templates: [], projects: [], tasks: [], events: [], queue: [], pm: [], profiles: {}, loaded: false, booting: true };
+const S = { session: null, me: null, org: null, teams: [], members: [], invites: {}, templates: [], projects: [], tasks: [], events: [], queue: [], pm: [], profiles: {}, sessions: [], loaded: false, booting: true };
 const ui = { last: null, wiz: null, filter: 'all', ptab: 'active', week: 0, rejecting: null, draft: null, tpl: null, tplKey: null };
 let tasksBy = {};
 const isMgr = () => !!S.me && (S.me.role === 'owner' || S.me.role === 'manager');
@@ -146,6 +148,17 @@ const P = id => S.projects.find(p => p.id === id);
 const teamName = id => { const t = S.teams.find(x => x.id === id); return t ? t.name : tr('noTeam'); };
 const memName = id => { const m = S.members.find(x => x.id === id); return m ? m.name : ''; };
 const M = id => S.members.find(x => x.id === id);
+const mySess = pid => S.me && S.sessions.find(s => s.project_id === pid && s.member_id === S.me.id && !s.ended_at);
+const sessMs = s => Math.max(0, (s.ended_at ? new Date(s.ended_at) : Date.now()) - new Date(s.started_at));
+const fDur = ms => { const m = Math.max(0, Math.round(ms / 6e4)), h = Math.floor(m / 60); return h ? tr('durHM', { h, m: m % 60 }) : trn('durMin', m); };
+function applyQueuedSessions() {
+  if (!S.me) return;
+  S.queue.filter(i => i.kind === 'start' || i.kind === 'stop').sort((a, b) => a.createdAt - b.createdAt).forEach(i => {
+    const at = new Date(i.createdAt).toISOString(), open = S.sessions.find(x => x.project_id === i.projectId && x.member_id === S.me.id && !x.ended_at);
+    if (i.kind === 'start' && !open) { S.sessions.filter(x => x.member_id === S.me.id && !x.ended_at).forEach(x => { x.ended_at = at; }); S.sessions.unshift({ id: 'q-' + i.id, project_id: i.projectId, member_id: S.me.id, org_id: i.orgId, started_at: at, ended_at: null, local: true }); }
+    if (i.kind === 'stop' && open) open.ended_at = at;
+  });
+}
 const pmOf = pid => S.pm.filter(x => x.project_id === pid).map(x => x.member_id);
 const assignLabel = p => { const ids = pmOf(p.id); if (!ids.length) return teamName(p.team_id); const ns = ids.map(memName).filter(Boolean).map(n => n.split(' ')[0]); return ns.length > 3 ? ns.slice(0, 2).join(', ') + ' +' + (ns.length - 2) : ns.join(', '); };
 const memProjects = m => S.projects.filter(p => pmOf(p.id).includes(m.id) || (p.team_id && p.team_id === m.team_id && !pmOf(p.id).length));
@@ -174,6 +187,8 @@ function evText(e) {
     case 'photo': return m.task ? tr('ev_photo', { who, task: m.task }) : e.text;
     case 'submit': return tr('ev_submit', { who });
     case 'confirm': return m.task ? tr('ev_confirm', { who, task: m.task }) : e.text;
+    case 'start': return tr('ev_start', { who });
+    case 'stop': return tr('ev_stop', { who });
     case 'reject': return m.task ? tr('ev_reject', { task: m.task, reason: m.reason || '' }) : e.text;
     case 'approve': return tr('ev_approve', { who });
     case 'create': return e.project_id ? tr('ev_create_p', { who }) : tr('ev_create_o', { who });
@@ -252,10 +267,11 @@ const DB = {
   del(id) { return this.tx('readwrite', s => s.delete(id)); }
 };
 async function loadQueue() {
-  try { const items = (await DB.all()) || []; S.queue = items.filter(i => S.me && i.orgId === S.me.org_id); S.queue.forEach(i => { if (i.blob && i.path && !localUrls[i.path]) localUrls[i.path] = URL.createObjectURL(i.blob); }); } catch (_) { S.queue = []; }
+  try { const items = (await DB.all()) || []; S.queue = items.filter(i => S.me && i.orgId === S.me.org_id).sort((a, b) => a.createdAt - b.createdAt); applyQueuedSessions(); S.queue.forEach(i => { if (i.blob && i.path && !localUrls[i.path]) localUrls[i.path] = URL.createObjectURL(i.blob); }); } catch (_) { S.queue = []; }
 }
 const netErr = e => !navigator.onLine || /fetch|network|timeout|Load failed/i.test(String(e && (e.message || e)));
 async function uploadItem(it) {
+  if (it.kind === 'start' || it.kind === 'stop') { const c = await sb.rpc(it.kind === 'start' ? 'start_work' : 'stop_work', { p_project: it.projectId, p_at: new Date(it.createdAt).toISOString(), p_lat: it.lat ?? null, p_lng: it.lng ?? null, p_acc: it.acc ?? null }); if (c.error) throw c.error; return; }
   if (it.kind === 'confirm') { const c = await sb.rpc('confirm_task', { p_task: it.taskId, p_lat: it.lat ?? null, p_lng: it.lng ?? null, p_acc: it.acc ?? null }); if (c.error) throw c.error; return; }
   const up = await sb.storage.from('photos').upload(it.path, it.blob, { contentType: 'image/jpeg', upsert: false });
   if (up.error && !/exists|duplicate/i.test(up.error.message || '')) throw up.error;
@@ -267,7 +283,7 @@ async function flushQueue() {
   if (flushing || !navigator.onLine || !S.queue.length) return;
   flushing = true; let n = 0;
   try {
-    for (const it of [...S.queue]) {
+    for (const it of [...S.queue].sort((a, b) => a.createdAt - b.createdAt)) {
       try { await uploadItem(it); n++; }
       catch (e) { if (netErr(e)) break; toast(tr('notSent', { task: it.title, err: errMsg(e) })); }
       await DB.del(it.id).catch(() => {});
@@ -328,13 +344,15 @@ async function loadAll() {
     sb.from('events').select('*').eq('org_id', o).order('created_at', { ascending: false }).limit(40),
     isMgr() ? sb.from('member_invites').select('member_id, token').eq('org_id', o) : Promise.resolve({ data: [] }),
     sb.from('project_members').select('*').eq('org_id', o),
-    isMgr() ? sb.from('member_profiles').select('*').eq('org_id', o) : Promise.resolve({ data: [] })
+    isMgr() ? sb.from('member_profiles').select('*').eq('org_id', o) : Promise.resolve({ data: [] }),
+    sb.from('work_sessions').select('*').eq('org_id', o).order('started_at', { ascending: false }).limit(3000)
   ]);
   const bad = r.find(x => x.error); if (bad) throw bad.error;
   S.org = r[0].data; S.teams = r[1].data; S.members = r[2].data;
   S.templates = r[3].data.map(t => Object.assign(t, { template_tasks: (t.template_tasks || []).sort((a, b) => a.position - b.position) }));
   S.projects = r[4].data; S.tasks = r[5].data; S.events = r[6].data;
   S.invites = Object.fromEntries((r[7].data || []).map(i => [i.member_id, i.token]));
+  S.sessions = r[10].data || []; applyQueuedSessions();
   S.pm = r[8].data || []; S.profiles = Object.fromEntries((r[9].data || []).map(x => [x.member_id, x.data || {}]));
   S.me = S.members.find(m => m.id === S.me.id) || S.me;
   tasksBy = {}; S.tasks.forEach(t => { (tasksBy[t.project_id] = tasksBy[t.project_id] || []).push(t); });
@@ -346,7 +364,7 @@ function subscribe() {
   if (chan) sb.removeChannel(chan);
   const f = `org_id=eq.${S.me.org_id}`;
   chan = sb.channel('org-' + S.me.org_id);
-  ['projects', 'tasks', 'events', 'project_members'].forEach(t => chan.on('postgres_changes', { event: '*', schema: 'public', table: t, filter: f }, () => { clearTimeout(rtT); rtT = setTimeout(refresh, 350); }));
+  ['projects', 'tasks', 'events', 'project_members', 'work_sessions'].forEach(t => chan.on('postgres_changes', { event: '*', schema: 'public', table: t, filter: f }, () => { clearTimeout(rtT); rtT = setTimeout(refresh, 350); }));
   chan.subscribe();
 }
 async function fn(body) {
@@ -802,6 +820,19 @@ function projectPage(id) {
       ${hasLoc(p) ? `<div class="card mapc"><div class="mmap" data-map data-lat="${p.lat}" data-lng="${p.lng}" data-pts='${esc(JSON.stringify(pts))}'></div><div class="mapf"><span class="sm grow">${ic('pin', 16)} ${esc(p.address || p.lat.toFixed(5) + ', ' + p.lng.toFixed(5))}</span><a class="btn btn-o btn-s" href="${esc(mapsUrl(p.lat, p.lng))}" target="_blank" rel="noopener">${tr('openMap')}</a></div></div>` : ''}
       ${det.length ? `<div class="card infc"><h3>${tr('siteInfo')}</h3>${detList(det)}</div>` : ''}</section>`
     : (p.status !== 'completed' ? `<button class="addsite" type="button" data-act="edit-project" data-p="${p.id}">${ic('pin', 18)}<span>${tr('addSiteInfo')}</span>${ic('plus', 18, 2.2)}</button>` : '');
+  const ses = S.sessions.filter(x => x.project_id === p.id);
+  let onsite = '';
+  if (ses.length) {
+    const byM = {}; ses.forEach(x => { (byM[x.member_id] = byM[x.member_id] || []).push(x); });
+    const closed = ses.filter(x => x.ended_at).reduce((a, x) => a + sessMs(x), 0), openS = ses.filter(x => !x.ended_at);
+    const rows = Object.entries(byM).map(([mid, list]) => {
+      const m = M(mid), open = list.find(x => !x.ended_at), base = list.filter(x => x.ended_at).reduce((a, x) => a + sessMs(x), 0);
+      const last = list.filter(x => x.ended_at).sort((a, b) => b.ended_at.localeCompare(a.ended_at))[0], first = [...list].sort((a, b) => a.started_at.localeCompare(b.started_at))[0];
+      const loc = first.start_lat != null ? gpsChip(p, { photo_lat: first.start_lat, photo_lng: first.start_lng, photo_acc: first.start_acc, photo_path: 1 }) : '';
+      return { open, html: `<div class="osr ${open ? 'live' : ''}">${m ? `<a class="mav" href="#/radnik/${m.id}">${AV(m, 38)}</a>` : ''}<div class="grow"><div class="b6">${esc(m ? m.name : '')}</div><div class="xs ost2">${open ? `<span class="ldot"></span>${tr('workingNow')}, ${tr('sinceT', { t: fT(open.started_at) })}` : last ? tr('lastOn', { t: fDT(last.ended_at) }) : ''}</div></div>${loc}<div class="osd"><b ${open ? `data-since="${open.started_at}" data-base="${base}"` : ''}>${fDur(base + (open ? sessMs(open) : 0))}</b><span class="xs mut">${tr('col_total')}</span></div></div>` };
+    }).sort((a, b) => (b.open ? 1 : 0) - (a.open ? 1 : 0));
+    onsite = `<section class="card sec onsite"><div class="sech"><h2>${ic('clock', 19)} ${tr('onSiteH')}</h2><span class="ost">${tr('onSiteTotal', { d: '' })}<b ${openS.length ? `data-since="${openS[0].started_at}" data-base="${closed + openS.slice(1).reduce((a, x) => a + sessMs(x), 0)}"` : ''}>${fDur(closed + openS.reduce((a, x) => a + sessMs(x), 0))}</b></span></div>${rows.map(x => x.html).join('')}</section>`;
+  } else if (['planned', 'in_progress', 'rework'].includes(p.status)) onsite = `<section class="card onsite none0">${ic('clock', 18)}<span class="sm mut">${tr('nobodyStarted')}</span></section>`;
   const intelPanel = ['review', 'in_progress', 'rework'].includes(p.status) && g.done ? `<section class="card intelp"><span class="ipi">${INTEL(30, 'idle')}</span><div class="grow"><div class="row" style="gap:10px;flex-wrap:wrap"><b>${tr('intelPanelH')}</b><span class="pill p-soon">${tr('intelSoon')}</span></div><p class="sm mut">${tr('intelPanelP')}</p></div></section>` : '';
   const cards = ts.map((t, i) => {
     const s = t.status;
@@ -824,6 +855,7 @@ function projectPage(id) {
       <dl class="stamps">${st.map(([l, v]) => `<div><dt>${l}</dt><dd>${v ? fDT(v) : '—'}</dd></div>`).join('')}<div><dt>${tr('template')}</dt><dd>${esc(tplName)}</dd></div></dl>
     </section>
     ${banner}
+    ${onsite}
     ${site}
     ${intelPanel}
     ${p.status !== 'completed' ? `<div class="only-m acts">${actions.replace(/btn btn-q/, 'btn btn-o')}</div>` : `<div class="only-m">${actions.replace('class="btn btn-g"', 'class="btn btn-g btn-w"')}</div>`}
@@ -976,9 +1008,10 @@ function memStats(m) {
   const active = memProjects(m).filter(p => p.status !== 'completed');
   const st = !m.active ? 'off' : last && Date.now() - new Date(last.done_at) < 3 * 36e5 ? 'now' : today.length ? 'today' : 'idle';
   const gps = today.find(t => t.photo_lat != null);
-  return { done, last, today, active, st, gps };
+  const open = S.sessions.find(s => s.member_id === m.id && !s.ended_at);
+  return { done, last, today, active, st: open && m.active ? 'now' : st, gps, open };
 }
-const stLabel = (m, x) => x.st === 'off' ? tr('accessOff') : x.st === 'now' ? tr('activeNow') + ', ' + dur(x.last.done_at) : x.st === 'today' ? tr('lastSeen', { t: fDT(x.last.done_at) }) : x.last ? tr('lastSeen', { t: fDT(x.last.done_at) }) : (m.user_id ? tr('neverActive') : tr('notLoggedIn'));
+const stLabel = (m, x) => x.open && x.st === 'now' ? tr('workingAt', { p: (P(x.open.project_id) || {}).name || '', t: fT(x.open.started_at) }) : x.st === 'off' ? tr('accessOff') : x.st === 'now' ? tr('activeNow') + ', ' + dur(x.last.done_at) : x.st === 'today' ? tr('lastSeen', { t: fDT(x.last.done_at) }) : x.last ? tr('lastSeen', { t: fDT(x.last.done_at) }) : (m.user_id ? tr('neverActive') : tr('notLoggedIn'));
 function peoplePage() {
   const list = S.members.filter(m => m.active || m.role !== 'owner').map(m => ({ m, x: memStats(m) }));
   const ord = { now: 0, today: 1, idle: 2, off: 3 };
@@ -986,13 +1019,14 @@ function peoplePage() {
   const f = ui.pfilter || 'all', tf = ui.pteam || '';
   const shown = list.filter(({ m, x }) => (f === 'all' || (f === 'today' && (x.st === 'now' || x.st === 'today')) || (f === 'free' && m.active && !x.active.length)) && (!tf || m.team_id === tf));
   const nToday = list.filter(({ x }) => x.st === 'now' || x.st === 'today').length, nFree = list.filter(({ m, x }) => m.active && !x.active.length).length;
-  const pins = list.filter(({ x }) => x.gps).map(({ m, x }) => [x.gps.photo_lat, x.gps.photo_lng, initials(m.name), m.name, (P(x.gps.project_id) || {}).name || '']);
+  const pins = list.filter(({ x }) => x.gps || (x.open && x.open.start_lat != null)).map(({ m, x }) => x.open && x.open.start_lat != null ? [x.open.start_lat, x.open.start_lng, initials(m.name), m.name, (P(x.open.project_id) || {}).name || ''] : [x.gps.photo_lat, x.gps.photo_lng, initials(m.name), m.name, (P(x.gps.project_id) || {}).name || '']);
   const chip = (k, l, n) => `<button type="button" class="chip" data-act="pfilter" data-v="${k}" aria-pressed="${f === k}">${tr(l)} <span class="cn">${n}</span></button>`;
   const card = ({ m, x }) => {
-    const team = S.teams.find(t => t.id === m.team_id), now = x.last && x.st !== 'idle' ? x.last : null;
+    const team = S.teams.find(t => t.id === m.team_id), now = !x.open && x.last && x.st !== 'idle' ? x.last : null;
     return `<a class="card pcard st-${x.st}" href="#/radnik/${m.id}" data-name="${esc(m.name.toLowerCase())}">
       <div class="pch">${AV(m, 48)}<span class="sdot" aria-hidden="true"></span><div class="grow"><div class="nm">${esc(m.name)}</div><div class="xs mut">${esc(m.position || roleName(m))}${team ? ' · ' + esc(team.name) : ''}</div></div></div>
       <div class="pst ${x.st}">${esc(stLabel(m, x))}</div>
+      ${x.open ? `<div class="pnow live"><span class="ldot"></span><span><b>${esc((P(x.open.project_id) || {}).name || '')}</b><span data-since="${x.open.started_at}">${fDur(sessMs(x.open))}</span></span></div>` : ''}
       ${now ? `<div class="pnow">${ic('cam', 15, 2)}<span><b>${esc((P(now.project_id) || {}).name || '')}</b>${esc(now.title)}</span></div>` : ''}
       <div class="pproj">${x.active.length ? x.active.slice(0, 3).map(p => { const g = prog(p); return `<div class="ppr"><span class="grow">${esc(p.name)}</span><span class="mini"><i style="width:${g.total ? Math.round(g.done / g.total * 100) : 0}%"></i></span><span class="xs mut tn">${g.done}/${g.total}</span></div>`; }).join('') + (x.active.length > 3 ? `<div class="xs mut">${tr('andMore', { n: x.active.length - 3 })}</div>` : '') : `<div class="xs mut">${tr('noAssignedProj')}</div>`}</div>
       <div class="pfoot xs mut"><span>${trn('tasksToday', x.today.length)}</span>${m.phone ? `<span>${ic('call', 13, 2)} ${esc(m.phone)}</span>` : ''}</div></a>`;
@@ -1030,7 +1064,7 @@ function profilePage(id) {
       <div class="grow phi"><h2>${esc(m.name)}</h2><div class="mut">${esc([m.position, team && team.name, roleName(m)].filter(Boolean).join(' · '))}</div><div class="pst ${x.st}">${esc(stLabel(m, x))}</div></div>
       <div class="pacts">${m.phone ? `<a class="btn btn-o" href="tel:${esc(m.phone.replace(/[^\d+]/g, ''))}">${ic('call', 17, 2)} ${tr('call')}</a>` : ''}${digits ? `<a class="btn btn-o" href="https://wa.me/${esc(digits)}" target="_blank" rel="noopener">${WA} WhatsApp</a>` : ''}${m.role !== 'owner' && m.active ? `<button class="btn btn-o" type="button" data-act="invite" data-m="${m.id}">${ic('link', 17)} ${tr('link')}</button>` : ''}<button class="btn btn-p" type="button" data-act="edit-profile" data-m="${m.id}">${ic('edit', 17)} ${tr('editProfile')}</button>${!(m.role === 'owner' && m.id !== S.me.id) ? `<button class="ibtn" type="button" data-act="edit-member" data-m="${m.id}" aria-label="${esc(tr('accessTeam'))}" title="${esc(tr('accessTeam'))}">${ic('team', 18)}</button>` : ''}</div>
     </section>
-    <div class="pkpi"><div><b data-count="${x.active.length}">${x.active.length}</b><span>${tr('st_activeProj')}</span></div><div><b data-count="${nMonth}">${nMonth}</b><span>${tr('st_month')}</span></div><div><b data-count="${x.done.length}">${x.done.length}</b><span>${tr('st_total')}</span></div><div><b class="sm">${x.last ? fDT(x.last.done_at) : '—'}</b><span>${tr('st_last')}</span></div></div>
+    <div class="pkpi"><div><b data-count="${x.active.length}">${x.active.length}</b><span>${tr('st_activeProj')}</span></div><div><b data-count="${nMonth}">${nMonth}</b><span>${tr('st_month')}</span></div><div><b class="sm">${fDur(S.sessions.filter(s => s.member_id === m.id && new Date(s.started_at) >= weekStart(0)).reduce((a, s) => a + sessMs(s), 0))}</b><span>${tr('hoursWeek')}</span></div><div><b class="sm">${x.last ? fDT(x.last.done_at) : '—'}</b><span>${tr('st_last')}</span></div></div>
     <div class="pcols"><div class="stack">
       <section class="card psec"><h3>${ic('folder', 18)} ${tr('currentWork')}</h3>${projs || `<p class="xs mut">${tr('noAssignedProj')}</p>`}</section>
       <section class="card psec"><h3>${ic('cam', 18)} ${tr('recentWork')}</h3>${recent || `<p class="xs mut">${tr('noRecent')}</p>`}</section>
@@ -1142,6 +1176,8 @@ function reportPage(id) {
       ${hasLoc(p) ? `<tr><th>${tr('location')}</th><td colspan="3">${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</td></tr>` : ''}</table>
     <h2>${tr('timeline')}</h2>
     <table class="ri">${st.map(([l, v]) => `<tr><th>${l}</th><td>${v ? fFull(v) : '—'}</td></tr>`).join('')}${p.approved_by ? `<tr><th>${tr('approvedBy')}</th><td>${esc(memName(p.approved_by))}</td></tr>` : ''}</table>
+    ${(() => { const ses = S.sessions.filter(x => x.project_id === p.id); if (!ses.length) return ''; const by = {}; ses.forEach(x => { (by[x.member_id] = by[x.member_id] || []).push(x); }); const tot = ses.reduce((a, x) => a + sessMs(x), 0);
+      return `<h2>${tr('onSiteH')}</h2><table class="ri rtime"><tr><th>${tr('col_worker')}</th><th>${tr('col_first')}</th><th>${tr('col_last')}</th><th>${tr('col_total')}</th></tr>${Object.entries(by).map(([mid, l]) => { const a = [...l].sort((x, y) => x.started_at.localeCompare(y.started_at)); const e = l.filter(x => x.ended_at).sort((x, y) => y.ended_at.localeCompare(x.ended_at))[0]; return `<tr><td>${esc(memName(mid))}</td><td>${fFull(a[0].started_at)}</td><td>${e ? fFull(e.ended_at) : '—'}</td><td><b>${fDur(l.reduce((s, x) => s + sessMs(x), 0))}</b></td></tr>`; }).join('')}<tr class="tot"><td colspan="3">${tr('onSiteTotal', { d: '' })}</td><td><b>${fDur(tot)}</b></td></tr></table>`; })()}
     <h2>${tr('tasksProof', { d: g.done, t: g.total })}</h2>
     <div class="rt">${ts.map((t, i) => `<figure>${t.photo_path && t.status === 'done' ? (photoUrl(t.photo_path) ? `<img src="${esc(photoUrl(t.photo_path))}" alt="${esc(t.title)}">` : '<div class="photo"><span class="shimmer"></span></div>') : `<div class="photo none ${t.status === 'done' ? 'np yes' : ''}">${t.status === 'rejected' ? tr('inRework') : t.status === 'done' ? tr('confirmedNoPhoto') : tr('noPhoto')}</div>`}<figcaption><b>${i + 1}. ${esc(t.title)}</b><span>${t.done_at && t.status === 'done' ? fFull(t.done_at) : '—'}${t.done_by ? ', ' + esc(memName(t.done_by)) : ''}</span>${t.status === 'done' && gpsInfo(p, t) ? `<span class="rg ${gpsInfo(p, t).cls}">${ic('pin', 12, 2)} ${esc(gpsInfo(p, t).text)}${t.photo_lat != null ? ` (${t.photo_lat.toFixed(5)}, ${t.photo_lng.toFixed(5)})` : ''}</span>` : ''}</figcaption></figure>`).join('')}</div>
     <div class="sign"><div><span></span>${tr('contractor')}</div><div><span></span>${tr('investor')}</div></div>
@@ -1154,10 +1190,10 @@ const offBanner = () => (!navigator.onLine ? `<div class="banner b-amber">${ic('
 function wHome() {
   const ord = { rework: 0, in_progress: 1, planned: 2, review: 3 };
   const list = S.projects.filter(p => p.status !== 'completed').sort((a, b) => ord[a.status] - ord[b.status] || a.due_date.localeCompare(b.due_date));
-  const q = S.queue.length;
+  const q = S.queue.filter(i => !i.kind || i.kind === 'confirm').length;
   return `<div class="ws"><header class="wh"><div class="top"><div class="grow"><div class="ws2 row" style="gap:8px">${orgLogo() ? `<span class="wlogo"><img src="${esc(orgLogo())}" alt=""></span>` : MARK(18, true)}${esc(S.org.name)}</div><h1>${tr('hello', { name: esc(S.me.name.split(' ')[0]) })}</h1></div>${langSel('dk')}<button class="ibtn dk" type="button" data-act="logout" aria-label="${esc(tr('logout'))}">${ic('logout', 20)}</button></div></header>
     <div class="wb">${offBanner()}${q ? `<div class="banner b-amber">${ic('nosig')}<span>${trn('queuedN', q)}</span></div>` : ''}
-    ${list.length ? list.map(p => { const g = prog(p); return `<a class="card wp" href="#/p/${p.id}"><div class="sb"><span class="nm">${esc(p.name)}</span>${pill(p)}</div>${p.address ? `<div class="xs mut" style="margin-top:-6px">${esc(p.address)}</div>` : ''}<div class="segl">${segs(p)}<span class="cnt">${g.done}/${g.total}</span></div><div class="xs mut">${tr('dueShort', { d: fDay(p.due_date) })}</div></a>`; }).join('') : `<div class="card empty"><div class="eico">${ic('folder', 24)}</div><h3>${tr('noProjects')}</h3><p>${tr('noProjectsW')}</p></div>`}
+    ${list.length ? list.map(p => { const g = prog(p); const ms = mySess(p.id); return `<a class="card wp ${ms ? 'live' : ''}" href="#/p/${p.id}"><div class="sb"><span class="nm">${esc(p.name)}</span>${pill(p)}</div>${ms ? `<div class="wlive"><span class="ldot"></span>${tr('workingSince', { t: fT(ms.started_at) })}<b data-since="${ms.started_at}">${fDur(sessMs(ms))}</b></div>` : ''}${p.address ? `<div class="xs mut" style="margin-top:-6px">${esc(p.address)}</div>` : ''}<div class="segl">${segs(p)}<span class="cnt">${g.done}/${g.total}</span></div><div class="xs mut">${tr('dueShort', { d: fDay(p.due_date) })}</div></a>`; }).join('') : `<div class="card empty"><div class="eico">${ic('folder', 24)}</div><h3>${tr('noProjects')}</h3><p>${tr('noProjectsW')}</p></div>`}
     </div><div class="row" style="justify-content:center;padding:6px 0 18px">${BYH()}</div></div>`;
 }
 function wTaskRow(p, t, locked) {
@@ -1173,6 +1209,7 @@ function wProject(id) {
   const p = P(id);
   if (!p) return `<div class="ws"><div class="wb"><div class="card empty"><h3>${tr('projNA')}</h3><a class="btn btn-o" href="#/">${tr('back')}</a></div></div></div>`;
   const g = prog(p), pct = g.total ? Math.round(g.done / g.total * 100) : 0, locked = p.status === 'review' || p.status === 'completed';
+  const ms = mySess(p.id), noStart = !locked && !ms;
   const f = ui.filter, ord = { rejected: 0, todo: 1, pending: 2, done: 3 };
   const shown = tasksOf(p.id).filter(t => { const s = tStatus(t); return f === 'all' || (f === 'todo' && (s === 'todo' || s === 'pending')) || f === s; }).sort((a, b) => ord[tStatus(a)] - ord[tStatus(b)] || a.position - b.position);
   const chip = (k, l, c, cls = '') => `<button type="button" class="chip ${cls}" data-act="filter" data-f="${k}" aria-pressed="${f === k}">${tr(l)} ${c}</button>`;
@@ -1180,6 +1217,7 @@ function wProject(id) {
   let foot;
   if (p.status === 'review') foot = `<div class="banner b-blue">${ic('clock')}<span>${tr('submittedAt', { t: fDT(p.submitted_at) })}</span></div>`;
   else if (p.status === 'completed') foot = `<div class="banner b-green">${ic('check', 20, 2.4)}<span>${tr('approved')}</span></div>`;
+  else if (noStart) foot = `<button class="btn btn-g btn-lg btn-w" type="button" data-act="wstart" data-p="${p.id}">${ic('play', 20, 2.4)} ${tr('startWork')}</button><div class="xs mut">${tr('startNote')}</div>`;
   else if (!missing && !g.pend) foot = `<button class="btn btn-g btn-lg btn-w glow" type="button" data-act="submit" data-p="${p.id}">${ic('check', 20, 2.6)} ${tr('submitProject')}</button>`;
   else foot = `<button class="btn btn-lg btn-w" type="button" disabled>${ic('lock', 18, 2)} ${tr('submitProject')}</button><div class="xs mut">${missing ? trn('missingN', missing) : trn('pendingN', g.pend)}</div>`;
   ensureTr(p.id);
@@ -1192,18 +1230,19 @@ function wProject(id) {
   const info = `<details class="card wmore" ${ui.wopen ? 'open' : ''}><summary><span class="row" style="gap:10px">${ic('info', 18)}<b>${tr('projInfo')}</b></span>${ic('down', 18, 2)}</summary><dl class="dets">${meta.map(([l, v]) => `<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}${rest.map(d => `<div><dt class="tx">${esc(x(d.l) || '')}</dt><dd class="tx">${linkify(x(d.v))}</dd></div>`).join('')}</dl></details>`;
   return `<div class="ws"><header class="wh"><div class="top"><a class="ibtn dk" href="#/" aria-label="${esc(tr('back'))}">${ic('back', 20, 2.2)}</a><div class="grow"><h1>${esc(p.name)}</h1>${p.address ? `<div class="ws2">${esc(p.address)}</div>` : ''}</div></div>
       <div class="trrow">${trBtn(p.id)}</div>
+      ${ms ? `<div class="wsess"><span class="ldot"></span><span class="grow">${tr('workingSince', { t: fT(ms.started_at) })}<b data-since="${ms.started_at}">${fDur(sessMs(ms))}</b></span><button type="button" class="wstop" data-act="wstop" data-p="${p.id}">${ic('stop', 15, 2.2)} ${tr('stopWork')}</button></div>` : ''}
       <div><div class="sb sm"><span>${tr('withPhoto', { d: g.done, t: g.total })}</span><span class="pct">${pct}%</span></div><div style="display:flex;margin-top:8px">${segs(p)}</div></div></header>
     <div class="wb ${fx}">${offBanner()}${impCard}${siteCard}${info}
       <h2 class="wsec">${tr('tasks')}</h2>
       <div class="chips wch">${chip('all', 'f_all', g.total)}${chip('todo', 'f_todo', g.todo + g.pend)}${g.rej ? chip('rejected', 'tl_rework', g.rej, 'cr') : ''}${chip('done', 'f_done', g.done)}</div>
-      ${shown.map(t => wTaskRow(p, t, locked)).join('') || `<p class="mut sm" style="text-align:center;padding:20px">${tr('nothingHere')}</p>`}</div>
+      ${shown.map(t => wTaskRow(p, t, locked || noStart)).join('') || `<p class="mut sm" style="text-align:center;padding:20px">${tr('nothingHere')}</p>`}</div>
     <footer class="wf">${foot}</footer></div>`;
 }
 function wTask(pid, tid) {
   const p = P(pid), t = tasksOf(pid).find(x => x.id === tid);
   if (!p || !t) return `<div class="ws"><div class="wb"><div class="card empty"><h3>${tr('taskNA')}</h3><a class="btn btn-o" href="#/">${tr('back')}</a></div></div></div>`;
   const i = tasksOf(pid).indexOf(t) + 1, n = tasksOf(pid).length, d = ui.draft && ui.draft.tid === tid ? ui.draft : null;
-  const locked = p.status === 'review' || p.status === 'completed', s = tStatus(t);
+  const locked = p.status === 'review' || p.status === 'completed', s = tStatus(t), noStart = !locked && !mySess(pid);
   ensureTr(pid);
   const x = v => xt(pid, v), fx = [ui.trFlash === pid ? 'txa' : '', ui.trBusy === pid ? 'txbusy' : ''].join(' ');
   const opt = t.photo_required === false;
@@ -1221,6 +1260,7 @@ function wTask(pid, tid) {
   else shot = `<label class="shot" for="cam"><svg class="vf" viewBox="0 0 100 100" aria-hidden="true"><path d="M12 28V12h16M72 12h16v16M88 72v16H72M28 88H12V72" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>${ic('cam', 40, 1.6)}<span>${tr('tapToShoot')}</span></label>`;
   let foot;
   if (locked) foot = `<div class="banner b-blue">${ic('lock', 18, 2)}<span>${tr('lockedNote')}</span></div>`;
+  else if (noStart) foot = `<button class="btn btn-g btn-lg btn-w" type="button" data-act="wstart" data-p="${pid}">${ic('play', 20, 2.4)} ${tr('startWork')}</button><div class="xs mut">${tr('needStart')}</div>`;
   else if (d) foot = `<div class="frow"><label class="btn btn-o btn-lg" for="cam">${ic('cam', 18, 2)} ${tr('again')}</label><button class="btn btn-g btn-lg grow" type="button" data-act="confirm" data-p="${pid}" data-t="${tid}">${ic('check', 20, 2.6)} ${tr('confirm')}</button></div>`;
   else if (curPath && s !== 'rejected') foot = `<label class="btn btn-o btn-lg btn-w" for="cam">${ic('cam', 18, 2)} ${tr('replacePhoto')}</label>`;
   else if (opt && (s === 'done' || s === 'pending')) foot = `<label class="btn btn-o btn-lg btn-w" for="cam">${ic('cam', 18, 2)} ${tr('addPhotoOpt')}</label>`;
@@ -1231,7 +1271,7 @@ function wTask(pid, tid) {
       ${s === 'rejected' && !d && t.reject_reason ? `<div class="banner b-red"><span class="tx">${esc(x(t.reject_reason))}</span></div>` : ''}
       ${cl ? `<div class="card cl"><div class="sm b6 mut">${opt ? tr('checkWhat') : tr('mustShowW')}</div><ul>${cl}</ul></div>` : ''}
       ${shot}
-      ${locked ? '' : `<input id="cam" class="vh" type="file" accept="image/*" capture="environment" data-act="file" data-t="${tid}">`}
+      ${locked || noStart ? '' : `<input id="cam" class="vh" type="file" accept="image/*" capture="environment" data-act="file" data-t="${tid}">`}
     </div><footer class="wf">${foot}</footer></div>`;
 }
 
@@ -1337,6 +1377,22 @@ async function confirmShot(pid, tid) {
   toast(queued ? tr('savedOffline') : tr('taskConfirmed'));
   if (!queued) await refresh();
 }
+async function workAction(kind, pid, el) {
+  const p = P(pid); if (!p) return;
+  if (el) { el.disabled = true; el.innerHTML = `<span class="spin sm ${kind === 'start' ? 'light' : ''}"></span>`; }
+  warmGeo();
+  let g = geoFresh();
+  if (!g && ui.geoP) g = await Promise.race([ui.geoP, new Promise(res => setTimeout(() => res(null), 3000))]);
+  const item = { id: kind + '-' + pid + '-' + Date.now(), kind, projectId: pid, orgId: p.org_id, title: p.name, createdAt: Date.now(), lat: g ? g.lat : null, lng: g ? g.lng : null, acc: g ? g.acc : null };
+  let queued = !navigator.onLine;
+  if (!queued) {
+    try { await uploadItem(item); }
+    catch (e) { if (netErr(e)) queued = true; else { toast(errMsg(e)); render(); return; } }
+  }
+  if (queued) { await DB.put(item).catch(() => {}); S.queue.push(item); applyQueuedSessions(); }
+  toast(kind === 'start' ? tr('workStarted') : tr('workStopped'));
+  if (!queued) await refresh(); else render();
+}
 async function confirmNoPhoto(pid, tid, el) {
   const p = P(pid), t = tasksOf(pid).find(x => x.id === tid);
   if (!p || !t) return;
@@ -1436,6 +1492,8 @@ document.addEventListener('click', async e => {
       case 'cl-add': { const i = +el.dataset.i; ui.tpl.tasks[i].cl.push(el.dataset.v); ui.tplFocus = i; render(); tplFocusEl(`.clin[data-cl="${i}"]`); break; }
       case 'cl-del': { const i = +el.dataset.i; ui.tpl.tasks[i].cl.splice(+el.dataset.j, 1); ui.tplFocus = i; render(); tplFocusEl(`.clin[data-cl="${i}"]`); break; }
       case 'wconfirm': await confirmNoPhoto(el.dataset.p, el.dataset.t, el); break;
+      case 'wstart': await workAction('start', el.dataset.p, el); break;
+      case 'wstop': await workAction('stop', el.dataset.p, el); break;
       case 'tpl-del': modal(`<div class="dlg"><h2>${tr('delTplQ')}</h2><p class="mut">${tr('delTplP')}</p><div class="acts"><button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-r" type="button" data-act="tpl-del-yes">${tr('delete')}</button></div></div>`); break;
       case 'tpl-del-yes': { const { error } = await sb.from('templates').delete().eq('id', ui.tpl.id); if (error) throw error; closeModal(); await refresh(); go('#/sabloni'); toast(tr('tplDeleted')); break; }
       case 'add-member': modal(memberForm(null, el.dataset.team || '')); break;
@@ -1585,6 +1643,7 @@ window.addEventListener('online', () => { flushQueue(); softRender(); });
 window.addEventListener('offline', softRender);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.me) { flushQueue(); refresh(); } });
 setInterval(() => { if (S.queue.length) flushQueue(); }, 30000);
+setInterval(() => { app.querySelectorAll('[data-since]').forEach(el => { el.textContent = fDur((+el.dataset.base || 0) + Date.now() - new Date(el.dataset.since)); }); }, 20000);
 
 /* ================= boot ================= */
 (async () => {
