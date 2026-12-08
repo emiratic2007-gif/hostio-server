@@ -81,7 +81,13 @@ const I = {
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
   phone: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
   dash: '<path d="M4 19V5M4 19h16"/><path d="M8 15l3-4 3 2 5-6"/>',
-  shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>'
+  shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
+  nav: '<path d="M3.5 11L20.5 3.5 13 20.5l-2-7.5z"/>',
+  target: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.6v.4"/>',
+  scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 9v6M11 9v6M14 9v6M17 9v6"/>'
 };
 const ic = (n, s = 20, w = 1.8) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
 /* Logo mark: a viewfinder frame around a check. Photo proof in one sign. */
@@ -89,6 +95,21 @@ const MARK = (s = 28, dk = false) => `<svg class="mark" aria-hidden="true" width
 const LOGO = (s = 26, dk = false) => `${MARK(Math.round(s * 1.08), dk)}<span class="lw">proov</span>`;
 const BYH = dk => `<a class="byh ${dk ? 'dk' : ''}" href="https://hostio.ba/" target="_blank" rel="noopener">${tr('productBy')} <b>hostio<i>.</i></b></a>`;
 const WA = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.6-.1 1.2z"/></svg>';
+/* Proov Intelligence mark: a lens aperture. It "looks" at the photo, in the brand's viewfinder language. */
+const IRIS = (() => {
+  const R = 10, r = 4.3, c = 12, V = [...Array(6)].map((_, i) => { const a = (i * 60 - 90) * Math.PI / 180; return [c + r * Math.cos(a), c + r * Math.sin(a)]; });
+  let d = '';
+  for (let i = 0; i < 6; i++) {
+    const [x, y] = V[i], [x2, y2] = V[(i + 1) % 6]; let dx = x2 - x, dy = y2 - y; const l = Math.hypot(dx, dy); dx /= l; dy /= l;
+    const px = x - c, py = y - c, b = px * dx + py * dy, t = b + Math.sqrt(b * b - (px * px + py * py - R * R));
+    d += `M${(x - dx * t).toFixed(2)} ${(y - dy * t).toFixed(2)}L${x.toFixed(2)} ${y.toFixed(2)}`;
+  }
+  return d;
+})();
+let irc = 0;
+const INTEL = (s = 20, cls = '') => { const id = 'irg' + (++irc); return `<svg class="iris ${cls}" aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24"><defs><linearGradient id="${id}" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7ED957"/><stop offset=".55" stop-color="#3CC8D8"/><stop offset="1" stop-color="#8E7BF2"/></linearGradient></defs><circle cx="12" cy="12" r="10.2" fill="none" stroke="url(#${id})" stroke-width="1.7"/><g class="ib"><path d="${IRIS}" fill="none" stroke="url(#${id})" stroke-width="1.5" stroke-linecap="round"/></g><circle class="ic0" cx="12" cy="12" r="1.5" fill="url(#${id})"/></svg>`; };
+const INTEL_FEATS = [['tr', 'globe', 1], ['q', 'cam', 1], ['chk', 'list', 0], ['ocr', 'scan', 0], ['sum', 'file', 0], ['risk', 'clock', 0]];
+const intelF = k => dict('intel')[k];
 const langSel = (cls = '') => `<label class="langsel ${cls}">${ic('globe', 16)}<select data-act="lang" aria-label="${esc(tr('language'))}">${LANGS.map(([k, n]) => `<option value="${k}" ${k === LANG ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
 
 /* ================= data ================= */
@@ -184,7 +205,7 @@ const netErr = e => !navigator.onLine || /fetch|network|timeout|Load failed/i.te
 async function uploadItem(it) {
   const up = await sb.storage.from('photos').upload(it.path, it.blob, { contentType: 'image/jpeg', upsert: false });
   if (up.error && !/exists|duplicate/i.test(up.error.message || '')) throw up.error;
-  const r = await sb.rpc('complete_task', { p_task: it.taskId, p_photo_path: it.path });
+  const r = await sb.rpc('complete_task', { p_task: it.taskId, p_photo_path: it.path, p_lat: it.lat ?? null, p_lng: it.lng ?? null, p_acc: it.acc ?? null });
   if (r.error) throw r.error;
 }
 let flushing = false;
@@ -278,6 +299,155 @@ async function fn(body) {
 }
 async function rpc(name, args) { const { data, error } = await sb.rpc(name, args); if (error) throw error; return data; }
 
+/* ================= location & maps ================= */
+const getPos = (timeout = 12000) => new Promise(res => {
+  if (!navigator.geolocation) return res(null);
+  navigator.geolocation.getCurrentPosition(p => res({ lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy), t: Date.now() }), () => res(null), { enableHighAccuracy: true, timeout, maximumAge: 60000 });
+});
+const geoFresh = () => ui.geo && Date.now() - ui.geo.t < 300000 ? ui.geo : null;
+function warmGeo() {
+  if (geoFresh() || ui.geoP) return ui.geoP;
+  ui.geoBusy = true;
+  ui.geoP = getPos().then(g => { ui.geo = g; ui.geoBusy = false; ui.geoP = null; if (ui.draft) softRender(); return g; });
+  return ui.geoP;
+}
+const hav = (a, b, c, d) => { const rd = x => x * Math.PI / 180, q = Math.sin(rd(c - a) / 2) ** 2 + Math.cos(rd(a)) * Math.cos(rd(c)) * Math.sin(rd(d - b) / 2) ** 2; return 2 * 6371e3 * Math.asin(Math.sqrt(q)); };
+const fDist = m => m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${new Intl.NumberFormat(loc(), { maximumFractionDigits: 1 }).format(m / 1000)} km`;
+const hasLoc = o => !!o && o.lat != null && o.lng != null;
+const mapsUrl = (lat, lng) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+const navUrl = p => `https://www.google.com/maps/dir/?api=1&destination=${hasLoc(p) ? p.lat + ',' + p.lng : encodeURIComponent(p.address || '')}`;
+function gpsInfo(p, t) {
+  if (t.photo_lat == null) return t.photo_path ? { cls: 'g-none', text: tr('noGps') } : null;
+  const href = mapsUrl(t.photo_lat, t.photo_lng);
+  if (!hasLoc(p)) return { cls: '', text: tr('gpsSaved'), href };
+  const d = hav(p.lat, p.lng, t.photo_lat, t.photo_lng), near = d <= Math.max(150, (t.photo_acc || 0) + 80);
+  return { cls: near ? 'g-ok' : 'g-far', text: near ? tr('onSite') : tr('distFrom', { d: fDist(d) }), href };
+}
+const gpsChip = (p, t) => { const g = gpsInfo(p, t); if (!g) return ''; const inner = `${ic('pin', 14, 2)}<span>${esc(g.text)}</span>`; return g.href ? `<a class="gps ${g.cls}" href="${esc(g.href)}" target="_blank" rel="noopener">${inner}</a>` : `<span class="gps ${g.cls}">${inner}</span>`; };
+const linkify = s => esc(s).replace(/(\+?\d[\d \/-]{6,}\d)/g, x => `<a href="tel:${x.replace(/[^\d+]/g, '')}">${x}</a>`);
+let LP;
+const loadL = () => LP || (LP = new Promise((res, rej) => {
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/proov/vendor/leaflet/leaflet.css'; document.head.appendChild(l);
+  const s = document.createElement('script'); s.src = '/proov/vendor/leaflet/leaflet.js'; s.onload = () => res(window.L); s.onerror = e => { LP = null; rej(e); }; document.head.appendChild(s);
+}));
+const TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+const pinIcon = L => L.divIcon({ className: 'mpin', html: '<svg width="34" height="42" viewBox="0 0 34 42" aria-hidden="true"><path d="M17 41S3 26.5 3 16.5a14 14 0 0 1 28 0C31 26.5 17 41 17 41z" fill="#0E2419" stroke="#fff" stroke-width="2"/><path d="M11.5 16.8l3.6 3.6 7.2-7.6" fill="none" stroke="#7ED957" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>', iconSize: [34, 42], iconAnchor: [17, 41] });
+function mountMaps() {
+  app.querySelectorAll('[data-map]:not(.on)').forEach(async el => {
+    el.classList.add('on');
+    let L; try { L = await loadL(); } catch (_) { el.classList.add('fail'); return; }
+    if (!document.body.contains(el)) return;
+    const lat = +el.dataset.lat, lng = +el.dataset.lng, pts = el.dataset.pts ? JSON.parse(el.dataset.pts) : [];
+    const m = L.map(el, { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false, tap: false }).setView([lat, lng], 16);
+    m.attributionControl.setPrefix(false);
+    L.tileLayer(TILE, { maxZoom: 19, attribution: ATTR }).addTo(m);
+    L.marker([lat, lng], { icon: pinIcon(L), keyboard: false, interactive: false }).addTo(m);
+    if (pts.length) {
+      pts.forEach(([a, b]) => L.circleMarker([a, b], { radius: 6, color: '#fff', weight: 2, fillColor: '#2F7A18', fillOpacity: 1, interactive: false }).addTo(m));
+      m.fitBounds(L.latLngBounds([[lat, lng], ...pts]).pad(0.4), { maxZoom: 17 });
+    }
+  });
+}
+let pk = null;
+async function initPicker() {
+  pk = null;
+  const el = dlg.querySelector('#pmap'); if (!el) return;
+  let L; try { L = await loadL(); } catch (_) { el.classList.add('fail'); return; }
+  if (!dlg.contains(el)) return;
+  const has = hasLoc(ui.pf), w = el.closest('.pmap-w');
+  const m = L.map(el, { scrollWheelZoom: 'center' }).setView(has ? [ui.pf.lat, ui.pf.lng] : [46.2, 14.5], has ? 17 : 5);
+  m.attributionControl.setPrefix(false);
+  L.tileLayer(TILE, { maxZoom: 19, attribution: ATTR }).addTo(m);
+  let mk = null;
+  const set = (lat, lng, z) => {
+    ui.pf.lat = +(+lat).toFixed(6); ui.pf.lng = +(+lng).toFixed(6);
+    if (!mk) { mk = L.marker([lat, lng], { icon: pinIcon(L), draggable: true, autoPan: true }).addTo(m); mk.on('dragend', () => { const q = mk.getLatLng(); ui.pf.lat = +q.lat.toFixed(6); ui.pf.lng = +q.lng.toFixed(6); }); }
+    else mk.setLatLng([lat, lng]);
+    if (z) m.setView([lat, lng], z);
+    w.classList.add('set');
+  };
+  if (has) set(ui.pf.lat, ui.pf.lng);
+  m.on('click', e => set(e.latlng.lat, e.latlng.lng));
+  pk = { set, clear() { if (mk) { m.removeLayer(mk); mk = null; } ui.pf.lat = ui.pf.lng = null; w.classList.remove('set'); } };
+  setTimeout(() => m.invalidateSize(), 150);
+}
+async function geocode() {
+  const inp = dlg.querySelector('#pa'), q = inp ? inp.value.trim() : '';
+  if (!q || !pk) return;
+  const b = dlg.querySelector('[data-act=pf-geocode]'); if (b) b.disabled = true;
+  const city = (S.org && S.org.city) || '';
+  const tries = city && !q.toLowerCase().includes(city.toLowerCase()) ? [q + ', ' + city, q] : [q];
+  try {
+    for (const t of tries) {
+      const res = await fetch('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ format: 'jsonv2', limit: '1', q: t, 'accept-language': LANG }));
+      const j = await res.json();
+      if (j && j[0]) { pk.set(+j[0].lat, +j[0].lon, 17); return; }
+    }
+    toast(tr('addrNotFound'));
+  } catch (_) { toast(tr('addrNotFound')); } finally { if (b) b.disabled = false; }
+}
+function pfDetails() {
+  const pre = dict('infoPresets');
+  return `${ui.pf.details.map((d, i) => `<div class="pdi ${d.b ? 'imp' : ''}"><div class="pdh"><input class="inp" data-b="pf.details.${i}.l" value="${esc(d.l)}" placeholder="${esc(tr('itemLabel'))}" aria-label="${esc(tr('itemLabel'))}" maxlength="60"><button type="button" class="star" data-act="pf-star" data-i="${i}" aria-pressed="${!!d.b}" aria-label="${esc(tr('markImportant'))}" title="${esc(tr('markImportant'))}">${ic('star', 18, 2)}</button><button type="button" class="ibtn" data-act="pf-del" data-i="${i}" aria-label="${esc(tr('remove'))}">${ic('x', 16, 2)}</button></div><textarea class="inp" data-b="pf.details.${i}.v" rows="2" maxlength="600" placeholder="${esc(tr('itemValue'))}" aria-label="${esc(tr('itemValue'))}">${esc(d.v)}</textarea></div>`).join('')}
+  <div class="chips pfc">${pre.filter(x => !ui.pf.details.some(d => d.l === x)).map(x => `<button type="button" class="chip" data-act="pf-add" data-l="${esc(x)}">${ic('plus', 14, 2.4)} ${esc(x)}</button>`).join('')}<button type="button" class="chip" data-act="pf-add" data-l="">${ic('plus', 14, 2.4)} ${tr('addItem')}</button></div>`;
+}
+const pfRedraw = focus => { const c = dlg.querySelector('#pfd'); if (!c) return; c.innerHTML = pfDetails(); if (focus) { const t = c.querySelectorAll('textarea'); if (t.length) t[t.length - 1].focus(); } };
+function openProjectForm(p) {
+  ui.pf = { lat: p ? p.lat : null, lng: p ? p.lng : null, details: p && Array.isArray(p.details) ? p.details.map(d => ({ l: d.l || '', v: d.v || '', b: !!d.b })) : [] };
+  modal(projectForm(p), 'wide');
+  initPicker();
+}
+
+/* ================= translation (Proov Intelligence) ================= */
+const TRC = {}, TRIED = {};
+const trc = () => { if (!TRC[LANG]) { let o = {}; try { o = JSON.parse(localStorage.getItem('proov-trc-' + LANG) || '{}'); } catch (_) { /* empty */ } TRC[LANG] = o; } return TRC[LANG]; };
+const trcSave = () => { try { let x = JSON.stringify(trc()); if (x.length > 400000) { TRC[LANG] = {}; x = '{}'; } localStorage.setItem('proov-trc-' + LANG, x); } catch (_) { /* full */ } };
+let TRON; try { TRON = new Set(JSON.parse(localStorage.getItem('proov-tr') || '[]')); } catch (_) { TRON = new Set(); }
+const isTr = pid => TRON.has(pid + ':' + LANG);
+const xt = (pid, s) => { if (!s || !isTr(pid)) return s; const v = trc()[String(s).trim()]; return v == null ? s : v; };
+function projTexts(p) {
+  const out = [p.scope];
+  tasksOf(p.id).forEach(t => { out.push(t.title, t.reject_reason); (t.checklist || []).forEach(c => out.push(c)); });
+  (p.details || []).forEach(d => out.push(d.l, d.v));
+  return [...new Set(out.filter(Boolean).map(x => String(x).trim()).filter(Boolean))];
+}
+async function fetchTr(pid, all) {
+  const p = P(pid); if (!p) return;
+  const c = trc(), tried = TRIED[LANG] = TRIED[LANG] || new Set();
+  const need = projTexts(p).filter(x => !(x in c) && (all || !tried.has(x)));
+  let bad = 0;
+  for (let i = 0; i < need.length; i += 60) {
+    const part = need.slice(i, i + 60);
+    part.forEach(x => tried.add(x));
+    const { data, error } = await sb.functions.invoke('translate', { body: { texts: part, to: LANG } });
+    if (error) throw error;
+    (data.out || []).forEach((o, j) => { if (o != null) c[part[j]] = o; else bad++; });
+  }
+  trcSave();
+  if (need.length && bad === need.length) throw new Error('network');
+}
+async function toggleTr(pid) {
+  const key = pid + ':' + LANG;
+  if (TRON.has(key)) { TRON.delete(key); localStorage.setItem('proov-tr', JSON.stringify([...TRON])); ui.trFlash = pid; render(); return; }
+  if (ui.trBusy) return;
+  ui.trBusy = pid; render();
+  const t0 = Date.now();
+  try {
+    await fetchTr(pid, true);
+    await new Promise(r => setTimeout(r, Math.max(0, 700 - (Date.now() - t0))));
+    TRON.add(key); localStorage.setItem('proov-tr', JSON.stringify([...TRON])); ui.trFlash = pid;
+  } catch (_) { toast(tr('transFail')); }
+  finally { ui.trBusy = null; render(); }
+}
+let trAuto = null;
+function ensureTr(pid) {
+  if (!isTr(pid) || ui.trBusy || trAuto || !navigator.onLine) return;
+  const c = trc(), tried = TRIED[LANG] || new Set();
+  if (!projTexts(P(pid)).some(x => !(x in c) && !tried.has(x))) return;
+  trAuto = fetchTr(pid, false).catch(() => {}).finally(() => { trAuto = null; softRender(); });
+}
+const trBtn = (pid, cls = '') => { const busy = ui.trBusy === pid, on = isTr(pid); return `<button type="button" class="trbtn ${cls} ${busy ? 'busy' : ''} ${on ? 'on' : ''}" data-act="tr" data-p="${pid}" ${busy ? 'aria-busy="true"' : ''}>${INTEL(18, busy ? 'spin' : '')}<span>${busy ? tr('translating') : on ? tr('showOriginal') : tr('translateTo')}</span></button>`; };
+
 /* ================= toast & modal ================= */
 let toastT;
 function toast(msg, href, label) {
@@ -320,7 +490,16 @@ function landing() {
   const art1 = `<div class="il il1"><div class="ilc"><div class="ilh"><b>${esc(L.ex_tpl)}</b><span>${L.ex_tasks.length}</span></div>${L.ex_tasks.map((x, i) => `<div class="ilr" style="--d:${i}"><i></i>${esc(x)}</div>`).join('')}</div><div class="ilcal"><span>${esc(L.ex_team)}</span><div><i></i></div></div></div>`;
   const art2 = `<div class="il il2"><div class="phone"><div class="scene"><span class="tile"></span><span class="tile"></span><span class="tile"></span><span class="tile"></span><span class="tile"></span><span class="tile"></span></div><svg class="vf" viewBox="0 0 100 100" aria-hidden="true"><path d="M10 26V10h16M74 10h16v16M90 74v16H74M26 90H10V74" fill="none" stroke="#7ED957" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="flash"></span><div class="pcap"><span class="pok">${ic('check', 14, 3)}</span>${esc(L.ex_task)}</div></div></div>`;
   const art3 = `<div class="il il3"><div class="ilc"><div class="ilh"><b>${esc(L.ex_proj)}</b><span class="pill p-done">${esc(tr('st_done'))}</span></div><div class="ith"><i></i><i></i><i></i><i></i></div><div class="seg"><i class="s-done"></i><i class="s-done"></i><i class="s-done"></i><i class="s-done"></i><i class="s-done"></i></div></div><div class="pdf">${ic('file', 22)}<span>PDF</span></div><span class="stamp">${ic('check', 18, 3)}${esc(L.ex_ok)}</span></div>`;
-  const feats = [['dash', L.f1t, L.f1], ['cal', L.f2t, L.f2], ['list', L.f3t, L.f3], ['nosig', L.f4t, L.f4], ['file', L.f5t, L.f5], ['shield', L.f6t, L.f6]];
+  const feats = [['dash', L.f1t, L.f1], ['cal', L.f2t, L.f2], ['list', L.f3t, L.f3], ['pin', L.f7t, L.f7], ['phone', L.f8t, L.f8], ['edit', L.f9t, L.f9], ['nosig', L.f4t, L.f4], ['file', L.f5t, L.f5], ['shield', L.f6t, L.f6]];
+  const caps = INTEL_FEATS.map(([k, i, on], n) => `<li class="rv" style="--d:${n % 3}"><span class="ci">${ic(i, 20)}</span><div><div class="ct"><b>${esc(intelF(k).t)}</b><span class="tag ${on ? 'on' : ''}">${on ? esc(L.avail) : esc(tr('intelSoon'))}</span></div><p>${esc(intelF(k).p)}</p></div></li>`).join('');
+  const brk = n => Array.from({ length: n }, (_, i) => `<i class="${i === 2 || i === 5 ? 'w' : ''}"></i>`).join('');
+  const intel = `<section class="intel" id="intel"><div class="intel-in">
+    <div class="ihd rv"><span class="ibig">${INTEL(60, 'live')}</span><div><h2>Proov Intelligence</h2><p>${esc(L.ip)}</p></div></div>
+    <div class="igrid">
+      <div class="iscan rv" aria-hidden="true"><div class="board"><div class="bhd"><span></span><span></span></div><div class="brow">${brk(8)}<span class="bx b1"><em>${ic('check', 12, 3)} ${esc(L.id1)}</em></span></div><div class="blab"><i></i><i></i><i></i><i></i><span class="bx b2"><em>${ic('check', 12, 3)} ${esc(L.id2)}</em></span></div><div class="brow">${brk(8)}</div><div class="bft"><span class="snl">SN 4471-B<span class="bx b3"><em>${ic('scan', 12, 2.4)} ${esc(L.id3)}: 4471-B</em></span></span></div><span class="scanl"></span></div>
+        <div class="iverd">${INTEL(18)}<span>${esc(L.iverdict)}</span>${ic('check', 16, 3)}</div></div>
+      <ul class="icaps">${caps}</ul>
+    </div></div></section>`;
   return `<div class="pub">
   <header class="pub-top"><a class="logo" href="#/" aria-label="Proov">${LOGO()}</a><div class="acts">${langSel()}<a class="btn btn-o" href="#/prijava">${tr('login')}</a></div></header>
   <main>
@@ -340,6 +519,7 @@ function landing() {
   </section>
   <section class="sec2" id="how"><div class="s2h rv"><h2>${esc(L.how_h)}</h2><p>${esc(L.how_p)}</p></div>
     <div class="steps3">${step(1, esc(L.s1t), esc(L.s1), art1)}${step(2, esc(L.s2t), esc(L.s2), art2)}${step(3, esc(L.s3t), esc(L.s3), art3)}</div></section>
+  ${intel}
   <section class="sec2"><div class="s2h rv"><h2>${esc(L.feat_h)}</h2></div>
     <div class="feat">${feats.map(([i, h, p], n) => `<div class="ft rv" style="--d:${n % 3}"><span class="fi">${ic(i, 22)}</span><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join('')}</div></section>
   <section class="sec2 who rv"><div class="s2h"><h2>${esc(L.who_h)}</h2><p>${esc(L.who_p)}</p></div>
@@ -535,13 +715,20 @@ function projectPage(id) {
   else if (p.status === 'rework') banner = `<div class="banner b-red">${ic('cam')}<span>${trn('bn_rework', g.rej)}</span></div>`;
   else if (p.status === 'completed') banner = `<div class="banner b-green">${ic('check', 20, 2.4)}<span>${tr('bn_done', { t: fDT(p.approved_at), who: p.approved_by ? memName(p.approved_by) : '' })}</span></div>`;
   const canRej = isMgr() && ['review', 'in_progress', 'rework'].includes(p.status);
+  const det = Array.isArray(p.details) ? p.details : [];
+  const pts = ts.filter(t => t.photo_lat != null && t.photo_path).map(t => [t.photo_lat, t.photo_lng]);
+  const site = (hasLoc(p) || det.length) ? `<section class="site2 ${hasLoc(p) && det.length ? '' : 'one'}">
+      ${hasLoc(p) ? `<div class="card mapc"><div class="mmap" data-map data-lat="${p.lat}" data-lng="${p.lng}" data-pts='${esc(JSON.stringify(pts))}'></div><div class="mapf"><span class="sm grow">${ic('pin', 16)} ${esc(p.address || p.lat.toFixed(5) + ', ' + p.lng.toFixed(5))}</span><a class="btn btn-o btn-s" href="${esc(mapsUrl(p.lat, p.lng))}" target="_blank" rel="noopener">${tr('openMap')}</a></div></div>` : ''}
+      ${det.length ? `<div class="card infc"><h3>${tr('siteInfo')}</h3>${detList(det)}</div>` : ''}</section>`
+    : (p.status !== 'completed' ? `<button class="addsite" type="button" data-act="edit-project" data-p="${p.id}">${ic('pin', 18)}<span>${tr('addSiteInfo')}</span>${ic('plus', 18, 2.2)}</button>` : '');
+  const intelPanel = ['review', 'in_progress', 'rework'].includes(p.status) && g.done ? `<section class="card intelp"><span class="ipi">${INTEL(30, 'idle')}</span><div class="grow"><div class="row" style="gap:10px;flex-wrap:wrap"><b>${tr('intelPanelH')}</b><span class="pill p-soon">${tr('intelSoon')}</span></div><p class="sm mut">${tr('intelPanelP')}</p></div></section>` : '';
   const cards = ts.map((t, i) => {
     const s = t.status;
     const pic = t.photo_path ? `<button type="button" class="photo" data-act="zoom" data-t="${t.id}" aria-label="${esc(tr('enlarge'))}: ${esc(t.title)}">${img(t.photo_path)}</button>` : `<div class="photo none">${ic('cam', 22)}<span>${tr('waitingPhoto')}</span></div>`;
     const lab = { done: ['tl_proof', 'p-done'], rejected: ['tl_rework', 'p-rew'], todo: ['tl_wait', 'p-plan'] }[s];
     const form = ui.rejecting === t.id ? `<form class="rejf" data-form="reject" data-t="${t.id}"><label class="lbl" for="rr">${tr('whatFix')}</label><textarea id="rr" class="inp" name="reason" required placeholder="${esc(tr('whatFixPh'))}"></textarea><div class="err" role="alert"></div><div class="acts"><button class="btn btn-r btn-s" type="submit">${tr('sendBack')}</button><button class="btn btn-q btn-s" type="button" data-act="rej-cancel">${tr('cancel')}</button></div></form>` : '';
     return `<div class="card tc ${s === 'rejected' ? 'rj' : ''}">${pic}<div class="tcb"><div class="sb"><span class="nm">${i + 1}. ${esc(t.title)}</span><span class="pill ${lab[1]}">${tr(lab[0])}</span></div>
-      ${t.done_at ? `<div class="xs mut">${t.done_by ? esc(memName(t.done_by)) + ', ' : ''}${fDT(t.done_at)}</div>` : ''}
+      ${t.done_at ? `<div class="xs mut">${t.done_by ? esc(memName(t.done_by)) + ', ' : ''}${fDT(t.done_at)}</div>` : ''}${s !== 'todo' ? gpsChip(p, t) : ''}
       ${s === 'rejected' && t.reject_reason ? `<div class="sm t-red">${esc(t.reject_reason)}</div>` : ''}
       ${canRej && s === 'done' && ui.rejecting !== t.id ? `<button class="btn btn-o btn-s" type="button" data-act="rej" data-t="${t.id}">${tr('sendBack')}</button>` : ''}${form}</div></div>`;
   }).join('');
@@ -553,20 +740,26 @@ function projectPage(id) {
       <dl class="stamps">${st.map(([l, v]) => `<div><dt>${l}</dt><dd>${v ? fDT(v) : '—'}</dd></div>`).join('')}<div><dt>${tr('template')}</dt><dd>${esc(tplName)}</dd></div></dl>
     </section>
     ${banner}
+    ${site}
+    ${intelPanel}
     ${p.status !== 'completed' ? `<div class="only-m acts">${actions.replace(/btn btn-q/, 'btn btn-o')}</div>` : `<div class="only-m">${actions.replace('class="btn btn-g"', 'class="btn btn-g btn-w"')}</div>`}
     <div class="tg2">${cards}</div>`;
   return shell({ active: 'projekti', title: p.name, sub: esc(p.scope || ''), body, actions });
 }
+const detList = (det, x = v => v) => `<dl class="dets">${[...det].sort((a, b) => (b.b ? 1 : 0) - (a.b ? 1 : 0)).map(d => `<div class="${d.b ? 'imp' : ''}"><dt>${d.b ? ic('star', 13, 2.4) : ''}<span class="tx">${esc(x(d.l) || '')}</span></dt><dd class="tx">${linkify(x(d.v))}</dd></div>`).join('')}</dl>`;
 function projectForm(p) {
   const edit = !!p, t = new Date();
   if (!edit && !S.templates.length) return `<div class="dlg"><h2>${tr('newProject')}</h2><p class="mut">${tr('needTemplate')}</p><div class="acts"><button class="btn btn-q" type="button" data-act="close">${tr('close')}</button><a class="btn btn-p" href="#/sabloni/novi" data-act="close">${tr('createTemplate')}</a></div></div>`;
   return `<form class="dlg" data-form="${edit ? 'edit-project' : 'new-project'}" ${edit ? `data-p="${p.id}"` : ''} novalidate>
     <h2>${edit ? tr('editProject') : tr('newProject')}</h2>
+    <div class="pf2"><div class="stack">
     <div class="fld"><label for="pn">${tr('name')}</label><input id="pn" name="name" required value="${edit ? esc(p.name) : ''}" placeholder="${esc(tr('projNamePh'))}"></div>
-    <div class="fld"><label for="pa">${tr('address')}</label><input id="pa" name="address" value="${edit ? esc(p.address || '') : ''}"></div>
+    <div class="fld"><label for="pa">${tr('address')}</label><div class="addr"><input id="pa" name="address" value="${edit ? esc(p.address || '') : ''}" autocomplete="street-address"><button type="button" class="btn btn-o" data-act="pf-geocode" title="${esc(tr('findOnMap'))}" aria-label="${esc(tr('findOnMap'))}">${ic('search', 18, 2)}</button></div></div>
     ${edit ? '' : `<div class="fld"><label for="pt">${tr('template')}</label><select id="pt" name="template">${S.templates.map(x => `<option value="${x.id}">${esc(x.name)} (${x.template_tasks.length})</option>`).join('')}</select></div>`}
     <div class="fld"><label for="pe">${tr('col_team')}</label><select id="pe" name="team"><option value="">${tr('noTeam')}</option>${S.teams.map(x => `<option value="${x.id}" ${edit && p.team_id === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
     <div class="f2"><div class="fld"><label for="ps">${tr('startDate')}</label><input id="ps" name="start" type="date" required value="${edit ? p.start_date : isoD(t)}"></div><div class="fld"><label for="pd">${tr('col_due')}</label><input id="pd" name="due" type="date" required value="${edit ? p.due_date : isoD(addD(t, 5))}"></div></div>
+    </div><div class="fld"><span class="lbl2">${tr('location')}</span><div class="pmap-w ${hasLoc(ui.pf) ? 'set' : ''}"><div id="pmap" class="pmap"></div><div class="pmap-bar"><span class="xs mut grow">${tr('mapHint')}</span><button type="button" class="btn btn-o btn-s" data-act="pf-me">${ic('target', 16, 2)} ${tr('myLocation')}</button><button type="button" class="btn btn-q btn-s pclr" data-act="pf-clear">${ic('x', 14, 2.2)} ${tr('clearLocation')}</button></div></div></div></div>
+    <div class="fld pfi"><span class="lbl2">${tr('siteInfo')}</span><p class="xs mut">${tr('siteInfoSub')}</p><div id="pfd" class="pfd">${pfDetails()}</div></div>
     <div class="err" role="alert"></div>
     <div class="acts">${edit ? `<button class="btn btn-d" type="button" data-act="del-project" data-p="${p.id}" style="margin-right:auto">${ic('trash', 18)} ${tr('delete')}</button>` : ''}<button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-p" type="submit">${edit ? tr('save') : tr('createProject')}</button></div>
   </form>`;
@@ -690,6 +883,8 @@ function settingsPage() {
       <div class="fld"><label for="oi">${tr('industry')}</label><select id="oi" name="industry" ${owner ? '' : 'disabled'}>${IND_KEYS.map(i => `<option value="${i}" ${S.org.industry === i || S.org.industry === indName(i) ? 'selected' : ''}>${esc(indName(i))}</option>`).join('')}</select></div>
       <div class="err" role="alert"></div>${owner ? `<div class="acts"><button class="btn btn-p" type="submit">${tr('save')}</button></div>` : ''}</form></section>
     <section class="card sec stack"><h2 style="font-size:18px">${tr('language')}</h2><div class="row">${langSel('wide')}</div><p class="xs mut">${tr('langNote')}</p></section>
+    <section class="card sec stack intel-set"><div class="row" style="gap:14px">${INTEL(40, 'idle')}<div><h2 style="font-size:18px">Proov Intelligence</h2><p class="xs mut">${tr('intelSub')}</p></div></div>
+      <ul class="ilist">${INTEL_FEATS.map(([k, i, on]) => `<li><span class="fi">${ic(i, 20)}</span><div class="grow"><div class="b6">${esc(intelF(k).t)}</div><div class="xs mut">${esc(intelF(k).p)}</div></div><span class="pill ${on ? 'p-done' : 'p-soon'}">${on ? tr('intelOn') : tr('intelSoon')}</span></li>`).join('')}</ul></section>
     <section class="card sec stack"><h2 style="font-size:18px">${tr('account')}</h2><div class="row"><span class="av">${esc(initials(S.me.name))}</span><div class="grow"><div class="b6">${esc(S.me.name)}</div>${email.includes('@radnik.proov.ba') ? '' : `<div class="xs mut">${esc(email)}</div>`}</div><button class="btn btn-o" type="button" data-act="logout">${ic('logout', 18)} ${tr('logout')}</button></div></section>
     <div class="row" style="justify-content:center;padding:8px 0 16px;gap:8px">${MARK(18)}${BYH()}</div>`;
   return shell({ active: 'postavke', title: tr('settings'), body });
@@ -707,11 +902,12 @@ function reportPage(id) {
     <h1>${tr('reportH')}</h1>
     <table class="ri"><tr><th>${tr('project')}</th><td>${esc(p.name)}</td><th>${tr('contractor')}</th><td>${esc(S.org.name)}</td></tr>
       <tr><th>${tr('workType')}</th><td>${esc(p.scope || '—')}</td><th>${tr('col_team')}</th><td>${esc(teamName(p.team_id))}</td></tr>
-      <tr><th>${tr('address')}</th><td>${esc(p.address || '—')}</td><th>${tr('col_due')}</th><td>${fDate(p.due_date)}</td></tr></table>
+      <tr><th>${tr('address')}</th><td>${esc(p.address || '—')}</td><th>${tr('col_due')}</th><td>${fDate(p.due_date)}</td></tr>
+      ${hasLoc(p) ? `<tr><th>${tr('location')}</th><td colspan="3">${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</td></tr>` : ''}</table>
     <h2>${tr('timeline')}</h2>
     <table class="ri">${st.map(([l, v]) => `<tr><th>${l}</th><td>${v ? fFull(v) : '—'}</td></tr>`).join('')}${p.approved_by ? `<tr><th>${tr('approvedBy')}</th><td>${esc(memName(p.approved_by))}</td></tr>` : ''}</table>
     <h2>${tr('tasksProof', { d: g.done, t: g.total })}</h2>
-    <div class="rt">${ts.map((t, i) => `<figure>${t.photo_path && t.status === 'done' ? (photoUrl(t.photo_path) ? `<img src="${esc(photoUrl(t.photo_path))}" alt="${esc(t.title)}">` : '<div class="photo"><span class="shimmer"></span></div>') : `<div class="photo none">${t.status === 'rejected' ? tr('inRework') : tr('noPhoto')}</div>`}<figcaption><b>${i + 1}. ${esc(t.title)}</b><span>${t.done_at && t.status === 'done' ? fFull(t.done_at) : '—'}${t.done_by ? ', ' + esc(memName(t.done_by)) : ''}</span></figcaption></figure>`).join('')}</div>
+    <div class="rt">${ts.map((t, i) => `<figure>${t.photo_path && t.status === 'done' ? (photoUrl(t.photo_path) ? `<img src="${esc(photoUrl(t.photo_path))}" alt="${esc(t.title)}">` : '<div class="photo"><span class="shimmer"></span></div>') : `<div class="photo none">${t.status === 'rejected' ? tr('inRework') : tr('noPhoto')}</div>`}<figcaption><b>${i + 1}. ${esc(t.title)}</b><span>${t.done_at && t.status === 'done' ? fFull(t.done_at) : '—'}${t.done_by ? ', ' + esc(memName(t.done_by)) : ''}</span>${t.status === 'done' && gpsInfo(p, t) ? `<span class="rg ${gpsInfo(p, t).cls}">${ic('pin', 12, 2)} ${esc(gpsInfo(p, t).text)}${t.photo_lat != null ? ` (${t.photo_lat.toFixed(5)}, ${t.photo_lng.toFixed(5)})` : ''}</span>` : ''}</figcaption></figure>`).join('')}</div>
     <div class="sign"><div><span></span>${tr('contractor')}</div><div><span></span>${tr('investor')}</div></div>
     <div class="rf"><span class="row" style="gap:8px">${MARK(18)}<span>${tr('reportFoot')}</span></span>${BYH()}</div>
   </article></div>`;
@@ -729,10 +925,10 @@ function wHome() {
     </div><div class="row" style="justify-content:center;padding:6px 0 18px">${BYH()}</div></div>`;
 }
 function wTaskRow(p, t, locked) {
-  const s = tStatus(t), href = `#/z/${p.id}/${t.id}`;
-  if (s === 'rejected') return `<div class="card task rj"><div class="sb"><span class="nm">${esc(t.title)}</span><span class="pill p-rew">${tr('tl_rework')}</span></div>${t.reject_reason ? `<div class="sm t-red">${esc(t.reject_reason)}</div>` : ''}${locked ? '' : `<a class="btn btn-r btn-lg" href="${href}">${ic('cam', 20, 2)} ${tr('reshoot')}</a>`}</div>`;
-  if (s === 'done' || s === 'pending') { const path = s === 'pending' ? qItem(t.id).path : t.photo_path; return `<a class="card task" href="${href}"><span class="th">${img(path, '', 'th')}</span><div class="grow"><div class="nm">${esc(t.title)}</div><div class="xs mut">${s === 'pending' ? tr('waitSignal') : fDT(t.done_at)}</div></div>${s === 'pending' ? `<span class="okw" role="img" aria-label="${esc(tr('waitSignal'))}">${ic('nosig', 16, 2)}</span>` : `<span class="ok ${fresh(t.done_at) ? 'pop' : ''}" role="img" aria-label="${esc(tr('st_done'))}">${ic('check', 16, 3)}</span>`}</a>`; }
-  return `<div class="card task"><div class="grow"><div class="nm">${esc(t.title)}</div></div>${locked ? '' : `<a class="btn btn-p" href="${href}">${ic('cam', 18, 2)} ${tr('shoot')}</a>`}</div>`;
+  const s = tStatus(t), href = `#/z/${p.id}/${t.id}`, x = v => xt(p.id, v);
+  if (s === 'rejected') return `<div class="card task rj"><div class="sb"><span class="nm tx">${esc(x(t.title))}</span><span class="pill p-rew">${tr('tl_rework')}</span></div>${t.reject_reason ? `<div class="sm t-red tx">${esc(x(t.reject_reason))}</div>` : ''}${locked ? '' : `<a class="btn btn-r btn-lg" href="${href}">${ic('cam', 20, 2)} ${tr('reshoot')}</a>`}</div>`;
+  if (s === 'done' || s === 'pending') { const path = s === 'pending' ? qItem(t.id).path : t.photo_path; return `<a class="card task" href="${href}"><span class="th">${img(path, '', 'th')}</span><div class="grow"><div class="nm tx">${esc(x(t.title))}</div><div class="xs mut">${s === 'pending' ? tr('waitSignal') : fDT(t.done_at)}</div></div>${s === 'pending' ? `<span class="okw" role="img" aria-label="${esc(tr('waitSignal'))}">${ic('nosig', 16, 2)}</span>` : `<span class="ok ${fresh(t.done_at) ? 'pop' : ''}" role="img" aria-label="${esc(tr('st_done'))}">${ic('check', 16, 3)}</span>`}</a>`; }
+  return `<div class="card task"><div class="grow"><div class="nm tx">${esc(x(t.title))}</div></div>${locked ? '' : `<a class="btn btn-p" href="${href}">${ic('cam', 18, 2)} ${tr('shoot')}</a>`}</div>`;
 }
 function wProject(id) {
   const p = P(id);
@@ -747,10 +943,21 @@ function wProject(id) {
   else if (p.status === 'completed') foot = `<div class="banner b-green">${ic('check', 20, 2.4)}<span>${tr('approved')}</span></div>`;
   else if (!missing && !g.pend) foot = `<button class="btn btn-g btn-lg btn-w glow" type="button" data-act="submit" data-p="${p.id}">${ic('check', 20, 2.6)} ${tr('submitProject')}</button>`;
   else foot = `<button class="btn btn-lg btn-w" type="button" disabled>${ic('lock', 18, 2)} ${tr('submitProject')}</button><div class="xs mut">${missing ? trn('missingN', missing) : trn('pendingN', g.pend)}</div>`;
+  ensureTr(p.id);
+  const x = v => xt(p.id, v), det = Array.isArray(p.details) ? p.details : [], imp = det.filter(d => d.b), rest = det.filter(d => !d.b);
+  const fx = [ui.trFlash === p.id ? 'txa' : '', ui.trBusy === p.id ? 'txbusy' : ''].join(' ');
+  const impCard = imp.length ? `<section class="card wimp"><div class="wimph">${ic('star', 16, 2.4)}<span>${tr('important')}</span></div>${imp.map(d => `<div class="wi">${d.l ? `<div class="wil tx">${esc(x(d.l))}</div>` : ''}<div class="tx">${linkify(x(d.v))}</div></div>`).join('')}</section>` : '';
+  const siteCard = (hasLoc(p) || p.address) ? `<section class="card wsite">${hasLoc(p) ? `<div class="mmap" data-map data-lat="${p.lat}" data-lng="${p.lng}"></div>` : ''}<div class="wsr"><div class="grow"><div class="b6 sm">${esc(p.address || tr('location'))}</div>${hasLoc(p) ? `<div class="xs mut">${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</div>` : ''}</div><a class="btn btn-p" href="${esc(navUrl(p))}" target="_blank" rel="noopener">${ic('nav', 18, 2)} ${tr('navigate')}</a></div></section>` : '';
+  const meta = [[tr('col_team'), esc(teamName(p.team_id))], [tr('startDate'), fDate(p.start_date)], [tr('col_due'), fDate(p.due_date)]];
+  if (p.scope) meta.push([tr('workType'), `<span class="tx">${esc(x(p.scope))}</span>`]);
+  const info = `<details class="card wmore" ${ui.wopen ? 'open' : ''}><summary><span class="row" style="gap:10px">${ic('info', 18)}<b>${tr('projInfo')}</b></span>${ic('down', 18, 2)}</summary><dl class="dets">${meta.map(([l, v]) => `<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}${rest.map(d => `<div><dt class="tx">${esc(x(d.l) || '')}</dt><dd class="tx">${linkify(x(d.v))}</dd></div>`).join('')}</dl></details>`;
   return `<div class="ws"><header class="wh"><div class="top"><a class="ibtn dk" href="#/" aria-label="${esc(tr('back'))}">${ic('back', 20, 2.2)}</a><div class="grow"><h1>${esc(p.name)}</h1>${p.address ? `<div class="ws2">${esc(p.address)}</div>` : ''}</div></div>
+      <div class="trrow">${trBtn(p.id)}</div>
       <div><div class="sb sm"><span>${tr('withPhoto', { d: g.done, t: g.total })}</span><span class="pct">${pct}%</span></div><div style="display:flex;margin-top:8px">${segs(p)}</div></div></header>
-    <div class="chips" style="padding:14px 16px 0;flex-wrap:nowrap;overflow-x:auto">${chip('all', 'f_all', g.total)}${chip('todo', 'f_todo', g.todo + g.pend)}${g.rej ? chip('rejected', 'tl_rework', g.rej, 'cr') : ''}${chip('done', 'f_done', g.done)}</div>
-    <div class="wb">${offBanner()}${shown.map(t => wTaskRow(p, t, locked)).join('') || `<p class="mut sm" style="text-align:center;padding:20px">${tr('nothingHere')}</p>`}</div>
+    <div class="wb ${fx}">${offBanner()}${impCard}${siteCard}${info}
+      <h2 class="wsec">${tr('tasks')}</h2>
+      <div class="chips wch">${chip('all', 'f_all', g.total)}${chip('todo', 'f_todo', g.todo + g.pend)}${g.rej ? chip('rejected', 'tl_rework', g.rej, 'cr') : ''}${chip('done', 'f_done', g.done)}</div>
+      ${shown.map(t => wTaskRow(p, t, locked)).join('') || `<p class="mut sm" style="text-align:center;padding:20px">${tr('nothingHere')}</p>`}</div>
     <footer class="wf">${foot}</footer></div>`;
 }
 function wTask(pid, tid) {
@@ -758,10 +965,17 @@ function wTask(pid, tid) {
   if (!p || !t) return `<div class="ws"><div class="wb"><div class="card empty"><h3>${tr('taskNA')}</h3><a class="btn btn-o" href="#/">${tr('back')}</a></div></div></div>`;
   const i = tasksOf(pid).indexOf(t) + 1, n = tasksOf(pid).length, d = ui.draft && ui.draft.tid === tid ? ui.draft : null;
   const locked = p.status === 'review' || p.status === 'completed', s = tStatus(t);
-  const cl = (t.checklist && t.checklist.length ? t.checklist : dict('defaultCl')).map(x => `<li>${ic('check', 14, 3)}<span>${esc(x)}</span></li>`).join('');
+  ensureTr(pid);
+  const x = v => xt(pid, v), fx = [ui.trFlash === pid ? 'txa' : '', ui.trBusy === pid ? 'txbusy' : ''].join(' ');
+  const cl = (t.checklist && t.checklist.length ? t.checklist.map(x) : dict('defaultCl')).map(c => `<li>${ic('check', 14, 3)}<span class="tx">${esc(c)}</span></li>`).join('');
   const curPath = s === 'pending' ? qItem(t.id).path : t.photo_path;
   let shot;
-  if (d) shot = `<div class="shot has fresh"><img src="${d.src}" alt="${esc(tr('newPhoto'))}"><span class="flash"></span></div>${d.issues.length ? `<div class="banner b-amber">${esc(d.issues.map(x => tr(x)).join('. '))}. ${tr('checkOrRetake')}</div>` : ''}`;
+  if (d) {
+    const gq = geoFresh();
+    const gp = gq ? `<span class="gps g-ok">${ic('pin', 14, 2)}<span>${tr('gpsAcc', { m: gq.acc })}</span></span>` : ui.geoBusy ? `<span class="gps g-wait">${ic('pin', 14, 2)}<span>${tr('gpsWait')}</span></span>` : `<span class="gps g-none">${ic('pin', 14, 2)}<span>${tr('noGps')}</span></span>`;
+    const q = d.issues.length ? `<div class="banner b-amber intelq">${INTEL(22)}<span><b>Proov Intelligence</b>${esc(d.issues.map(k => tr(k)).join('. '))}. ${tr('checkOrRetake')}</span></div>` : `<div class="banner b-intel intelq">${INTEL(22)}<span><b>Proov Intelligence</b>${tr('intelQOk')}</span></div>`;
+    shot = `<div class="shot has fresh"><img src="${d.src}" alt="${esc(tr('newPhoto'))}"><span class="flash"></span><span class="shotgps">${gp}</span></div>${q}`;
+  }
   else if (curPath) shot = `<div class="shot has ${s === 'rejected' ? 'old' : ''}">${img(curPath)}</div>`;
   else shot = `<label class="shot" for="cam"><svg class="vf" viewBox="0 0 100 100" aria-hidden="true"><path d="M12 28V12h16M72 12h16v16M88 72v16H72M28 88H12V72" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>${ic('cam', 40, 1.6)}<span>${tr('tapToShoot')}</span></label>`;
   let foot;
@@ -769,9 +983,9 @@ function wTask(pid, tid) {
   else if (d) foot = `<div class="frow"><label class="btn btn-o btn-lg" for="cam">${ic('cam', 18, 2)} ${tr('again')}</label><button class="btn btn-g btn-lg grow" type="button" data-act="confirm" data-p="${pid}" data-t="${tid}">${ic('check', 20, 2.6)} ${tr('confirm')}</button></div>`;
   else if (curPath && s !== 'rejected') foot = `<label class="btn btn-o btn-lg btn-w" for="cam">${ic('cam', 18, 2)} ${tr('replacePhoto')}</label>`;
   else foot = `<label class="btn btn-p btn-lg btn-w" for="cam">${ic('cam', 20, 2)} ${s === 'rejected' ? tr('reshoot') : tr('shoot')}</label>`;
-  return `<div class="ws"><header class="wh lt"><div class="top"><a class="ibtn" href="#/p/${pid}" aria-label="${esc(tr('back'))}">${ic('back', 20, 2.2)}</a><div class="grow"><div class="ws2">${tr('xOfY', { i, n })}, ${esc(p.name)}</div><h1>${esc(t.title)}</h1></div></div></header>
-    <div class="wb" style="gap:14px">${offBanner()}
-      ${s === 'rejected' && !d && t.reject_reason ? `<div class="banner b-red">${esc(t.reject_reason)}</div>` : ''}
+  return `<div class="ws"><header class="wh lt"><div class="top"><a class="ibtn" href="#/p/${pid}" aria-label="${esc(tr('back'))}">${ic('back', 20, 2.2)}</a><div class="grow"><div class="ws2">${tr('xOfY', { i, n })}, ${esc(p.name)}</div><h1 class="tx">${esc(x(t.title))}</h1></div></div><div class="trrow">${trBtn(pid, 'lt')}</div></header>
+    <div class="wb ${fx}" style="gap:14px">${offBanner()}
+      ${s === 'rejected' && !d && t.reject_reason ? `<div class="banner b-red"><span class="tx">${esc(x(t.reject_reason))}</span></div>` : ''}
       <div class="card cl"><div class="sm b6 mut">${tr('mustShowW')}</div><ul>${cl}</ul></div>
       ${shot}
       ${locked ? '' : `<input id="cam" class="vh" type="file" accept="image/*" capture="environment" data-act="file" data-t="${tid}">`}
@@ -808,6 +1022,8 @@ function render() {
     else html = wHome();
   }
   app.innerHTML = `<div class="${changed ? 'view' : ''}">${html}</div>`;
+  mountMaps();
+  if (ui.trFlash) ui.trFlash = null;
   if (changed) {
     ui.last = key; window.scrollTo(0, 0);
     const h = app.querySelector('.head h1') || app.querySelector('h1');
@@ -860,8 +1076,10 @@ async function confirmShot(pid, tid) {
   if (!p || !t || !d) return;
   const path = `${p.org_id}/${p.id}/${t.id}/${Date.now()}.jpg`;
   localUrls[path] = d.src;
-  const item = { id: path, path, taskId: t.id, projectId: p.id, orgId: p.org_id, blob: d.blob, title: t.title, createdAt: Date.now() };
   const btn = app.querySelector('[data-act=confirm]'); if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin sm light"></span>'; }
+  let g = geoFresh();
+  if (!g && ui.geoP) g = await Promise.race([ui.geoP, new Promise(res => setTimeout(() => res(null), 4000))]);
+  const item = { id: path, path, taskId: t.id, projectId: p.id, orgId: p.org_id, blob: d.blob, title: t.title, createdAt: Date.now(), lat: g ? g.lat : null, lng: g ? g.lng : null, acc: g ? g.acc : null };
   ui.draft = null;
   let queued = false;
   if (navigator.onLine) {
@@ -909,6 +1127,7 @@ async function saveWizard(form) {
 
 /* ================= events ================= */
 document.addEventListener('click', async e => {
+  if (e.target.closest('label[for=cam]')) warmGeo();
   const tr0 = e.target.closest('tr[data-href]');
   if (tr0 && !e.target.closest('a,button')) { location.hash = tr0.dataset.href; return; }
   const el = e.target.closest('[data-act]');
@@ -922,15 +1141,22 @@ document.addEventListener('click', async e => {
       case 'ind': ui.wiz.industry = el.dataset.v; ui.wiz.picks = null; app.querySelectorAll('[data-act=ind]').forEach(b => b.setAttribute('aria-pressed', b === el)); break;
       case 'wteam-add': ui.wiz.teams.push({ name: tr('team') + ' ' + (ui.wiz.teams.length + 1), sub: false }); render(); break;
       case 'wteam-del': ui.wiz.teams.splice(+el.dataset.i, 1); render(); break;
-      case 'new-project': modal(projectForm(null)); break;
-      case 'edit-project': modal(projectForm(P(el.dataset.p))); break;
+      case 'new-project': openProjectForm(null); break;
+      case 'edit-project': openProjectForm(P(el.dataset.p)); break;
+      case 'pf-geocode': await geocode(); break;
+      case 'pf-me': { el.disabled = true; const g = await getPos(); el.disabled = false; if (g && pk) pk.set(g.lat, g.lng, 17); else if (!g) toast(tr('geoDenied')); break; }
+      case 'pf-clear': if (pk) pk.clear(); break;
+      case 'pf-star': { const d = ui.pf.details[+el.dataset.i]; d.b = !d.b; el.setAttribute('aria-pressed', d.b); el.closest('.pdi').classList.toggle('imp', d.b); break; }
+      case 'pf-del': ui.pf.details.splice(+el.dataset.i, 1); pfRedraw(); break;
+      case 'pf-add': ui.pf.details.push({ l: el.dataset.l || '', v: '', b: false }); pfRedraw(true); break;
+      case 'tr': await toggleTr(el.dataset.p); break;
       case 'del-project': modal(`<div class="dlg"><h2>${tr('delProjectQ')}</h2><p class="mut">${tr('delProjectP')}</p><div class="acts"><button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-r" type="button" data-act="del-project-yes" data-p="${el.dataset.p}">${tr('delete')}</button></div></div>`); break;
       case 'del-project-yes': { const { error } = await sb.from('projects').delete().eq('id', el.dataset.p); if (error) throw error; closeModal(); await refresh(); go('#/projekti'); toast(tr('projectDeleted')); break; }
       case 'approve': el.disabled = true; await approve(el.dataset.p); break;
       case 'extend': { const p = P(el.dataset.p); const due = isoD(addD(today0() > pd(p.due_date) ? today0() : pd(p.due_date), 3)); await rpc('update_project', { p_id: p.id, p_name: p.name, p_address: p.address, p_team: p.team_id, p_start: p.start_date, p_due: due }); await refresh(); toast(tr('newDue', { d: fDay(due) })); break; }
       case 'rej': ui.rejecting = el.dataset.t; render(); setTimeout(() => { const x = document.getElementById('rr'); if (x) x.focus(); }); break;
       case 'rej-cancel': ui.rejecting = null; render(); break;
-      case 'zoom': { const t = S.tasks.find(x => x.id === el.dataset.t); const u = t && photoUrl(t.photo_path); if (u) modal(`<img src="${esc(u)}" alt="${esc(t.title)}"><div class="zc"><span><b>${esc(t.title)}</b><span style="color:#8FA398"> · ${t.done_by ? esc(memName(t.done_by)) + ', ' : ''}${t.done_at ? fDT(t.done_at) : ''}</span></span><button class="btn btn-o btn-s" type="button" data-act="close">${tr('close')}</button></div>`, 'zoom'); break; }
+      case 'zoom': { const t = S.tasks.find(x => x.id === el.dataset.t); const u = t && photoUrl(t.photo_path); if (u) modal(`<img src="${esc(u)}" alt="${esc(t.title)}"><div class="zc"><span><b>${esc(t.title)}</b><span style="color:#8FA398"> · ${t.done_by ? esc(memName(t.done_by)) + ', ' : ''}${t.done_at ? fDT(t.done_at) : ''}</span> ${gpsChip(P(t.project_id) || {}, t)}</span><button class="btn btn-o btn-s" type="button" data-act="close">${tr('close')}</button></div>`, 'zoom'); break; }
       case 'ptab': ui.ptab = el.dataset.v; render(); break;
       case 'week': ui.week = el.dataset.d === '0' ? 0 : ui.week + Number(el.dataset.d); render(); break;
       case 'tadd': ui.tpl.tasks.push({ title: '', cl: '' }); render(); setTimeout(() => { const ins = app.querySelectorAll('.tet input'); if (ins.length) ins[ins.length - 1].focus(); }); break;
@@ -967,6 +1193,7 @@ document.addEventListener('change', async e => {
   }
   if (el.dataset.act === 'pick') { ui.wiz.picks = [...app.querySelectorAll('[data-act=pick]:checked')].map(x => x.value); }
   if (el.dataset.act === 'file' && el.files && el.files[0]) {
+    warmGeo();
     try { const r = await compress(el.files[0]); if (ui.draft) URL.revokeObjectURL(ui.draft.src); ui.draft = Object.assign({ tid: el.dataset.t }, r); render(); }
     catch (_) { toast(tr('photoLoadErr')); }
   }
@@ -987,9 +1214,11 @@ document.addEventListener('submit', async e => {
       if (v('due') < v('start')) throw new Error('projects_due_check');
       if (k === 'new-project') {
         const id = await rpc('create_project', { p_org: S.me.org_id, p_name: v('name'), p_address: v('address'), p_team: v('team') || null, p_template: v('template'), p_start: v('start'), p_due: v('due') });
+        await rpc('set_project_site', { p_id: id, p_lat: ui.pf.lat, p_lng: ui.pf.lng, p_details: ui.pf.details.filter(d => d.v.trim()) });
         closeModal(); await refresh(); go('#/projekti/' + id); toast(tr('projectCreated'));
       } else {
         await rpc('update_project', { p_id: f.dataset.p, p_name: v('name'), p_address: v('address'), p_team: v('team') || null, p_start: v('start'), p_due: v('due') });
+        await rpc('set_project_site', { p_id: f.dataset.p, p_lat: ui.pf.lat, p_lng: ui.pf.lng, p_details: ui.pf.details.filter(d => d.v.trim()) });
         closeModal(); await refresh(); toast(tr('saved'));
       }
       return;
@@ -1029,6 +1258,8 @@ document.addEventListener('submit', async e => {
     setErr(f, m); if (!f.querySelector('.err')) toast(m);
   } finally { busy(f, false); }
 });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pa' && dlg.contains(e.target)) { e.preventDefault(); geocode(); } });
+document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('wmore')) ui.wopen = e.target.open; }, true);
 window.addEventListener('hashchange', () => { closeModal(); render(); });
 window.addEventListener('online', () => { flushQueue(); softRender(); });
 window.addEventListener('offline', softRender);

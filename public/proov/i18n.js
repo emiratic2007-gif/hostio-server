@@ -555,3 +555,83 @@ it: {
   }
 }
 };
+
+/* v4: location, project page, translation, Proov Intelligence */
+(function (D) {
+  const add = (l, o, land) => { Object.assign(D[l], o); Object.assign(D[l].land, land); };
+  add('bs', {
+    translateTo: "Prevedi na bosanski", translating: "Prevodim…", showOriginal: "Prikaži original", transOn: "Prevedeno uz Proov Intelligence", transFail: "Prevod trenutno nije dostupan. Pokušaj ponovo.",
+    location: "Lokacija", findOnMap: "Pronađi adresu na mapi", myLocation: "Moja lokacija", clearLocation: "Ukloni", mapHint: "Dodirni mapu ili povuci pin na tačno mjesto radova.", addrNotFound: "Adresa nije pronađena. Postavi pin ručno.", geoDenied: "Lokacija nije dostupna. Dozvoli pristup lokaciji u pregledniku.",
+    navigate: "Navigacija", openMap: "Otvori mapu", onSite: "Na lokaciji", distFrom: "{d} od objekta", noGps: "Bez lokacije", gpsSaved: "Lokacija zabilježena", gpsAcc: "Lokacija zabilježena, ±{m} m", gpsWait: "Tražim lokaciju…",
+    siteInfo: "Informacije za ekipu", siteInfoSub: "Ekipa ovo vidi na stranici projekta. Zvjezdicom označi ono što je bitno.", important: "Bitno", markImportant: "Označi kao bitno", itemLabel: "Naslov", itemValue: "Sadržaj", addItem: "Druga stavka", addSiteInfo: "Dodaj lokaciju i informacije za ekipu", projInfo: "O projektu",
+    intelSoon: "Uskoro", intelOn: "Uključeno", intelSub: "Pomoćnik koji pregleda fotografije, prevodi i piše sažetke umjesto tebe.", intelQOk: "Slika je oštra i dovoljno svijetla.", intelPanelH: "Pregled uz Proov Intelligence", intelPanelP: "Proov Intelligence će svaku fotografiju provjeriti prema listi zadatka i izdvojiti samo one koje trebaju tvoj pogled.",
+    infoPresets: ["Kontakt na objektu", "Pristup i ključ", "Parking", "Radno vrijeme", "Materijal", "Napomena"],
+    intel: { tr: { t: "Prevod sadržaja", p: "Gazda piše na svom jeziku, radnik jednim dodirom čita na svom." }, q: { t: "Kontrola kvaliteta snimka", p: "Upozori na mutnu ili pretamnu sliku prije nego što se pošalje." }, chk: { t: "Provjera prema listi zadatka", p: "Uporedi fotografiju sa stavkama koje slika mora pokazati i označi šta nedostaje." }, ocr: { t: "Očitavanje brojeva i natpisa", p: "Serijske brojeve, stanja brojila i vrijednosti s manometra prepiše u izvještaj." }, sum: { t: "Sažetak za investitora", p: "Iz fotografija i vremena napiše kratak opis izvedenih radova." }, risk: { t: "Upozorenje na kašnjenje", p: "Na osnovu tempa rada javi koji projekat neće stići na vrijeme." } }
+  }, {
+    ip: "Pomoćnik ugrađen u Proov. Pregleda fotografije, čita ono što je na njima, prevodi zadatke i piše sažetke, da ti ne moraš gledati svaku sliku.",
+    avail: "Dostupno", id1: "Poklopac otvoren", id2: "Oznake osigurača čitljive", id3: "Serijski broj", iverdict: "Odgovara listi zadatka",
+    f7t: "Lokacija na svakoj fotografiji", f7: "Uz sliku se bilježi GPS, a Proov pokaže je li snimljena na objektu ili negdje drugo.",
+    f8t: "Stranica projekta za ekipu", f8: "Adresa s navigacijom, kontakt na objektu, pristup i sve bitne napomene na jednom mjestu.",
+    f9t: "Dorada s razlogom", f9: "Lošu fotografiju vratiš uz kratko objašnjenje, a radnik tačno zna šta treba popraviti."
+  });
+  add('en', {
+    translateTo: "Translate to English", translating: "Translating…", showOriginal: "Show original", transOn: "Translated by Proov Intelligence", transFail: "Translation is not available right now. Try again.",
+    location: "Location", findOnMap: "Find address on map", myLocation: "My location", clearLocation: "Remove", mapHint: "Tap the map or drag the pin to the exact work site.", addrNotFound: "Address not found. Place the pin manually.", geoDenied: "Location is not available. Allow location access in your browser.",
+    navigate: "Directions", openMap: "Open map", onSite: "On site", distFrom: "{d} from site", noGps: "No location", gpsSaved: "Location recorded", gpsAcc: "Location recorded, ±{m} m", gpsWait: "Finding location…",
+    siteInfo: "Info for the team", siteInfoSub: "The team sees this on the project page. Star what matters most.", important: "Important", markImportant: "Mark as important", itemLabel: "Title", itemValue: "Details", addItem: "Other item", addSiteInfo: "Add location and info for the team", projInfo: "About the project",
+    intelSoon: "Coming soon", intelOn: "On", intelSub: "An assistant that reviews photos, translates and writes summaries for you.", intelQOk: "The photo is sharp and bright enough.", intelPanelH: "Review with Proov Intelligence", intelPanelP: "Proov Intelligence will check every photo against the task checklist and pick out only the ones that need your eye.",
+    infoPresets: ["Site contact", "Access and keys", "Parking", "Working hours", "Materials", "Note"],
+    intel: { tr: { t: "Content translation", p: "The owner writes in their language, the worker reads it in theirs with one tap." }, q: { t: "Photo quality check", p: "Warns about a blurry or dark photo before it is sent." }, chk: { t: "Checklist verification", p: "Compares the photo with what it must show and flags what is missing." }, ocr: { t: "Reading numbers and labels", p: "Copies serial numbers, meter readings and gauge values into the report." }, sum: { t: "Client summary", p: "Writes a short description of the completed work from photos and times." }, risk: { t: "Delay warning", p: "Tells you which project will not finish on time, based on the pace of work." } }
+  }, {
+    ip: "An assistant built into Proov. It reviews photos, reads what is on them, translates tasks and writes summaries, so you don't have to look at every picture.",
+    avail: "Available", id1: "Cover open", id2: "Breaker labels legible", id3: "Serial number", iverdict: "Matches the task checklist",
+    f7t: "Location on every photo", f7: "GPS is recorded with each photo, and Proov shows whether it was taken on site or somewhere else.",
+    f8t: "Project page for the team", f8: "Address with directions, site contact, access and all key notes in one place.",
+    f9t: "Rework with a reason", f9: "You send back a weak photo with a short explanation, and the worker knows exactly what to fix."
+  });
+  add('de', {
+    translateTo: "Auf Deutsch übersetzen", translating: "Wird übersetzt…", showOriginal: "Original anzeigen", transOn: "Übersetzt von Proov Intelligence", transFail: "Die Übersetzung ist gerade nicht verfügbar. Bitte erneut versuchen.",
+    location: "Standort", findOnMap: "Adresse auf der Karte finden", myLocation: "Mein Standort", clearLocation: "Entfernen", mapHint: "Tippen Sie auf die Karte oder ziehen Sie die Nadel an den genauen Einsatzort.", addrNotFound: "Adresse nicht gefunden. Setzen Sie die Nadel manuell.", geoDenied: "Standort nicht verfügbar. Erlauben Sie den Standortzugriff im Browser.",
+    navigate: "Route", openMap: "Karte öffnen", onSite: "Vor Ort", distFrom: "{d} vom Objekt", noGps: "Ohne Standort", gpsSaved: "Standort erfasst", gpsAcc: "Standort erfasst, ±{m} m", gpsWait: "Standort wird gesucht…",
+    siteInfo: "Infos für das Team", siteInfoSub: "Das Team sieht dies auf der Projektseite. Markieren Sie Wichtiges mit einem Stern.", important: "Wichtig", markImportant: "Als wichtig markieren", itemLabel: "Titel", itemValue: "Inhalt", addItem: "Weiterer Punkt", addSiteInfo: "Standort und Infos für das Team hinzufügen", projInfo: "Über das Projekt",
+    intelSoon: "Demnächst", intelOn: "Aktiv", intelSub: "Ein Assistent, der Fotos prüft, übersetzt und Zusammenfassungen für Sie schreibt.", intelQOk: "Das Foto ist scharf und hell genug.", intelPanelH: "Prüfung mit Proov Intelligence", intelPanelP: "Proov Intelligence wird jedes Foto mit der Checkliste der Aufgabe abgleichen und nur die Fotos hervorheben, die Ihren Blick brauchen.",
+    infoPresets: ["Ansprechpartner vor Ort", "Zugang und Schlüssel", "Parken", "Arbeitszeiten", "Material", "Hinweis"],
+    intel: { tr: { t: "Übersetzung von Inhalten", p: "Der Chef schreibt in seiner Sprache, der Mitarbeiter liest mit einem Tippen in seiner." }, q: { t: "Prüfung der Fotoqualität", p: "Warnt vor einem unscharfen oder dunklen Foto, bevor es gesendet wird." }, chk: { t: "Abgleich mit der Checkliste", p: "Vergleicht das Foto mit dem, was es zeigen muss, und markiert, was fehlt." }, ocr: { t: "Zahlen und Beschriftungen lesen", p: "Überträgt Seriennummern, Zählerstände und Manometerwerte in den Bericht." }, sum: { t: "Zusammenfassung für den Bauherrn", p: "Schreibt aus Fotos und Zeiten eine kurze Beschreibung der ausgeführten Arbeiten." }, risk: { t: "Warnung vor Verzug", p: "Zeigt anhand des Arbeitstempos, welches Projekt nicht rechtzeitig fertig wird." } }
+  }, {
+    ip: "Ein Assistent, der in Proov eingebaut ist. Er prüft Fotos, liest, was darauf steht, übersetzt Aufgaben und schreibt Zusammenfassungen, damit Sie nicht jedes Bild ansehen müssen.",
+    avail: "Verfügbar", id1: "Deckel offen", id2: "Sicherungsbeschriftung lesbar", id3: "Seriennummer", iverdict: "Entspricht der Checkliste",
+    f7t: "Standort auf jedem Foto", f7: "Mit jedem Foto wird GPS erfasst, und Proov zeigt, ob es vor Ort oder anderswo aufgenommen wurde.",
+    f8t: "Projektseite für das Team", f8: "Adresse mit Route, Ansprechpartner vor Ort, Zugang und alle wichtigen Hinweise an einem Ort.",
+    f9t: "Nacharbeit mit Begründung", f9: "Ein schwaches Foto schicken Sie mit kurzer Erklärung zurück, und der Mitarbeiter weiß genau, was zu korrigieren ist."
+  });
+  add('fr', {
+    translateTo: "Traduire en français", translating: "Traduction…", showOriginal: "Afficher l’original", transOn: "Traduit par Proov Intelligence", transFail: "La traduction n’est pas disponible pour le moment. Réessayez.",
+    location: "Emplacement", findOnMap: "Trouver l’adresse sur la carte", myLocation: "Ma position", clearLocation: "Retirer", mapHint: "Touchez la carte ou déplacez l’épingle à l’endroit exact du chantier.", addrNotFound: "Adresse introuvable. Placez l’épingle à la main.", geoDenied: "Position indisponible. Autorisez l’accès à la localisation dans le navigateur.",
+    navigate: "Itinéraire", openMap: "Ouvrir la carte", onSite: "Sur place", distFrom: "à {d} du chantier", noGps: "Sans position", gpsSaved: "Position enregistrée", gpsAcc: "Position enregistrée, ±{m} m", gpsWait: "Recherche de la position…",
+    siteInfo: "Infos pour l’équipe", siteInfoSub: "L’équipe voit ceci sur la page du projet. Marquez l’essentiel d’une étoile.", important: "Important", markImportant: "Marquer comme important", itemLabel: "Titre", itemValue: "Contenu", addItem: "Autre élément", addSiteInfo: "Ajouter l’emplacement et les infos pour l’équipe", projInfo: "À propos du projet",
+    intelSoon: "Bientôt", intelOn: "Activé", intelSub: "Un assistant qui vérifie les photos, traduit et rédige des résumés pour vous.", intelQOk: "La photo est nette et assez lumineuse.", intelPanelH: "Contrôle avec Proov Intelligence", intelPanelP: "Proov Intelligence vérifiera chaque photo par rapport à la liste de la tâche et ne vous montrera que celles qui demandent votre attention.",
+    infoPresets: ["Contact sur place", "Accès et clés", "Stationnement", "Horaires", "Matériel", "Remarque"],
+    intel: { tr: { t: "Traduction du contenu", p: "Le patron écrit dans sa langue, l’employé lit dans la sienne d’un seul geste." }, q: { t: "Contrôle de la qualité photo", p: "Signale une photo floue ou trop sombre avant l’envoi." }, chk: { t: "Vérification de la liste", p: "Compare la photo avec ce qu’elle doit montrer et signale ce qui manque." }, ocr: { t: "Lecture des numéros et inscriptions", p: "Reporte numéros de série, relevés de compteur et valeurs de manomètre dans le rapport." }, sum: { t: "Résumé pour le client", p: "Rédige une courte description des travaux à partir des photos et des horaires." }, risk: { t: "Alerte de retard", p: "Indique, selon le rythme de travail, quel projet ne sera pas fini à temps." } }
+  }, {
+    ip: "Un assistant intégré à Proov. Il vérifie les photos, lit ce qui y figure, traduit les tâches et rédige des résumés, pour que vous n’ayez pas à regarder chaque image.",
+    avail: "Disponible", id1: "Capot ouvert", id2: "Repérage des disjoncteurs lisible", id3: "Numéro de série", iverdict: "Conforme à la liste de la tâche",
+    f7t: "Position sur chaque photo", f7: "Le GPS est enregistré avec chaque photo, et Proov indique si elle a été prise sur le chantier ou ailleurs.",
+    f8t: "Page projet pour l’équipe", f8: "Adresse avec itinéraire, contact sur place, accès et toutes les remarques importantes au même endroit.",
+    f9t: "Reprise avec motif", f9: "Vous renvoyez une photo insuffisante avec une courte explication, et l’employé sait exactement quoi corriger."
+  });
+  add('it', {
+    translateTo: "Traduci in italiano", translating: "Traduzione…", showOriginal: "Mostra originale", transOn: "Tradotto da Proov Intelligence", transFail: "La traduzione non è disponibile al momento. Riprova.",
+    location: "Posizione", findOnMap: "Trova l’indirizzo sulla mappa", myLocation: "La mia posizione", clearLocation: "Rimuovi", mapHint: "Tocca la mappa o trascina il segnaposto sul punto esatto del cantiere.", addrNotFound: "Indirizzo non trovato. Posiziona il segnaposto a mano.", geoDenied: "Posizione non disponibile. Consenti l’accesso alla posizione nel browser.",
+    navigate: "Indicazioni", openMap: "Apri mappa", onSite: "In cantiere", distFrom: "a {d} dal cantiere", noGps: "Senza posizione", gpsSaved: "Posizione registrata", gpsAcc: "Posizione registrata, ±{m} m", gpsWait: "Ricerca posizione…",
+    siteInfo: "Informazioni per la squadra", siteInfoSub: "La squadra lo vede nella pagina del progetto. Segna con una stella ciò che conta.", important: "Importante", markImportant: "Segna come importante", itemLabel: "Titolo", itemValue: "Contenuto", addItem: "Altra voce", addSiteInfo: "Aggiungi posizione e informazioni per la squadra", projInfo: "Sul progetto",
+    intelSoon: "In arrivo", intelOn: "Attivo", intelSub: "Un assistente che controlla le foto, traduce e scrive riepiloghi al posto tuo.", intelQOk: "La foto è nitida e abbastanza luminosa.", intelPanelH: "Verifica con Proov Intelligence", intelPanelP: "Proov Intelligence controllerà ogni foto rispetto alla lista dell’attività e ti mostrerà solo quelle che richiedono il tuo sguardo.",
+    infoPresets: ["Referente in cantiere", "Accesso e chiavi", "Parcheggio", "Orari di lavoro", "Materiale", "Nota"],
+    intel: { tr: { t: "Traduzione dei contenuti", p: "Il titolare scrive nella sua lingua, il dipendente legge nella propria con un tocco." }, q: { t: "Controllo qualità della foto", p: "Avvisa se la foto è sfocata o troppo scura prima dell’invio." }, chk: { t: "Verifica della lista", p: "Confronta la foto con ciò che deve mostrare e segnala cosa manca." }, ocr: { t: "Lettura di numeri e scritte", p: "Riporta numeri di serie, letture dei contatori e valori dei manometri nel report." }, sum: { t: "Riepilogo per il committente", p: "Scrive una breve descrizione dei lavori eseguiti a partire da foto e orari." }, risk: { t: "Avviso di ritardo", p: "In base al ritmo di lavoro, indica quale progetto non finirà in tempo." } }
+  }, {
+    ip: "Un assistente integrato in Proov. Controlla le foto, legge ciò che contengono, traduce le attività e scrive riepiloghi, così non devi guardare ogni immagine.",
+    avail: "Disponibile", id1: "Coperchio aperto", id2: "Etichette degli interruttori leggibili", id3: "Numero di serie", iverdict: "Conforme alla lista dell’attività",
+    f7t: "Posizione su ogni foto", f7: "Con ogni foto viene registrato il GPS, e Proov mostra se è stata scattata in cantiere o altrove.",
+    f8t: "Pagina del progetto per la squadra", f8: "Indirizzo con indicazioni, referente in cantiere, accesso e tutte le note importanti in un unico posto.",
+    f9t: "Rifacimento con motivo", f9: "Rimandi una foto insufficiente con una breve spiegazione, e il dipendente sa esattamente cosa correggere."
+  });
+})(window.PROOV_I18N);
