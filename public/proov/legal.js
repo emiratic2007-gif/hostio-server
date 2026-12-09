@@ -22,6 +22,7 @@ bs: {
     ['Ko još ima pristup (podizvršioci)', [
       '• Supabase Inc.: baza podataka, prijava i pohrana fotografija; serveri u Frankfurtu (EU).',
       '• Cloudflare Inc.: isporuka web stranice.',
+      '• Resend (Plus Five Five, Inc.), slanje s EU servera (Irska): emailovi za potvrdu adrese i novu lozinku, samo email adresa i ime vlasnika računa.',
       '• Translated srl (MyMemory), Italija: samo tekstovi koje radnik sam odluči prevesti dugmetom za prevod.',
       '• OpenStreetMap Foundation: prikaz mapa i pretraga adresa; preglednik pri tome šalje IP adresu.',
       '• Google: samo ako korisnik sam otvori navigaciju ili mapu, tada se otvara Google Maps.',
@@ -81,6 +82,7 @@ en: {
     ['Who else has access (sub-processors)', [
       '• Supabase Inc.: database, sign-in and photo storage; servers in Frankfurt (EU).',
       '• Cloudflare Inc.: website delivery.',
+      '• Resend (Plus Five Five, Inc.), sending from EU servers (Ireland): emails to confirm the address and reset the password; only the account owner\'s email address and name.',
       '• Translated srl (MyMemory), Italy: only texts a worker chooses to translate with the translate button.',
       '• OpenStreetMap Foundation: map display and address search; the browser sends its IP address.',
       '• Google: only if a user opens directions or a map, which opens Google Maps.',
@@ -140,6 +142,7 @@ de: {
     ['Wer außerdem Zugriff hat (Unterauftragsverarbeiter)', [
       '• Supabase Inc.: Datenbank, Anmeldung und Fotospeicher; Server in Frankfurt (EU).',
       '• Cloudflare Inc.: Auslieferung der Website.',
+      '• Resend (Plus Five Five, Inc.), Versand über EU-Server (Irland): E-Mails zur Bestätigung der Adresse und zum Zurücksetzen des Passworts; nur E-Mail-Adresse und Name des Kontoinhabers.',
       '• Translated srl (MyMemory), Italien: nur Texte, die ein Mitarbeiter selbst über die Übersetzen-Schaltfläche übersetzen lässt.',
       '• OpenStreetMap Foundation: Kartendarstellung und Adresssuche; der Browser übermittelt dabei seine IP-Adresse.',
       '• Google: nur wenn ein Nutzer selbst Route oder Karte öffnet, wodurch Google Maps geöffnet wird.',
