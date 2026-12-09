@@ -700,11 +700,25 @@ function runLanding() {
 }
 
 /* ================= auth pages ================= */
+function sideProof() {
+  const L = dict('land'), tasks = (L.ex_tasks || []).slice(0, 4);
+  const t0 = new Date(); t0.setHours(8, 42, 0, 0);
+  const tm = n => fT(new Date(t0.getTime() + n * 23 * 6e4));
+  return `<div class="sproof" aria-hidden="true">
+    <div class="spc">
+      <div class="sph"><div class="spimg"><span class="spw"></span><span class="spb"></span><span class="spb b2"></span><svg class="spvf" viewBox="0 0 100 100"><path d="M6 24V6h18M76 6h18v18M94 76v18H76M24 94H6V76"/></svg></div>
+        <span class="spst">${ic('check', 13, 3)} ${esc(tr('tl_proof'))}</span>
+        <span class="spgps">${ic('pin', 12, 2)} ${esc(L.ex_addr || 'Butmirska 14')} · 8 m</span></div>
+      <div class="spt"><b>${esc(tasks[0] || '')}</b><span>${tm(0)}</span></div>
+    </div>
+    <ul class="spl">${tasks.slice(1).map((t, i) => `<li style="--d:${i}"><span class="ck">${ic('check', 12, 3)}</span><span class="grow">${esc(t)}</span><span class="tm">${tm(i + 1)}</span></li>`).join('')}</ul>
+  </div>`;
+}
 function sideHtml(cur) {
   const steps = [tr('w_s1'), tr('w_s2'), tr('w_s3'), tr('w_s4')];
-  return `<aside class="side"><a class="logo dk" href="#/" aria-label="Proov">${LOGO(26, true)}</a>
-    ${cur ? `<ol class="steps">${steps.map((s, i) => `<li class="${i + 1 < cur ? 'done' : i + 1 === cur ? 'cur' : ''}"><span class="n">${i + 1 < cur ? ic('check', 14, 3) : i + 1}</span>${esc(s)}</li>`).join('')}</ol>` : ''}
-    <div class="grow"></div><p class="quote">${esc(tr('quote'))}</p>${BYH(true)}</aside>`;
+  return `<aside class="side ${cur ? '' : 'sp'}">${TOPO}<a class="logo dk" href="#/" aria-label="Proov">${LOGO(26, true)}</a>
+    ${cur ? `<ol class="steps">${steps.map((s, i) => `<li class="${i + 1 < cur ? 'done' : i + 1 === cur ? 'cur' : ''}"><span class="n">${i + 1 < cur ? ic('check', 14, 3) : i + 1}</span>${esc(s)}</li>`).join('')}</ol>` : `<div class="grow sgrow">${sideProof()}</div>`}
+    ${cur ? '<div class="grow"></div>' : ''}<p class="quote">${esc(tr('quote'))}</p>${BYH(true)}</aside>`;
 }
 const formTop = () => `<div class="ftop"><a class="logo mlogo" href="#/" aria-label="Proov">${LOGO(24)}</a>${langSel()}</div>`;
 function login() {
@@ -842,7 +856,7 @@ const loadingView = (t = '') => `<div class="loading"><span class="ldm">${MARK(5
 
 /* ================= manager shell ================= */
 const NAV = [['', 'nav_overview', 'grid'], ['projekti', 'nav_projects', 'folder'], ['kalendar', 'nav_calendar', 'cal'], ['sabloni', 'nav_templates', 'list'], ['tim', 'nav_team', 'team']];
-function shell({ active, title, sub, body, actions, mact }) {
+function shell({ active, title, sub, body, actions, mact, noHead }) {
   const rc = S.projects.filter(p => p.status === 'review').length;
   const nav = NAV.map(([k, l, i]) => `<a href="#/${k}" title="${esc(tr(l))}" ${k === active ? 'aria-current="page"' : ''}>${ic(i)}<span class="rl">${tr(l)}</span>${k === '' && rc ? `<span class="badge rl">${rc}</span>` : ''}</a>`).join('');
   const tabs = NAV.map(([k, l, i]) => `<a href="#/${k}" ${k === active ? 'aria-current="page"' : ''}>${ic(i, 22)}<span>${tr(l)}</span>${k === '' && rc ? `<em>${rc}</em>` : ''}</a>`).join('');
@@ -851,7 +865,7 @@ function shell({ active, title, sub, body, actions, mact }) {
     <a class="orgb" href="#/postavke" title="${esc(tr('settings'))}" ${active === 'postavke' ? 'aria-current="page"' : ''}>${ORGAV()}<span class="grow rl"><span class="on" style="display:block">${esc(S.org.name)}</span><span class="xs mut">${esc(S.me.name)}</span></span></a></aside>
   <main class="main">
     <div class="mtop"><h1>${esc(title)}</h1><div class="acts">${mact || ''}<a class="avl" href="#/postavke" aria-label="${esc(tr('settings'))}" style="text-decoration:none">${ORGAV()}</a></div></div>
-    <div class="head only-d"><div>${sub ? `<div class="dt">${sub}</div>` : ''}<h1>${esc(title)}</h1></div>${actions ? `<div class="acts">${actions}</div>` : ''}</div>
+    ${noHead ? `<h1 class="vh">${esc(title)}</h1>` : `<div class="head only-d"><div>${sub ? `<div class="dt">${sub}</div>` : ''}<h1>${esc(title)}</h1></div>${actions ? `<div class="acts">${actions}</div>` : ''}</div>`}
     ${body}
     <nav class="tabbar" aria-label="${esc(tr('menu'))}">${tabs}</nav>
   </main></div>`;
@@ -874,11 +888,11 @@ function kpis() {
   const ws = weekStart(0);
   const done = S.projects.filter(p => p.status === 'completed' && p.approved_at && new Date(p.approved_at) >= ws).length;
   const oldest = rev.map(p => p.submitted_at).sort()[0];
-  const k = (l, v, s, cls = '') => `<div class="kpi"><div class="l">${l}</div><div class="v ${cls}" data-count="${v}">${v}</div><div class="s">${esc(s)}</div></div>`;
-  return `<div class="card kpis">${k(tr('k_active'), act.length, trn('k_inProgress', act.filter(p => p.status === 'in_progress').length))}
-    ${k(tr('k_review'), rev.length, oldest ? tr('k_oldest', { d: dur(oldest) }) : tr('k_nothing'), rev.length ? 't-amber' : '')}
-    ${k(tr('k_late'), late.length, late.length ? late.map(p => p.name).join(', ') : tr('k_onTime'), late.length ? 't-red' : '')}
-    ${k(tr('k_doneWeek'), done, tr('k_withProof'), 't-green')}</div>`;
+  const k = (l, v, s, cls, i, tone) => `<div class="kpi k-${tone}"><div class="kh"><span class="l">${l}</span><span class="ki">${ic(i, 17, 2)}</span></div><div class="v ${cls}" data-count="${v}">${v}</div><div class="s">${esc(s)}</div></div>`;
+  return `<div class="card kpis">${k(tr('k_active'), act.length, trn('k_inProgress', act.filter(p => p.status === 'in_progress').length), '', 'folder', 'ink')}
+    ${k(tr('k_review'), rev.length, oldest ? tr('k_oldest', { d: dur(oldest) }) : tr('k_nothing'), rev.length ? 't-amber' : '', 'cam', rev.length ? 'amber' : 'ink')}
+    ${k(tr('k_late'), late.length, late.length ? late.map(p => p.name).join(', ') : tr('k_onTime'), late.length ? 't-red' : '', 'clock', late.length ? 'red' : 'ink')}
+    ${k(tr('k_doneWeek'), done, tr('k_withProof'), 't-green', 'check', 'green')}</div>`;
 }
 function attCard(p) {
   const g = prog(p), ts = tasksOf(p.id).filter(t => t.photo_path);
@@ -911,13 +925,33 @@ function activity(n) {
   const ev = S.events.slice(0, n);
   return `<section class="card sec"><div class="sech"><h2>${tr('activity')}</h2></div>${ev.length ? ev.map(e => { const p = e.project_id && P(e.project_id); return `${p ? `<a class="li" href="#/projekti/${p.id}">` : '<div class="li">'}<span class="dot d-${e.kind}"></span><div class="grow"><div class="sm">${esc(evText(e))}</div><div class="xs mut">${p ? esc(p.name) + ', ' : ''}${fDT(e.created_at)}</div></div>${p ? '</a>' : '</div>'}`; }).join('') : `<p class="mut sm">${tr('noActivity')}</p>`}</section>`;
 }
+function dashHero() {
+  const h = new Date().getHours(), first = esc(String(S.me.name || '').split(' ')[0]);
+  const rev = S.projects.filter(p => p.status === 'review').length;
+  const late = S.projects.filter(p => p.status !== 'completed' && isLate(p)).length;
+  const open = S.sessions.filter(x => !x.ended_at && Date.now() - new Date(x.started_at) < 12 * 36e5);
+  const byM = {}; open.forEach(x => { if (!byM[x.member_id] || x.started_at < byM[x.member_id].started_at) byM[x.member_id] = x; });
+  const live = Object.values(byM).map(x => ({ x, m: M(x.member_id), p: P(x.project_id) })).filter(o => o.m).sort((a, b) => a.x.started_at.localeCompare(b.x.started_at));
+  const bits = [];
+  if (rev) bits.push(trn('hs_review', rev));
+  if (late) bits.push(trn('hs_late', late));
+  if (live.length) bits.push(trn('hs_live', live.length));
+  const workers = S.members.some(m => m.role === 'worker' && m.active !== false);
+  const chips = live.slice(0, 6).map(o => `<a class="lv" href="${o.p ? '#/projekti/' + o.p.id : '#/radnik/' + o.m.id}">${AV(o.m, 30)}<span class="grow"><b>${esc(o.m.name)}</b><small>${esc(o.p ? o.p.name : '')} · ${tr('sinceT', { t: fT(o.x.started_at) })}</small></span></a>`).join('')
+    + (live.length > 6 ? `<a class="lv more" href="#/tim">+${live.length - 6}</a>` : '');
+  return `<section class="dhero">${TOPO}
+    <div class="dh-top"><div class="grow"><div class="dt">${longDate(new Date())}</div><h2>${tr(h < 11 ? 'g_morning' : h < 18 ? 'g_day' : 'g_evening', { name: first })}</h2><p>${bits.length ? bits.join(' ') : tr('hs_calm')}</p></div>
+      <div class="acts only-d">${newBtn('btn btn-l')}</div></div>
+    ${workers ? `<div class="dh-live"><span class="dl-l">${live.length ? '<span class="ldot"></span>' + tr('onFieldNow') : tr('nobodyOnField')}</span>${chips ? `<div class="dl-c">${chips}</div>` : ''}</div>` : ''}
+  </section>`;
+}
 function dashboard() {
   const act = S.projects.filter(p => p.status !== 'completed');
   const has = S.projects.length > 0;
   const needTerms = S.me.role === 'owner' && !((S.session.user.user_metadata || {}).terms_accepted_at);
   const termsBar = needTerms ? `<section class="card termsbar">${ic('shield', 22)}<div class="grow"><b>${tr('legalDocs')}</b><p class="sm mut">${tr('termsBanner')}</p>${legalLinks('inl')}</div><button class="btn btn-p" type="button" data-act="accept-terms">${tr('termsAccept')}</button></section>` : '';
-  const body = termsBar + setupCard() + (has ? kpis() + attention() + `<section class="card sec"><div class="sech"><h2>${tr('inProgressH')}</h2><a class="lnk sm" href="#/projekti">${tr('all')}</a></div>${projTable(act)}</section><div class="two">${calendar(true)}${activity(7)}</div>` : '');
-  return shell({ active: '', title: tr('nav_overview'), sub: longDate(new Date()), body, actions: newBtn(), mact: newIco() });
+  const body = dashHero() + termsBar + setupCard() + (has ? kpis() + attention() + `<section class="card sec"><div class="sech"><h2>${tr('inProgressH')}</h2><a class="lnk sm" href="#/projekti">${tr('all')}</a></div>${projTable(act)}</section><div class="two">${calendar(true)}${activity(7)}</div>` : '');
+  return shell({ active: '', title: tr('nav_overview'), body, mact: newIco(), noHead: true });
 }
 
 /* ---------- projects ---------- */

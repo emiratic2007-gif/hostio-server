@@ -887,3 +887,35 @@ it: {
   };
   for (const l in T) { const o = T[l]; Object.assign(D[l].err, o.err); delete o.err; Object.assign(D[l], o); }
 })(window.PROOV_I18N);
+
+/* v10: dashboard greeting and field strip */
+(function (D) {
+  const T = {
+    bs: { g_morning: "Dobro jutro, {name}", g_day: "Dobar dan, {name}", g_evening: "Dobro veče, {name}",
+      hs_review: { one: "{n} projekat čeka tvoju provjeru.", few: "{n} projekta čekaju tvoju provjeru.", other: "{n} projekata čeka tvoju provjeru." },
+      hs_late: { one: "{n} projekat kasni.", few: "{n} projekta kasne.", other: "{n} projekata kasni." },
+      hs_live: { one: "{n} radnik je sada na terenu.", few: "{n} radnika su sada na terenu.", other: "{n} radnika je sada na terenu." },
+      hs_calm: "Sve je pod kontrolom. Nema ništa što čeka na tebe.", onFieldNow: "Na terenu sada", nobodyOnField: "Trenutno niko nije na terenu" },
+    en: { g_morning: "Good morning, {name}", g_day: "Good afternoon, {name}", g_evening: "Good evening, {name}",
+      hs_review: { one: "{n} project is waiting for your review.", other: "{n} projects are waiting for your review." },
+      hs_late: { one: "{n} project is late.", other: "{n} projects are late." },
+      hs_live: { one: "{n} person is on site right now.", other: "{n} people are on site right now." },
+      hs_calm: "Everything is under control. Nothing is waiting for you.", onFieldNow: "On site now", nobodyOnField: "Nobody is on site right now" },
+    de: { g_morning: "Guten Morgen, {name}", g_day: "Guten Tag, {name}", g_evening: "Guten Abend, {name}",
+      hs_review: { one: "{n} Projekt wartet auf Ihre Prüfung.", other: "{n} Projekte warten auf Ihre Prüfung." },
+      hs_late: { one: "{n} Projekt ist im Verzug.", other: "{n} Projekte sind im Verzug." },
+      hs_live: { one: "{n} Person ist gerade vor Ort.", other: "{n} Personen sind gerade vor Ort." },
+      hs_calm: "Alles im Griff. Nichts wartet auf Sie.", onFieldNow: "Jetzt vor Ort", nobodyOnField: "Gerade ist niemand vor Ort" },
+    fr: { g_morning: "Bonjour, {name}", g_day: "Bonjour, {name}", g_evening: "Bonsoir, {name}",
+      hs_review: { one: "{n} projet attend votre contrôle.", other: "{n} projets attendent votre contrôle." },
+      hs_late: { one: "{n} projet est en retard.", other: "{n} projets sont en retard." },
+      hs_live: { one: "{n} personne est sur le chantier.", other: "{n} personnes sont sur le chantier." },
+      hs_calm: "Tout est sous contrôle. Rien ne vous attend.", onFieldNow: "Sur le chantier", nobodyOnField: "Personne n’est sur le chantier pour l’instant" },
+    it: { g_morning: "Buongiorno, {name}", g_day: "Buon pomeriggio, {name}", g_evening: "Buonasera, {name}",
+      hs_review: { one: "{n} progetto attende la tua verifica.", other: "{n} progetti attendono la tua verifica." },
+      hs_late: { one: "{n} progetto è in ritardo.", other: "{n} progetti sono in ritardo." },
+      hs_live: { one: "{n} persona è in cantiere adesso.", other: "{n} persone sono in cantiere adesso." },
+      hs_calm: "Tutto sotto controllo. Niente ti aspetta.", onFieldNow: "In cantiere ora", nobodyOnField: "Al momento nessuno è in cantiere" }
+  };
+  for (const l in T) Object.assign(D[l], T[l]);
+})(window.PROOV_I18N);
