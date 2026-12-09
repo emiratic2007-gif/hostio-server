@@ -3,8 +3,17 @@
 'use strict';
 
 const CFG = { url: 'https://agfaoeszwcxodafhifdu.supabase.co', key: 'sb_publishable_wdKtoCjemI6MA_vQcn90lA_Bza5ZD0x' };
+// "Remember me": the session lives in localStorage (stays signed in) or, if unticked, in sessionStorage (ends when the browser closes).
+const REM_KEY = 'proov-remember';
+const remembered = () => { try { return localStorage.getItem(REM_KEY) !== '0'; } catch (_) { return true; } };
+const setRemember = on => { try { localStorage.setItem(REM_KEY, on ? '1' : '0'); } catch (_) { /* ignore */ } };
+const authStore = {
+  getItem: k => { try { return localStorage.getItem(k) ?? sessionStorage.getItem(k); } catch (_) { return null; } },
+  setItem: (k, v) => { try { const keep = remembered(); (keep ? localStorage : sessionStorage).setItem(k, v); (keep ? sessionStorage : localStorage).removeItem(k); } catch (_) { /* ignore */ } },
+  removeItem: k => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (_) { /* ignore */ } }
+};
 const sb = window.supabase.createClient(CFG.url, CFG.key, {
-  auth: { persistSession: true, autoRefreshToken: true, storageKey: 'proov-auth', detectSessionInUrl: false }
+  auth: { persistSession: true, autoRefreshToken: true, storageKey: 'proov-auth', storage: authStore, detectSessionInUrl: false }
 });
 const app = document.getElementById('app');
 const HOME_HOST = 'proov.hostio.ba';
@@ -712,6 +721,7 @@ function login() {
     <h1>${tr('login')}</h1>
     <div class="fld"><label for="le">${tr('email')}</label><input id="le" name="email" type="email" autocomplete="email" required></div>
     <div class="fld"><div class="lrow"><label for="lp">${tr('password')}</label><a class="fgt" href="#/lozinka">${tr('forgotPw')}</a></div><input id="lp" name="password" type="password" autocomplete="current-password" required></div>
+    <label class="tg rem"><input type="checkbox" name="remember" ${remembered() ? 'checked' : ''}> <span>${tr('rememberMe')}</span></label>
     <div class="err" role="alert"></div>
     <button class="btn btn-p btn-lg btn-w" type="submit">${tr('loginBtn')}</button>
     <p class="foot">${tr('noAccount')} <a href="#/start">${tr('registerCompany')}</a></p>
@@ -1504,6 +1514,7 @@ async function redeem(token) {
   try {
     await sb.auth.signOut({ scope: 'local' }).catch(() => {});
     const d = await fn({ action: 'redeem', token });
+    setRemember(true);
     let r = await sb.auth.verifyOtp({ token_hash: d.token_hash, type: 'magiclink' });
     if (r.error) r = await sb.auth.verifyOtp({ token_hash: d.token_hash, type: 'email' });
     if (r.error) throw r.error;
@@ -1582,6 +1593,7 @@ async function saveWizard(form) {
     if (!name) throw U('e_name');
     if (fd.get('terms') !== 'on') throw U('e_terms');
     await fn({ action: 'signup', email, password, name, terms: true, lang: LANG });
+    setRemember(true);
     const r = await sb.auth.signInWithPassword({ email, password }); if (r.error) throw r.error;
     S.session = r.data.session; w.step = 2; return;
   }
@@ -1730,6 +1742,7 @@ document.addEventListener('submit', async e => {
   const fd = new FormData(f), v = n => String(fd.get(n) || '').trim();
   try {
     if (k === 'login') {
+      setRemember(fd.get('remember') === 'on');
       const r = await sb.auth.signInWithPassword({ email: v('email'), password: String(fd.get('password') || '') });
       if (r.error) throw r.error;
       S.session = r.data.session; await loadMembership(); location.hash = '#/'; ui.last = null; render(); return;
@@ -1749,6 +1762,7 @@ document.addEventListener('submit', async e => {
       try { d = await fn({ action: 'reset', token: f.dataset.token, password: pw }); }
       catch (e) { const m = String(e && e.message); if (/invalid_link|link_expired/.test(m)) { ui.reset = { token: f.dataset.token, state: /expired/.test(m) ? 'expired' : 'bad' }; ui.last = null; render(); return; } throw e; }
       await sb.auth.signOut({ scope: 'local' }).catch(() => {});
+      setRemember(true);
       const r = await sb.auth.signInWithPassword({ email: d.email, password: pw }); if (r.error) throw r.error;
       S.session = r.data.session; ui.reset = null; await loadMembership();
       history.replaceState(null, '', '#/'); ui.last = null; render(); toast(tr('rpDone')); return;
@@ -1851,7 +1865,7 @@ function moveHome(session) {
   q.set('l', LANG);
   const h = location.hash.replace(/^#/, '');
   if (h && h !== '/') q.set('n', h);
-  try { localStorage.removeItem('proov-auth'); } catch (_) { /* ignore */ }
+  authStore.removeItem('proov-auth');
   location.replace('https://' + HOME_HOST + '/#/prenos?' + q.toString());
 }
 async function arrive() {

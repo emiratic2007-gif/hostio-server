@@ -919,3 +919,9 @@ it: {
   };
   for (const l in T) Object.assign(D[l], T[l]);
 })(window.PROOV_I18N);
+
+/* v11: remember me */
+(function (D) {
+  const r = { bs: "Zapamti me", en: "Remember me", de: "Angemeldet bleiben", fr: "Rester connecté", it: "Ricordami" };
+  for (const l in r) D[l].rememberMe = r[l];
+})(window.PROOV_I18N);

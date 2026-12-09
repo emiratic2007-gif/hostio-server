@@ -1124,3 +1124,4 @@ button.lnk:hover{text-decoration:underline}
 .side.sp .topo .tl path{stroke:rgba(126,217,87,.11)}
 .side.sp .topo .tl path.ix{stroke:rgba(126,217,87,.24);stroke-width:1.8}
 .side.sp .topo .mk circle,.side.sp .topo .mk path{stroke:rgba(126,217,87,.4)}
+.tg.rem{font-size:14px;color:var(--ink2);font-weight:500;gap:10px;min-height:32px;margin:-6px 0 -4px;align-self:flex-start}
