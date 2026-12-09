@@ -626,7 +626,7 @@ const TOPO = (() => {
     }
   });
   const mark = (x, y) => `<g class="mk" transform="translate(${x} ${y})"><circle r="7"/><path d="M-13 0h8M5 0h8M0-13v8M0 5v8"/></g>`;
-  return `<svg class="topo" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="tl">${lines}</g>${mark(1010, 250)}${mark(250, 640)}${mark(1180, 560)}<text x="1026" y="236" class="tc">43.8563 N</text><text x="1026" y="282" class="tc">18.4131 E</text></svg>`;
+  return `<svg class="topo" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="tl">${lines}</g>${mark(1010, 250)}${mark(250, 640)}${mark(1180, 560)}</svg>`;
 })();
 function landing() {
   const L = dict('land');
@@ -700,25 +700,11 @@ function runLanding() {
 }
 
 /* ================= auth pages ================= */
-function sideProof() {
-  const L = dict('land'), tasks = (L.ex_tasks || []).slice(0, 4);
-  const t0 = new Date(); t0.setHours(8, 42, 0, 0);
-  const tm = n => fT(new Date(t0.getTime() + n * 23 * 6e4));
-  return `<div class="sproof" aria-hidden="true">
-    <div class="spc">
-      <div class="sph"><div class="spimg"><span class="spw"></span><span class="spb"></span><span class="spb b2"></span><svg class="spvf" viewBox="0 0 100 100"><path d="M6 24V6h18M76 6h18v18M94 76v18H76M24 94H6V76"/></svg></div>
-        <span class="spst">${ic('check', 13, 3)} ${esc(tr('tl_proof'))}</span>
-        <span class="spgps">${ic('pin', 12, 2)} ${esc(L.ex_addr || 'Butmirska 14')} · 8 m</span></div>
-      <div class="spt"><b>${esc(tasks[0] || '')}</b><span>${tm(0)}</span></div>
-    </div>
-    <ul class="spl">${tasks.slice(1).map((t, i) => `<li style="--d:${i}"><span class="ck">${ic('check', 12, 3)}</span><span class="grow">${esc(t)}</span><span class="tm">${tm(i + 1)}</span></li>`).join('')}</ul>
-  </div>`;
-}
 function sideHtml(cur) {
   const steps = [tr('w_s1'), tr('w_s2'), tr('w_s3'), tr('w_s4')];
   return `<aside class="side ${cur ? '' : 'sp'}">${TOPO}<a class="logo dk" href="#/" aria-label="Proov">${LOGO(26, true)}</a>
-    ${cur ? `<ol class="steps">${steps.map((s, i) => `<li class="${i + 1 < cur ? 'done' : i + 1 === cur ? 'cur' : ''}"><span class="n">${i + 1 < cur ? ic('check', 14, 3) : i + 1}</span>${esc(s)}</li>`).join('')}</ol>` : `<div class="grow sgrow">${sideProof()}</div>`}
-    ${cur ? '<div class="grow"></div>' : ''}<p class="quote">${esc(tr('quote'))}</p>${BYH(true)}</aside>`;
+    ${cur ? `<ol class="steps">${steps.map((s, i) => `<li class="${i + 1 < cur ? 'done' : i + 1 === cur ? 'cur' : ''}"><span class="n">${i + 1 < cur ? ic('check', 14, 3) : i + 1}</span>${esc(s)}</li>`).join('')}</ol>` : ''}
+    <div class="grow"></div><p class="quote">${esc(tr('quote'))}</p>${BYH(true)}</aside>`;
 }
 const formTop = () => `<div class="ftop"><a class="logo mlogo" href="#/" aria-label="Proov">${LOGO(24)}</a>${langSel()}</div>`;
 function login() {
