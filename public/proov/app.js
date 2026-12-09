@@ -146,7 +146,7 @@ let tasksBy = {};
 const isMgr = () => !!S.me && (S.me.role === 'owner' || S.me.role === 'manager');
 const P = id => S.projects.find(p => p.id === id);
 const teamName = id => { const t = S.teams.find(x => x.id === id); return t ? t.name : tr('noTeam'); };
-const memName = id => { const m = S.members.find(x => x.id === id); return m ? m.name : ''; };
+const memName = id => { const m = S.members.find(x => x.id === id); return m ? (m.erased_at ? tr('erasedMember') : m.name) : ''; };
 const M = id => S.members.find(x => x.id === id);
 const mySess = pid => S.me && S.sessions.find(s => s.project_id === pid && s.member_id === S.me.id && !s.ended_at);
 const sessMs = s => Math.max(0, (s.ended_at ? new Date(s.ended_at) : Date.now()) - new Date(s.started_at));
@@ -358,7 +358,14 @@ async function loadAll() {
   tasksBy = {}; S.tasks.forEach(t => { (tasksBy[t.project_id] = tasksBy[t.project_id] || []).push(t); });
   S.loaded = true;
 }
-async function refresh() { try { await loadAll(); } catch (e) { /* keep old data */ } softRender(); }
+async function refresh() {
+  try { await loadAll(); }
+  catch (e) {
+    // The company or this membership no longer exists (deleted or access removed): re-check membership.
+    if (e && (e.code === 'PGRST116' || /0 rows|no rows/i.test(e.message || ''))) { try { await loadMembership(); } catch (_) { /* offline */ } ui.last = null; }
+  }
+  softRender();
+}
 let chan, rtT;
 function subscribe() {
   if (chan) sb.removeChannel(chan);
@@ -371,6 +378,41 @@ async function fn(body) {
   const { data, error } = await sb.functions.invoke('auth', { body });
   if (error) { let j = null; try { j = await error.context.json(); } catch (_) { /* ignore */ } throw new Error((j && j.error) || error.message); }
   return data;
+}
+async function acct(body) {
+  const { data, error } = await sb.functions.invoke('account', { body });
+  if (error) { let j = null; try { j = await error.context.json(); } catch (_) { /* ignore */ } throw new Error((j && j.error) || error.message); }
+  return data;
+}
+const LG = () => window.PROOV_LEGAL[LANG] || window.PROOV_LEGAL.en;
+const LEGAL_ROUTES = { privatnost: 'privacy', uslovi: 'terms', impressum: 'imprint' };
+const legalLinks = (cls = '') => { const f = LG().footer; return `<nav class="legl ${cls}" aria-label="${esc(f.privacy)}"><a href="#/privatnost">${esc(f.privacy)}</a><a href="#/uslovi">${esc(f.terms)}</a><a href="#/impressum">${esc(f.imprint)}</a></nav>`; };
+function legalPage(kind) {
+  const L = LG(), doc = L[kind], P0 = window.PROOV_PROVIDER;
+  const entity = [P0.entity || P0.name, P0.address, P0.reg, P0.vat].filter(Boolean).map(esc).join('<br>');
+  const fillL = x => esc(x).replace('{email}', `<a href="mailto:${esc(P0.email)}">${esc(P0.email)}</a>`).replace('{web}', `<a href="${esc(P0.web)}" target="_blank" rel="noopener">${esc(P0.web.replace(/^https?:\/\//, ''))}</a>`).replace('{entityBlock}', entity);
+  return `<div class="pub legal"><header class="pub-top"><a class="logo" href="#/" aria-label="Proov">${LOGO()}</a><div class="acts">${langSel()}<a class="btn btn-o" href="${S.session ? '#/' : '#/prijava'}">${S.session ? tr('back') : tr('login')}</a></div></header>
+  <main class="lgl"><h1>${esc(doc.title)}</h1><p class="xs mut">${esc(L.updated)}</p>${doc.sections.map(([h, ps]) => `<section><h2>${esc(h)}</h2>${ps.map(p => `<p class="${p.startsWith('•') ? 'li' : ''}">${fillL(p.replace(/^•\s*/, ''))}</p>`).join('')}</section>`).join('')}${legalLinks()}</main>
+  <footer class="pub-foot"><span class="row" style="gap:8px">${MARK(18)}<span>Proov</span></span>${BYH()}</footer></div>`;
+}
+function privacyGate() {
+  return `<div class="ws"><header class="wh"><div class="top"><div class="grow"><div class="ws2 row" style="gap:8px">${MARK(18, true)}${esc(S.org.name)}</div><h1>${tr('pg_h')}</h1></div>${langSel('dk')}</div></header>
+    <div class="wb pgate"><p>${tr('pg_p', { org: esc(S.org.name) })}</p>
+      <ul>${dict('pg_items').map(x => `<li>${ic('check', 16, 2.6)}<span>${esc(x)}</span></li>`).join('')}</ul>
+      <p class="sm mut">${esc(tr('pg_who'))}</p><p class="sm mut">${esc(tr('pg_rights'))}</p>
+      <a class="lnk sm" href="#/privatnost">${tr('pg_more')}</a></div>
+    <footer class="wf"><button class="btn btn-g btn-lg btn-w" type="button" data-act="ack-privacy">${ic('check', 20, 2.6)} ${tr('pg_ok')}</button></footer></div>`;
+}
+function exportData() {
+  const prof = S.profiles, out = {
+    exported_at: new Date().toISOString(), format: 'proov-export-1', organization: S.org,
+    teams: S.teams, members: S.members.map(m => Object.assign({}, m, { profile: prof[m.id] || null })),
+    templates: S.templates, projects: S.projects.map(p => Object.assign({}, p, { tasks: tasksOf(p.id), assigned_member_ids: pmOf(p.id), work_sessions: S.sessions.filter(x => x.project_id === p.id) })),
+    events: S.events
+  };
+  const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `proov-${isoD(new Date())}.json`; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 async function rpc(name, args) { const { data, error } = await sb.rpc(name, args); if (error) throw error; return data; }
 
@@ -625,7 +667,7 @@ function landing() {
     <div class="chips">${IND_KEYS.filter(k => k !== 'ot').map(k => `<span class="chip st">${esc(indName(k))}</span>`).join('')}</div></section>
   <section class="cta2 rv"><div>${MARK(40, true)}<h2>${esc(L.end_h)}</h2><p>${esc(L.end_p)}</p></div><a class="btn btn-g btn-lg" href="#/start">${tr('registerCompany')}</a></section>
   </main>
-  <footer class="pub-foot"><span class="row" style="gap:8px">${MARK(18)}<span>Proov</span></span>${BYH()}</footer></div>`;
+  <footer class="pub-foot"><span class="row" style="gap:8px">${MARK(18)}<span>Proov</span></span>${legalLinks()}${BYH()}</footer></div>`;
 }
 let demoT, revObs;
 function runLanding() {
@@ -669,6 +711,7 @@ function login() {
     <button class="btn btn-p btn-lg btn-w" type="submit">${tr('loginBtn')}</button>
     <p class="foot">${tr('noAccount')} <a href="#/start">${tr('registerCompany')}</a></p>
     <p class="hint" style="text-align:center">${tr('workersViaLink')}</p>
+    ${legalLinks('sm')}
   </form></div></div>`;
 }
 function wizard() {
@@ -676,16 +719,17 @@ function wizard() {
   const ms = `<div class="mstep" aria-hidden="true">${[1, 2, 3, 4].map(i => `<i class="${i <= st ? 'on' : ''}"></i>`).join('')}</div>`;
   let b;
   if (st === 1) b = `<h1>${tr('registerCompany')}</h1>
-    <div class="fld"><label for="w1n">${tr('fullName')}</label><input id="w1n" name="name" autocomplete="name" required value="${esc(w.name || '')}"></div>
-    <div class="fld"><label for="w1e">${tr('email')}</label><input id="w1e" name="email" type="email" autocomplete="email" required value="${esc(w.email || '')}"></div>
-    <div class="fld"><label for="w1p">${tr('password')}</label><input id="w1p" name="password" type="password" autocomplete="new-password" minlength="8" required><span class="hint">${tr('pwHint')}</span></div>
+    <div class="fld"><label for="w1n">${tr('fullName')}</label><input id="w1n" maxlength="80" name="name" autocomplete="name" required value="${esc(w.name || '')}"></div>
+    <div class="fld"><label for="w1e">${tr('email')}</label><input id="w1e" maxlength="254" name="email" type="email" autocomplete="email" required value="${esc(w.email || '')}"></div>
+    <div class="fld"><label for="w1p">${tr('password')}</label><input id="w1p" maxlength="128" name="password" type="password" autocomplete="new-password" minlength="8" required><span class="hint">${tr('pwHint')}</span></div>
+    <label class="tg terms"><input type="checkbox" name="terms" required> <span>${tr('termsAgree', { terms: `<a href="#/uslovi" target="_blank" rel="noopener">${esc(LG().terms.title)}</a>`, privacy: `<a href="#/privatnost" target="_blank" rel="noopener">${esc(LG().privacy.title)}</a>` })}</span></label>
     <div class="err" role="alert"></div>
     <button class="btn btn-p btn-lg btn-w" type="submit">${tr('continue')}</button>
     <p class="foot">${tr('haveAccount')} <a href="#/prijava">${tr('loginBtn')}</a></p>`;
   else if (st === 2) b = `<h1>${tr('w2h')}</h1>
-    <div class="fld"><label for="w2n">${tr('companyName')}</label><input id="w2n" name="org" autocomplete="organization" required value="${esc(w.org || '')}"></div>
+    <div class="fld"><label for="w2n">${tr('companyName')}</label><input id="w2n" maxlength="160" name="org" autocomplete="organization" required value="${esc(w.org || '')}"></div>
     <div class="fld"><span class="lbl" id="indl">${tr('industry')}</span><div class="chips" role="group" aria-labelledby="indl">${IND_KEYS.map(i => `<button type="button" class="chip" data-act="ind" data-v="${i}" aria-pressed="${w.industry === i}">${esc(indName(i))}</button>`).join('')}</div></div>
-    <div class="fld"><label for="w2c">${tr('city')}</label><input id="w2c" name="city" autocomplete="address-level2" value="${esc(w.city || '')}"></div>
+    <div class="fld"><label for="w2c">${tr('city')}</label><input id="w2c" maxlength="80" name="city" autocomplete="address-level2" value="${esc(w.city || '')}"></div>
     <div class="err" role="alert"></div>
     <button class="btn btn-p btn-lg btn-w" type="submit">${tr('continue')}</button>`;
   else if (st === 3) b = `<h1>${tr('w3h')}</h1><p class="sub">${tr('w3sub')}</p>
@@ -785,7 +829,9 @@ function activity(n) {
 function dashboard() {
   const act = S.projects.filter(p => p.status !== 'completed');
   const has = S.projects.length > 0;
-  const body = setupCard() + (has ? kpis() + attention() + `<section class="card sec"><div class="sech"><h2>${tr('inProgressH')}</h2><a class="lnk sm" href="#/projekti">${tr('all')}</a></div>${projTable(act)}</section><div class="two">${calendar(true)}${activity(7)}</div>` : '');
+  const needTerms = S.me.role === 'owner' && !((S.session.user.user_metadata || {}).terms_accepted_at);
+  const termsBar = needTerms ? `<section class="card termsbar">${ic('shield', 22)}<div class="grow"><b>${tr('legalDocs')}</b><p class="sm mut">${tr('termsBanner')}</p>${legalLinks('inl')}</div><button class="btn btn-p" type="button" data-act="accept-terms">${tr('termsAccept')}</button></section>` : '';
+  const body = termsBar + setupCard() + (has ? kpis() + attention() + `<section class="card sec"><div class="sech"><h2>${tr('inProgressH')}</h2><a class="lnk sm" href="#/projekti">${tr('all')}</a></div>${projTable(act)}</section><div class="two">${calendar(true)}${activity(7)}</div>` : '');
   return shell({ active: '', title: tr('nav_overview'), sub: longDate(new Date()), body, actions: newBtn(), mact: newIco() });
 }
 
@@ -812,7 +858,7 @@ function projectPage(id) {
   let banner = '';
   if (p.status === 'review') banner = `<div class="banner b-amber">${ic('cam')}<span>${tr('bn_review', { t: fDT(p.submitted_at) })}</span></div>`;
   else if (p.status === 'rework') banner = `<div class="banner b-red">${ic('cam')}<span>${trn('bn_rework', g.rej)}</span></div>`;
-  else if (p.status === 'completed') banner = `<div class="banner b-green">${ic('check', 20, 2.4)}<span>${tr('bn_done', { t: fDT(p.approved_at), who: p.approved_by ? memName(p.approved_by) : '' })}</span></div>`;
+  else if (p.status === 'completed') banner = `<div class="banner b-green">${ic('check', 20, 2.4)}<span>${tr('bn_done', { t: fDT(p.approved_at), who: p.approved_by ? esc(memName(p.approved_by)) : '' })}</span></div>`;
   const canRej = isMgr() && ['review', 'in_progress', 'rework'].includes(p.status);
   const det = Array.isArray(p.details) ? p.details : [];
   const pts = ts.filter(t => t.photo_lat != null && t.photo_path).map(t => [t.photo_lat, t.photo_lng]);
@@ -829,7 +875,7 @@ function projectPage(id) {
       const m = M(mid), open = list.find(x => !x.ended_at), base = list.filter(x => x.ended_at).reduce((a, x) => a + sessMs(x), 0);
       const last = list.filter(x => x.ended_at).sort((a, b) => b.ended_at.localeCompare(a.ended_at))[0], first = [...list].sort((a, b) => a.started_at.localeCompare(b.started_at))[0];
       const loc = first.start_lat != null ? gpsChip(p, { photo_lat: first.start_lat, photo_lng: first.start_lng, photo_acc: first.start_acc, photo_path: 1 }) : '';
-      return { open, html: `<div class="osr ${open ? 'live' : ''}">${m ? `<a class="mav" href="#/radnik/${m.id}">${AV(m, 38)}</a>` : ''}<div class="grow"><div class="b6">${esc(m ? m.name : '')}</div><div class="xs ost2">${open ? `<span class="ldot"></span>${tr('workingNow')}, ${tr('sinceT', { t: fT(open.started_at) })}` : last ? tr('lastOn', { t: fDT(last.ended_at) }) : ''}</div></div>${loc}<div class="osd"><b ${open ? `data-since="${open.started_at}" data-base="${base}"` : ''}>${fDur(base + (open ? sessMs(open) : 0))}</b><span class="xs mut">${tr('col_total')}</span></div></div>` };
+      return { open, html: `<div class="osr ${open ? 'live' : ''}">${m ? `<a class="mav" href="#/radnik/${m.id}">${AV(m, 38)}</a>` : ''}<div class="grow"><div class="b6">${esc(m ? m.name : '')}</div><div class="xs ost2">${open && Date.now() - new Date(open.started_at) > 12 * 36e5 ? `<span class="t-amber b6">${ic('clock', 14, 2)} ${tr('staleM', { t: fDT(open.started_at) })}</span>` : open ? `<span class="ldot"></span>${tr('workingNow')}, ${tr('sinceT', { t: fT(open.started_at) })}` : last ? tr('lastOn', { t: fDT(last.ended_at) }) : ''}</div></div>${loc}<div class="osd"><b ${open ? `data-since="${open.started_at}" data-base="${base}"` : ''}>${fDur(base + (open ? sessMs(open) : 0))}</b><span class="xs mut">${tr('col_total')}</span></div></div>` };
     }).sort((a, b) => (b.open ? 1 : 0) - (a.open ? 1 : 0));
     onsite = `<section class="card sec onsite"><div class="sech"><h2>${ic('clock', 19)} ${tr('onSiteH')}</h2><span class="ost">${tr('onSiteTotal', { d: '' })}<b ${openS.length ? `data-since="${openS[0].started_at}" data-base="${closed + openS.slice(1).reduce((a, x) => a + sessMs(x), 0)}"` : ''}>${fDur(closed + openS.reduce((a, x) => a + sessMs(x), 0))}</b></span></div>${rows.map(x => x.html).join('')}</section>`;
   } else if (['planned', 'in_progress', 'rework'].includes(p.status)) onsite = `<section class="card onsite none0">${ic('clock', 18)}<span class="sm mut">${tr('nobodyStarted')}</span></section>`;
@@ -841,7 +887,7 @@ function projectPage(id) {
       : opt ? (s === 'done' ? `<div class="photo none np yes">${ic('check', 28, 2.6)}<span>${tr('confirmedNoPhoto')}</span></div>` : `<div class="photo none np">${ic('camoff', 22)}<span>${tr('noPhotoNeeded')}</span></div>`)
       : `<div class="photo none">${ic('cam', 22)}<span>${tr('waitingPhoto')}</span></div>`;
     const lab = { done: [t.photo_path ? 'tl_proof' : 'confirmed', 'p-done'], rejected: ['tl_rework', 'p-rew'], todo: ['tl_wait', 'p-plan'] }[s];
-    const form = ui.rejecting === t.id ? `<form class="rejf" data-form="reject" data-t="${t.id}"><label class="lbl" for="rr">${tr('whatFix')}</label><textarea id="rr" class="inp" name="reason" required placeholder="${esc(tr('whatFixPh'))}"></textarea><div class="err" role="alert"></div><div class="acts"><button class="btn btn-r btn-s" type="submit">${tr('sendBack')}</button><button class="btn btn-q btn-s" type="button" data-act="rej-cancel">${tr('cancel')}</button></div></form>` : '';
+    const form = ui.rejecting === t.id ? `<form class="rejf" data-form="reject" data-t="${t.id}"><label class="lbl" for="rr">${tr('whatFix')}</label><textarea id="rr" maxlength="1000" class="inp" name="reason" required placeholder="${esc(tr('whatFixPh'))}"></textarea><div class="err" role="alert"></div><div class="acts"><button class="btn btn-r btn-s" type="submit">${tr('sendBack')}</button><button class="btn btn-q btn-s" type="button" data-act="rej-cancel">${tr('cancel')}</button></div></form>` : '';
     return `<div class="card tc ${s === 'rejected' ? 'rj' : ''}">${pic}<div class="tcb"><div class="sb"><span class="nm">${i + 1}. ${esc(t.title)}</span><span class="pill ${lab[1]}">${tr(lab[0])}</span></div>
       ${t.done_at ? `<div class="xs mut">${t.done_by ? esc(memName(t.done_by)) + ', ' : ''}${fDT(t.done_at)}</div>` : ''}${s !== 'todo' ? gpsChip(p, t) : ''}
       ${s === 'rejected' && t.reject_reason ? `<div class="sm t-red">${esc(t.reject_reason)}</div>` : ''}
@@ -869,8 +915,8 @@ function projectForm(p) {
   return `<form class="dlg" data-form="${edit ? 'edit-project' : 'new-project'}" ${edit ? `data-p="${p.id}"` : ''} novalidate>
     <h2>${edit ? tr('editProject') : tr('newProject')}</h2>
     <div class="pf2"><div class="stack">
-    <div class="fld"><label for="pn">${tr('name')}</label><input id="pn" name="name" required value="${edit ? esc(p.name) : ''}" placeholder="${esc(tr('projNamePh'))}"></div>
-    <div class="fld"><label for="pa">${tr('address')}</label><div class="addr"><input id="pa" name="address" value="${edit ? esc(p.address || '') : ''}" autocomplete="street-address"><button type="button" class="btn btn-o" data-act="pf-geocode" title="${esc(tr('findOnMap'))}" aria-label="${esc(tr('findOnMap'))}">${ic('search', 18, 2)}</button></div></div>
+    <div class="fld"><label for="pn">${tr('name')}</label><input id="pn" maxlength="200" name="name" required value="${edit ? esc(p.name) : ''}" placeholder="${esc(tr('projNamePh'))}"></div>
+    <div class="fld"><label for="pa">${tr('address')}</label><div class="addr"><input id="pa" maxlength="300" name="address" value="${edit ? esc(p.address || '') : ''}" autocomplete="street-address"><button type="button" class="btn btn-o" data-act="pf-geocode" title="${esc(tr('findOnMap'))}" aria-label="${esc(tr('findOnMap'))}">${ic('search', 18, 2)}</button></div></div>
     ${edit ? '' : `<div class="fld"><label for="pt">${tr('template')}</label><select id="pt" name="template">${S.templates.map(x => `<option value="${x.id}">${esc(x.name)} (${x.template_tasks.length})</option>`).join('')}</select></div>`}
     <div class="fld"><span class="lbl2">${tr('whoWorks')}</span>
       <div class="segc" role="group"><button type="button" data-act="pf-mode" data-v="team" aria-pressed="${ui.pf.mode === 'team'}">${ic('team', 17)} ${tr('assignTeam')}</button><button type="button" data-act="pf-mode" data-v="people" aria-pressed="${ui.pf.mode === 'people'}">${ic('user', 17)} ${tr('assignPeople')}</button></div>
@@ -960,19 +1006,19 @@ function templateEditor(id) {
   const card = (t, i) => {
     const free = sug.filter(x => !t.cl.includes(x)).slice(0, 5);
     return `<article class="tk ${ui.tplFocus === i ? 'focus' : ''} ${t.photo ? '' : 'nop'} ${nw === i ? 'new' : ''}" data-i="${i}">
-    <div class="tkh"><span class="tkn">${i + 1}</span><input class="tkt" aria-label="${esc(tr('task'))} ${i + 1}" data-b="tpl.tasks.${i}.title" data-tk="${i}" value="${esc(t.title)}" placeholder="${esc(tr('taskTitlePh'))}" autocomplete="off">
+    <div class="tkh"><span class="tkn">${i + 1}</span><input class="tkt" maxlength="200" aria-label="${esc(tr('task'))} ${i + 1}" data-b="tpl.tasks.${i}.title" data-tk="${i}" value="${esc(t.title)}" placeholder="${esc(tr('taskTitlePh'))}" autocomplete="off">
       <div class="tkc"><button type="button" data-act="tmove" data-i="${i}" data-d="-1" aria-label="${esc(tr('moveUp'))}" ${i === 0 ? 'disabled' : ''}>${ic('up', 18, 2)}</button><button type="button" data-act="tmove" data-i="${i}" data-d="1" aria-label="${esc(tr('moveDown'))}" ${i === T.tasks.length - 1 ? 'disabled' : ''}>${ic('down', 18, 2)}</button><button type="button" data-act="tdel" data-i="${i}" aria-label="${esc(tr('deleteTask'))}" ${T.tasks.length === 1 ? 'disabled' : ''}>${ic('trash', 18)}</button></div></div>
     <div class="tkb">
       <div class="tkl">${ic(t.photo ? 'cam' : 'list', 15, 2)} ${t.photo ? tr('mustShow') : tr('checkWhat')}</div>
-      <div class="clc">${t.cl.map((c, j) => `<span class="clchip">${esc(c)}<button type="button" data-act="cl-del" data-i="${i}" data-j="${j}" aria-label="${esc(tr('remove'))}: ${esc(c)}">${ic('x', 13, 2.4)}</button></span>`).join('')}<input class="clin" data-cl="${i}" placeholder="${esc(tr('clAddPh'))}" aria-label="${esc(tr('clAddPh'))}" autocomplete="off"></div>
+      <div class="clc">${t.cl.map((c, j) => `<span class="clchip">${esc(c)}<button type="button" data-act="cl-del" data-i="${i}" data-j="${j}" aria-label="${esc(tr('remove'))}: ${esc(c)}">${ic('x', 13, 2.4)}</button></span>`).join('')}<input class="clin" maxlength="200" data-cl="${i}" placeholder="${esc(tr('clAddPh'))}" aria-label="${esc(tr('clAddPh'))}" autocomplete="off"></div>
       ${free.length ? `<div class="cls">${free.map(x => `<button type="button" data-act="cl-add" data-i="${i}" data-v="${esc(x)}">${ic('plus', 12, 2.6)} ${esc(x)}</button>`).join('')}</div>` : ''}
       <label class="sw"><input type="checkbox" data-act="tphoto" data-i="${i}" ${t.photo ? 'checked' : ''}><span class="swt" aria-hidden="true"></span><span class="swx"><b>${tr('photoReq')}</b><span class="xs mut">${t.photo ? tr('photoReqOn') : tr('photoReqOff')}</span></span>${ic(t.photo ? 'cam' : 'camoff', 20, 1.8)}</label>
     </div></article>`;
   };
   const body = `<a class="back" href="#/sabloni">${ic('back', 16, 2.2)} ${tr('nav_templates')}</a>
     <form class="tpled" data-form="tpl" novalidate><div class="tpcol">
-      <section class="card tph"><input id="tn" class="tpn" data-b="tpl.name" value="${esc(T.name)}" placeholder="${esc(tr('templateName'))}" aria-label="${esc(tr('templateName'))}" required autocomplete="off">
-        <div class="tps"><label for="ts">${ic('list', 15, 2)} ${tr('workType')}</label><input id="ts" data-b="tpl.scope" value="${esc(T.scope)}" placeholder="${esc(tr('workTypePh'))}" autocomplete="off"></div>
+      <section class="card tph"><input id="tn" maxlength="160" class="tpn" data-b="tpl.name" value="${esc(T.name)}" placeholder="${esc(tr('templateName'))}" aria-label="${esc(tr('templateName'))}" required autocomplete="off">
+        <div class="tps"><label for="ts">${ic('list', 15, 2)} ${tr('workType')}</label><input id="ts" maxlength="80" data-b="tpl.scope" value="${esc(T.scope)}" placeholder="${esc(tr('workTypePh'))}" autocomplete="off"></div>
         <p class="xs mut">${tr('templateExplain')}</p></section>
       <div class="tpst"><h2>${tr('tasks')}</h2><span class="tpc2"><span>${ic('list', 14, 2)} ${esc(trn('nTasks', T.tasks.length))}</span><span>${ic('cam', 14, 2)} ${tr('tplStats', { p: nPhoto })}</span></span></div>
       <div class="tks">${T.tasks.map(card).join('')}<button type="button" class="addt" data-act="tadd">${ic('plus', 18, 2)} ${tr('addTask')}</button></div>
@@ -994,13 +1040,13 @@ function teamPage() {
       ${!owner && m.active ? `<button class="btn btn-o btn-s" type="button" data-act="invite" data-m="${m.id}">${ic('link', 16)} <span class="only-d" style="display:inline">${tr('link')}</span></button>` : ''}
       ${isMgr() && !(owner && m.id !== S.me.id) ? `<button class="ibtn" type="button" data-act="edit-member" data-m="${m.id}" aria-label="${esc(tr('edit'))}: ${esc(m.name)}">${ic('edit', 18)}</button>` : ''}</div>`;
   };
-  const mgmt = S.members.filter(m => m.role !== 'worker');
-  const teams = S.teams.map(t => { const ms = S.members.filter(m => m.role === 'worker' && m.team_id === t.id); return `<section class="card sec"><div class="tmh"><h2>${esc(t.name)}${t.kind === 'subcontractor' ? `<span class="pill p-sub">${tr('subcontractor')}</span>` : ''}</h2><div class="acts"><button class="btn btn-q btn-s" type="button" data-act="add-member" data-team="${t.id}">${ic('plus', 16, 2.2)} ${tr('worker')}</button><button class="ibtn" type="button" data-act="edit-team" data-t="${t.id}" aria-label="${esc(tr('editTeam'))}: ${esc(t.name)}">${ic('edit', 18)}</button></div></div>${ms.length ? ms.map(mrow).join('') : `<p class="xs mut" style="padding:10px 0 2px">${tr('noWorkers')}</p>`}</section>`; }).join('');
-  const loose = S.members.filter(m => m.role === 'worker' && !m.team_id);
+  const mgmt = S.members.filter(m0 => !m0.erased_at).filter(m => m.role !== 'worker');
+  const teams = S.teams.map(t => { const ms = S.members.filter(m0 => !m0.erased_at).filter(m => m.role === 'worker' && m.team_id === t.id); return `<section class="card sec"><div class="tmh"><h2>${esc(t.name)}${t.kind === 'subcontractor' ? `<span class="pill p-sub">${tr('subcontractor')}</span>` : ''}</h2><div class="acts"><button class="btn btn-q btn-s" type="button" data-act="add-member" data-team="${t.id}">${ic('plus', 16, 2.2)} ${tr('worker')}</button><button class="ibtn" type="button" data-act="edit-team" data-t="${t.id}" aria-label="${esc(tr('editTeam'))}: ${esc(t.name)}">${ic('edit', 18)}</button></div></div>${ms.length ? ms.map(mrow).join('') : `<p class="xs mut" style="padding:10px 0 2px">${tr('noWorkers')}</p>`}</section>`; }).join('');
+  const loose = S.members.filter(m0 => !m0.erased_at).filter(m => m.role === 'worker' && !m.team_id);
   const body = `${teamTabs('ekipe')}<section class="card sec"><div class="tmh"><h2>${tr('management')}</h2></div>${mgmt.map(mrow).join('')}</section>${teams}${loose.length ? `<section class="card sec"><div class="tmh"><h2>${tr('noTeam')}</h2></div>${loose.map(mrow).join('')}</section>` : ''}`;
   return shell({ active: 'tim', title: tr('nav_team'), body, actions: `<button class="btn btn-o" type="button" data-act="edit-team">${ic('plus', 18, 2.2)} ${tr('team')}</button><button class="btn btn-p" type="button" data-act="add-member">${ic('plus', 18, 2.2)} ${tr('worker')}</button>`, mact: `<button class="ibtn dark" type="button" data-act="add-member" aria-label="${esc(tr('addWorker'))}">${ic('plus', 20, 2.2)}</button>` });
 }
-const teamTabs = cur => `<div class="tabs ttabs" role="navigation"><a href="#/tim" ${cur === 'ljudi' ? 'aria-current="page"' : ''}>${ic('user', 16)} ${tr('tab_people')} <span>${S.members.filter(m => m.active).length}</span></a><a href="#/tim/ekipe" ${cur === 'ekipe' ? 'aria-current="page"' : ''}>${ic('team', 16)} ${tr('tab_teams')} <span>${S.teams.length}</span></a></div>`;
+const teamTabs = cur => `<div class="tabs ttabs" role="navigation"><a href="#/tim" ${cur === 'ljudi' ? 'aria-current="page"' : ''}>${ic('user', 16)} ${tr('tab_people')} <span>${S.members.filter(m0 => !m0.erased_at).filter(m => m.active).length}</span></a><a href="#/tim/ekipe" ${cur === 'ekipe' ? 'aria-current="page"' : ''}>${ic('team', 16)} ${tr('tab_teams')} <span>${S.teams.length}</span></a></div>`;
 function memStats(m) {
   const done = S.tasks.filter(t => t.done_by === m.id && t.done_at).sort((a, b) => b.done_at.localeCompare(a.done_at));
   const last = done[0] || null, t0 = today0();
@@ -1013,7 +1059,7 @@ function memStats(m) {
 }
 const stLabel = (m, x) => x.open && x.st === 'now' ? tr('workingAt', { p: (P(x.open.project_id) || {}).name || '', t: fT(x.open.started_at) }) : x.st === 'off' ? tr('accessOff') : x.st === 'now' ? tr('activeNow') + ', ' + dur(x.last.done_at) : x.st === 'today' ? tr('lastSeen', { t: fDT(x.last.done_at) }) : x.last ? tr('lastSeen', { t: fDT(x.last.done_at) }) : (m.user_id ? tr('neverActive') : tr('notLoggedIn'));
 function peoplePage() {
-  const list = S.members.filter(m => m.active || m.role !== 'owner').map(m => ({ m, x: memStats(m) }));
+  const list = S.members.filter(m0 => !m0.erased_at).filter(m => !m.erased_at && (m.active || m.role !== 'owner')).map(m => ({ m, x: memStats(m) }));
   const ord = { now: 0, today: 1, idle: 2, off: 3 };
   list.sort((a, b) => ord[a.x.st] - ord[b.x.st] || a.m.name.localeCompare(b.m.name));
   const f = ui.pfilter || 'all', tf = ui.pteam || '';
@@ -1128,17 +1174,18 @@ function memberForm(m, teamId) {
   const role = edit ? m.role : 'worker';
   return `<form class="dlg" data-form="${edit ? 'edit-member' : 'add-member'}" ${edit ? `data-m="${m.id}"` : ''} novalidate>
     <h2>${edit ? tr('editMember') : tr('newWorker')}</h2>
-    <div class="fld"><label for="mn">${tr('fullName')}</label><input id="mn" name="name" required value="${edit ? esc(m.name) : ''}"></div>
+    <div class="fld"><label for="mn">${tr('fullName')}</label><input id="mn" maxlength="120" name="name" required value="${edit ? esc(m.name) : ''}"></div>
     <div class="fld"><label for="mt">${tr('col_team')}</label><select id="mt" name="team"><option value="">${tr('noTeam')}</option>${S.teams.map(t => `<option value="${t.id}" ${(edit ? m.team_id : teamId) === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div>
     ${(!edit || m.role !== 'owner') && owner ? `<div class="fld"><span class="lbl">${tr('role')}</span><div class="chips" role="radiogroup"><label class="tg big"><input type="radio" name="role" value="worker" ${role === 'worker' ? 'checked' : ''}> ${tr('worker')}</label><label class="tg big"><input type="radio" name="role" value="manager" ${role === 'manager' ? 'checked' : ''}> ${tr('r_manager')}</label></div></div>` : `<input type="hidden" name="role" value="${role}">`}
     ${edit && m.role !== 'owner' ? `<label class="tg big"><input type="checkbox" name="active" ${m.active ? 'checked' : ''}> ${tr('accessOn')}</label>` : ''}
     <div class="err" role="alert"></div>
+    ${edit && m.role !== 'owner' && m.id !== S.me.id && (m.role === 'worker' || S.me.role === 'owner') ? `<button class="lnk-d" type="button" data-act="erase-member" data-m="${m.id}">${ic('trash', 16)} ${tr('eraseMember')}</button>` : ''}
     <div class="acts">${edit && m.role !== 'owner' && m.active ? `<button class="btn btn-q" type="button" data-act="reset-invite" data-m="${m.id}" style="margin-right:auto">${tr('newLink')}</button>` : ''}<button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-p" type="submit">${edit ? tr('save') : tr('add')}</button></div>
   </form>`;
 }
 function teamForm(t) {
   return `<form class="dlg" data-form="team" ${t ? `data-t="${t.id}"` : ''} novalidate><h2>${t ? tr('editTeam') : tr('newTeam')}</h2>
-    <div class="fld"><label for="tmn">${tr('teamName')}</label><input id="tmn" name="name" required value="${t ? esc(t.name) : ''}" placeholder="${esc(tr('teamNamePh'))}"></div>
+    <div class="fld"><label for="tmn">${tr('teamName')}</label><input id="tmn" maxlength="120" name="name" required value="${t ? esc(t.name) : ''}" placeholder="${esc(tr('teamNamePh'))}"></div>
     <label class="tg big"><input type="checkbox" name="sub" ${t && t.kind === 'subcontractor' ? 'checked' : ''}> ${tr('externalSub')}</label>
     <div class="err" role="alert"></div>
     <div class="acts">${t ? `<button class="btn btn-d" type="button" data-act="del-team" data-t="${t.id}" style="margin-right:auto">${ic('trash', 18)} ${tr('delete')}</button>` : ''}<button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-p" type="submit">${tr('save')}</button></div></form>`;
@@ -1153,6 +1200,10 @@ function settingsPage() {
       <div class="err" role="alert"></div>${owner ? `<div class="acts"><button class="btn btn-p" type="submit">${tr('save')}</button></div>` : ''}</form>
       <div class="logoup"><div class="lgbox ${orgLogo() ? 'has' : ''}">${orgLogo() ? `<img src="${esc(orgLogo())}" alt="${esc(tr('logoH'))}">` : ic('upload', 26, 1.8)}</div><div class="grow"><div class="b6">${tr('logoH')}</div><p class="xs mut">${tr('logoP')}</p><div class="row" style="gap:8px;margin-top:10px"><label class="btn btn-o btn-s" for="logoin">${ic('upload', 16, 2)} ${S.org.logo_path ? tr('changeLogo') : tr('uploadLogo')}</label>${S.org.logo_path ? `<button class="btn btn-q btn-s" type="button" data-act="logo-del">${tr('removeLogo')}</button>` : ''}</div><input id="logoin" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="vh" data-act="logo"></div></div></section>
     <section class="card sec stack"><h2 style="font-size:18px">${tr('language')}</h2><div class="row">${langSel('wide')}</div><p class="xs mut">${tr('langNote')}</p></section>
+    ${owner ? `<section class="card sec stack dsec" id="data"><h2 style="font-size:18px">${tr('sec_data')}</h2>
+      <div class="drow"><div class="grow"><div class="b6">${tr('exportData')}</div><div class="xs mut">${tr('exportP')}</div></div><button class="btn btn-o" type="button" data-act="export">${ic('down', 18, 2)} JSON</button></div>
+      <div class="drow"><div class="grow"><div class="b6">${tr('legalDocs')}</div>${legalLinks('inl')}</div></div>
+      <div class="drow dz"><div class="grow"><div class="b6 t-red">${tr('deleteOrg')}</div><div class="xs mut">${tr('deleteOrgP')}</div></div><button class="btn btn-d" type="button" data-act="del-org">${ic('trash', 18)} ${tr('delete')}</button></div></section>` : `<section class="card sec">${legalLinks('inl')}</section>`}
     <section class="card sec stack intel-set"><div class="row" style="gap:14px">${INTEL(40, 'idle')}<div><h2 style="font-size:18px">Proov Intelligence</h2><p class="xs mut">${tr('intelSub')}</p></div></div>
       <ul class="ilist">${INTEL_FEATS.map(([k, i, on]) => `<li><span class="fi">${ic(i, 20)}</span><div class="grow"><div class="b6">${esc(intelF(k).t)}</div><div class="xs mut">${esc(intelF(k).p)}</div></div><span class="pill ${on ? 'p-done' : 'p-soon'}">${on ? tr('intelOn') : tr('intelSoon')}</span></li>`).join('')}</ul></section>
     <section class="card sec stack"><h2 style="font-size:18px">${tr('account')}</h2><div class="row"><span class="av">${esc(initials(S.me.name))}</span><div class="grow"><div class="b6">${esc(S.me.name)}</div>${email.includes('@radnik.proov.ba') ? '' : `<div class="xs mut">${esc(email)}</div>`}</div><button class="btn btn-o" type="button" data-act="logout">${ic('logout', 18)} ${tr('logout')}</button></div></section>
@@ -1194,7 +1245,7 @@ function wHome() {
   return `<div class="ws"><header class="wh"><div class="top"><div class="grow"><div class="ws2 row" style="gap:8px">${orgLogo() ? `<span class="wlogo"><img src="${esc(orgLogo())}" alt=""></span>` : MARK(18, true)}${esc(S.org.name)}</div><h1>${tr('hello', { name: esc(S.me.name.split(' ')[0]) })}</h1></div>${langSel('dk')}<button class="ibtn dk" type="button" data-act="logout" aria-label="${esc(tr('logout'))}">${ic('logout', 20)}</button></div></header>
     <div class="wb">${offBanner()}${q ? `<div class="banner b-amber">${ic('nosig')}<span>${trn('queuedN', q)}</span></div>` : ''}
     ${list.length ? list.map(p => { const g = prog(p); const ms = mySess(p.id); return `<a class="card wp ${ms ? 'live' : ''}" href="#/p/${p.id}"><div class="sb"><span class="nm">${esc(p.name)}</span>${pill(p)}</div>${ms ? `<div class="wlive"><span class="ldot"></span>${tr('workInProgress')}</div>` : ''}${p.address ? `<div class="xs mut" style="margin-top:-6px">${esc(p.address)}</div>` : ''}<div class="segl">${segs(p)}<span class="cnt">${g.done}/${g.total}</span></div><div class="xs mut">${tr('dueShort', { d: fDay(p.due_date) })}</div></a>`; }).join('') : `<div class="card empty"><div class="eico">${ic('folder', 24)}</div><h3>${tr('noProjects')}</h3><p>${tr('noProjectsW')}</p></div>`}
-    </div><div class="row" style="justify-content:center;padding:6px 0 18px">${BYH()}</div></div>`;
+    </div><div class="row wfoot">${legalLinks('sm')}${BYH()}</div></div>`;
 }
 function wTaskRow(p, t, locked) {
   const s = tStatus(t), href = `#/z/${p.id}/${t.id}`, x = v => xt(p.id, v);
@@ -1230,6 +1281,7 @@ function wProject(id) {
   const info = `<details class="card wmore" ${ui.wopen ? 'open' : ''}><summary><span class="row" style="gap:10px">${ic('info', 18)}<b>${tr('projInfo')}</b></span>${ic('down', 18, 2)}</summary><dl class="dets">${meta.map(([l, v]) => `<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}${rest.map(d => `<div><dt class="tx">${esc(x(d.l) || '')}</dt><dd class="tx">${linkify(x(d.v))}</dd></div>`).join('')}</dl></details>`;
   return `<div class="ws"><header class="wh"><div class="top"><a class="ibtn dk" href="#/" aria-label="${esc(tr('back'))}">${ic('back', 20, 2.2)}</a><div class="grow"><h1>${esc(p.name)}</h1>${p.address ? `<div class="ws2">${esc(p.address)}</div>` : ''}</div></div>
       <div class="trrow">${trBtn(p.id)}</div>
+      ${ms && Date.now() - new Date(ms.started_at) > 12 * 36e5 ? `<div class="banner b-amber wstale">${ic('clock')}<span>${tr('staleW')}</span></div>` : ''}
       ${ms ? `<div class="wsess"><span class="ldot"></span><span class="grow">${tr('workInProgress')}</span><button type="button" class="wstop" data-act="wstop" data-p="${p.id}">${ic('stop', 15, 2.2)} ${tr('stopWork')}</button></div>` : ''}
       <div><div class="sb sm"><span>${tr('withPhoto', { d: g.done, t: g.total })}</span><span class="pct">${pct}%</span></div><div style="display:flex;margin-top:8px">${segs(p)}</div></div></header>
     <div class="wb ${fx}">${offBanner()}${impCard}${siteCard}${info}
@@ -1283,6 +1335,7 @@ function render() {
   if (changed) { ui.rejecting = null; if (a !== 'z') { if (ui.draft) URL.revokeObjectURL(ui.draft.src); ui.draft = null; } if (a !== 'p') ui.filter = 'all'; if (a !== 'sabloni') ui.tplKey = null; }
   let html, isLanding = false;
   if (S.booting) html = loadingView();
+  else if (LEGAL_ROUTES[a]) html = legalPage(LEGAL_ROUTES[a]);
   else if (!S.session) {
     if (a === 'start') { if (!ui.wiz || ui.wiz.step > 1) ui.wiz = { step: 1, teams: [{ name: tr('team') + ' 1', sub: false }] }; html = wizard(); }
     else if (a === 'prijava') html = login();
@@ -1291,6 +1344,7 @@ function render() {
     if (a === 'start' || !(S.session.user.user_metadata || {}).invited) { if (!ui.wiz || ui.wiz.step < 2) ui.wiz = Object.assign(ui.wiz || {}, { step: 2, teams: [{ name: tr('team') + ' 1', sub: false }] }); html = wizard(); }
     else html = noAccess();
   } else if (a === 'start' && ui.wiz && ui.wiz.step >= 3) html = wizard();
+  else if (S.me.role !== 'owner' && !S.me.privacy_ack_at) html = privacyGate();
   else if (isMgr()) {
     if (a === 'izvjestaj' && b) html = reportPage(b);
     else if (a === 'projekti') html = b ? projectPage(b) : projectsPage();
@@ -1330,9 +1384,9 @@ function countUp() {
 }
 
 /* ================= actions ================= */
-async function logout() {
+async function logout(localOnly) {
   if (chan) { sb.removeChannel(chan); chan = null; }
-  await sb.auth.signOut().catch(() => {});
+  await sb.auth.signOut(localOnly ? { scope: 'local' } : undefined).catch(() => {});
   Object.assign(S, { session: null, me: null, org: null, loaded: false, projects: [], tasks: [], events: [], members: [], teams: [], templates: [], queue: [] });
   ui.wiz = null; location.hash = '#/'; render();
 }
@@ -1417,7 +1471,8 @@ async function saveWizard(form) {
     const name = String(fd.get('name') || '').trim(), email = String(fd.get('email') || '').trim(), password = String(fd.get('password') || '');
     Object.assign(w, { name, email });
     if (!name) throw U('e_name');
-    await fn({ action: 'signup', email, password, name });
+    if (fd.get('terms') !== 'on') throw U('e_terms');
+    await fn({ action: 'signup', email, password, name, terms: true });
     const r = await sb.auth.signInWithPassword({ email, password }); if (r.error) throw r.error;
     S.session = r.data.session; w.step = 2; return;
   }
@@ -1477,7 +1532,13 @@ document.addEventListener('click', async e => {
       case 'lic-del': ui.mp.data.lic.splice(+el.dataset.i, 1); dlg.querySelector('#mlic').innerHTML = licRows(); break;
       case 'logo-del': await rpc('set_org_logo', { p_org: S.me.org_id, p_path: null }); await refresh(); toast(tr('saved')); break;
       case 'del-project': modal(`<div class="dlg"><h2>${tr('delProjectQ')}</h2><p class="mut">${tr('delProjectP')}</p><div class="acts"><button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-r" type="button" data-act="del-project-yes" data-p="${el.dataset.p}">${tr('delete')}</button></div></div>`); break;
-      case 'del-project-yes': { const { error } = await sb.from('projects').delete().eq('id', el.dataset.p); if (error) throw error; closeModal(); await refresh(); go('#/projekti'); toast(tr('projectDeleted')); break; }
+      case 'del-project-yes': { el.disabled = true; await acct({ action: 'delete_project', project_id: el.dataset.p }); closeModal(); await refresh(); go('#/projekti'); toast(tr('projectDeleted')); break; }
+      case 'ack-privacy': { el.disabled = true; await rpc('ack_privacy', { p_org: S.me.org_id }); const at = new Date().toISOString(); S.me.privacy_ack_at = at; const mm = S.members.find(x => x.id === S.me.id); if (mm) mm.privacy_ack_at = at; ui.last = null; render(); break; }
+      case 'accept-terms': { el.disabled = true; const { data, error } = await sb.auth.updateUser({ data: { terms_version: '2026-12-09', terms_accepted_at: new Date().toISOString() } }); if (error) throw error; if (data && data.user && S.session) S.session.user = data.user; render(); toast(tr('saved')); break; }
+      case 'export': exportData(); toast(tr('exported')); break;
+      case 'del-org': modal(`<form class="dlg" data-form="del-org" novalidate><h2>${tr('deleteOrgQ')}</h2><p class="mut">${tr('deleteOrgP')}</p><div class="fld"><label for="dorg">${tr('typeName', { name: esc(S.org.name) })}</label><input id="dorg" name="confirm" autocomplete="off" required></div><div class="err" role="alert"></div><div class="acts"><button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-r" type="submit">${ic('trash', 18)} ${tr('deleteOrg')}</button></div></form>`); break;
+      case 'erase-member': { const m = M(el.dataset.m); modal(`<div class="dlg"><h2>${tr('eraseQ', { name: esc(m.name) })}</h2><p class="mut">${tr('eraseP')}</p><div class="acts"><button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-r" type="button" data-act="erase-yes" data-m="${m.id}">${tr('eraseMember')}</button></div></div>`); break; }
+      case 'erase-yes': { el.disabled = true; await acct({ action: 'erase_member', member_id: el.dataset.m }); closeModal(); await refresh(); go('#/tim'); toast(tr('erased')); break; }
       case 'approve': el.disabled = true; await approve(el.dataset.p); break;
       case 'extend': { const p = P(el.dataset.p); const due = isoD(addD(today0() > pd(p.due_date) ? today0() : pd(p.due_date), 3)); await rpc('update_project', { p_id: p.id, p_name: p.name, p_address: p.address, p_team: p.team_id, p_start: p.start_date, p_due: due }); await refresh(); toast(tr('newDue', { d: fDay(due) })); break; }
       case 'rej': ui.rejecting = el.dataset.t; render(); setTimeout(() => { const x = document.getElementById('rr'); if (x) x.focus(); }); break;
@@ -1610,6 +1671,11 @@ document.addEventListener('submit', async e => {
       const q = f.dataset.t ? sb.from('teams').update(row).eq('id', f.dataset.t) : sb.from('teams').insert(Object.assign({ org_id: S.me.org_id }, row));
       const { error } = await q; if (error) throw error;
       closeModal(); await refresh(); toast(tr('saved')); return;
+    }
+    if (k === 'del-org') {
+      if (v('confirm') !== S.org.name.trim()) throw new Error('confirm_mismatch');
+      await acct({ action: 'delete_org', org_id: S.me.org_id, confirm: v('confirm') });
+      closeModal(); await logout(true); toast(tr('orgDeleted')); return;
     }
     if (k === 'profile') {
       const P0 = ui.mp, d = Object.assign({}, P0.data);
