@@ -1261,3 +1261,12 @@ button.lnk:hover{text-decoration:underline}
 .two .wk-dh{padding:4px 4px 10px;gap:4px;flex-wrap:wrap}
 .two .wk-dh b{font-size:16px}
 .two .cb{padding:7px 9px 9px}
+
+/* v16: phones, nothing moves under an open sheet and the page never pans sideways */
+html,body{overflow-x:clip}
+html.modal-open,html.modal-open body{overflow:hidden;overscroll-behavior:none}
+dialog{overscroll-behavior:contain}
+dialog:focus{outline:none}
+@media (max-width:720px){
+  dialog:not(.zoom){-webkit-overflow-scrolling:touch;touch-action:pan-y}
+}

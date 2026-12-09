@@ -2,6 +2,10 @@
 (() => {
 'use strict';
 
+if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+  const vp = document.querySelector('meta[name=viewport]');
+  if (vp && !/maximum-scale/.test(vp.content)) vp.content += ',maximum-scale=1';
+}
 const CFG = { url: 'https://agfaoeszwcxodafhifdu.supabase.co', key: 'sb_publishable_wdKtoCjemI6MA_vQcn90lA_Bza5ZD0x' };
 // "Remember me": the session lives in localStorage (stays signed in) or, if unticked, in sessionStorage (ends when the browser closes).
 const REM_KEY = 'proov-remember';
@@ -488,7 +492,8 @@ async function initPicker() {
   let L; try { L = await loadL(); } catch (_) { el.classList.add('fail'); return; }
   if (!dlg.contains(el)) return;
   const has = hasLoc(ui.pf), w = el.closest('.pmap-w');
-  const m = L.map(el, { scrollWheelZoom: 'center' }).setView(has ? [ui.pf.lat, ui.pf.lng] : [46.2, 14.5], has ? 17 : 5);
+  // On phones one finger scrolls the form; the map is zoomed with two fingers or +/-, and a tap places the pin.
+  const m = L.map(el, { scrollWheelZoom: 'center', dragging: !TOUCH, tap: !TOUCH }).setView(has ? [ui.pf.lat, ui.pf.lng] : [46.2, 14.5], has ? 17 : 5);
   m.attributionControl.setPrefix(false);
   L.tileLayer(TILE, { maxZoom: 19, attribution: ATTR }).addTo(m);
   let mk = null;
@@ -599,14 +604,19 @@ function toast(msg, href, label) {
 const dlg = document.createElement('dialog');
 document.body.appendChild(dlg);
 let dirty = false;
+const TOUCH = matchMedia('(pointer: coarse)').matches;
 function modal(html, cls = '') {
   dlg.className = cls; dlg.innerHTML = html;
-  if (!dlg.open) dlg.showModal();
+  if (!dlg.open) { dlg.showModal(); document.documentElement.classList.add('modal-open'); }
+  dlg.scrollTop = 0;
+  // On phones the keyboard only opens when the person taps a field (no jump, no zoom).
+  if (TOUCH) { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); dlg.focus({ preventScroll: true }); return; }
   const f = dlg.querySelector('[autofocus],input:not([type=hidden]):not([type=checkbox]):not([type=radio]),textarea');
   if (f) setTimeout(() => f.focus(), 40);
 }
 const closeModal = () => { if (dlg.open) dlg.close(); };
-dlg.addEventListener('close', () => { dlg.innerHTML = ''; if (dirty) render(); });
+dlg.tabIndex = -1;
+dlg.addEventListener('close', () => { document.documentElement.classList.remove('modal-open'); dlg.innerHTML = ''; if (dirty) render(); });
 dlg.addEventListener('click', e => { if (e.target === dlg) closeModal(); });
 function softRender() {
   const a = document.activeElement;
@@ -1302,7 +1312,7 @@ async function mountPeopleMap() {
   let L; try { L = await loadL(); } catch (_) { el.classList.add('fail'); return; }
   if (!document.body.contains(el)) return;
   const pins = JSON.parse(el.dataset.pmap);
-  const m = L.map(el, { scrollWheelZoom: false, zoomControl: true });
+  const m = L.map(el, { scrollWheelZoom: false, zoomControl: true, dragging: !TOUCH, tap: !TOUCH });
   m.attributionControl.setPrefix(false);
   L.tileLayer(TILE, { maxZoom: 19, attribution: ATTR }).addTo(m);
   const pts = pins.map(([a, b, ini, name, proj]) => { L.marker([a, b], { icon: L.divIcon({ className: 'ppin', html: `<span>${esc(ini)}</span>`, iconSize: [36, 36], iconAnchor: [18, 18] }), title: name }).bindTooltip(`<b>${esc(name)}</b><br>${esc(proj)}`, { direction: 'top', offset: [0, -16] }).addTo(m); return [a, b]; });
