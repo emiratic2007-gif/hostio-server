@@ -2,6 +2,9 @@
 (() => {
 'use strict';
 
+// Touch devices (phones, tablets): finger-sized targets, no automatic keyboard, maps that let the page scroll.
+const TOUCH = matchMedia('(pointer: coarse)').matches || /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (TOUCH) document.documentElement.classList.add('touch');
 if (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
   const vp = document.querySelector('meta[name=viewport]');
   if (vp && !/maximum-scale/.test(vp.content)) vp.content += ',maximum-scale=1';
@@ -604,7 +607,7 @@ function toast(msg, href, label) {
 const dlg = document.createElement('dialog');
 document.body.appendChild(dlg);
 let dirty = false;
-const TOUCH = matchMedia('(pointer: coarse)').matches;
+
 function modal(html, cls = '') {
   dlg.className = cls; dlg.innerHTML = html;
   if (!dlg.open) { dlg.showModal(); document.documentElement.classList.add('modal-open'); }
@@ -1715,8 +1718,8 @@ document.addEventListener('click', async e => {
       case 'tquick': { const q = tplQuick(ui.tpl)[+el.dataset.q]; if (!q) break; const T = ui.tpl.tasks; if (T.length === 1 && !T[0].title.trim() && !T[0].cl.length) T.splice(0, 1); tplAddTask(T.length, q[0], q[1]); break; }
       case 'tdel': ui.tpl.tasks.splice(+el.dataset.i, 1); ui.tplFocus = Math.max(0, Math.min(ui.tplFocus, ui.tpl.tasks.length - 1)); render(); break;
       case 'tmove': { const i = +el.dataset.i, j = i + Number(el.dataset.d), T = ui.tpl.tasks; if (j >= 0 && j < T.length) { [T[i], T[j]] = [T[j], T[i]]; ui.tplFocus = j; render(); } break; }
-      case 'cl-add': { const i = +el.dataset.i; ui.tpl.tasks[i].cl.push(el.dataset.v); ui.tplFocus = i; render(); tplFocusEl(`.clin[data-cl="${i}"]`); break; }
-      case 'cl-del': { const i = +el.dataset.i; ui.tpl.tasks[i].cl.splice(+el.dataset.j, 1); ui.tplFocus = i; render(); tplFocusEl(`.clin[data-cl="${i}"]`); break; }
+      case 'cl-add': { const i = +el.dataset.i; ui.tpl.tasks[i].cl.push(el.dataset.v); ui.tplFocus = i; render(); if (!TOUCH) tplFocusEl(`.clin[data-cl="${i}"]`); break; }
+      case 'cl-del': { const i = +el.dataset.i; ui.tpl.tasks[i].cl.splice(+el.dataset.j, 1); ui.tplFocus = i; render(); if (!TOUCH) tplFocusEl(`.clin[data-cl="${i}"]`); break; }
       case 'wconfirm': await confirmNoPhoto(el.dataset.p, el.dataset.t, el); break;
       case 'wstart': await workAction('start', el.dataset.p, el); break;
       case 'wstop': await workAction('stop', el.dataset.p, el); break;

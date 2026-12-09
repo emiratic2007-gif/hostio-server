@@ -1268,5 +1268,57 @@ html.modal-open,html.modal-open body{overflow:hidden;overscroll-behavior:none}
 dialog{overscroll-behavior:contain}
 dialog:focus{outline:none}
 @media (max-width:720px){
-  dialog:not(.zoom){-webkit-overflow-scrolling:touch;touch-action:pan-y}
+  dialog:not(.zoom){-webkit-overflow-scrolling:touch;touch-action:pan-y pinch-zoom}
 }
+
+/* v17: phones, browser bars and taps */
+@supports (height:100dvh){
+  .loading,.pub,.split,.shell,.ws,.rep-wrap{min-height:100dvh}
+  .side,.rail{height:100dvh}
+}
+a,button,input,select,textarea,label,summary,[data-act]{touch-action:manipulation}
+button,a{-webkit-tap-highlight-color:rgba(14,36,25,.08)}
+
+/* v18: touch screens of any width (landscape phones, tablets) get the same finger-sized targets */
+.tg.terms{white-space:normal}
+.tg.terms a{display:inline-block;padding:4px 0;margin:-4px 0}
+@media (max-width:420px){
+  .savebar{flex-wrap:wrap}
+  .savebar .btn-p{flex:1 1 100%;order:-1}
+}
+html.touch .mlogo,html.touch .pub-top .logo,html.touch .rail .logo{min-height:40px;min-width:40px;display:inline-flex;align-items:center}
+html.touch .fgt{display:inline-flex;align-items:center;min-height:36px;padding:0 2px}
+html.touch .mnl{display:inline-flex;align-items:center;min-height:36px}
+html.touch .sech .lnk,html.touch .pgate .lnk{display:inline-flex;align-items:center;min-height:36px;padding:0 8px;margin-right:-8px}
+html.touch a.gps,html.touch button.gps{min-height:32px}
+html.touch a[href^="tel:"],html.touch a[href^="mailto:"]{display:inline-block;padding:8px 0;margin:-8px 0}
+html.touch .lnk-d{min-height:40px}
+html.touch .clchip button{min-width:32px;min-height:32px;margin:-6px -8px -6px -2px}
+html.touch .tb .nm{display:inline-block;padding:8px 0;margin:-8px 0}
+html.touch .toast a{display:inline-flex;align-items:center;min-height:36px;padding:0 6px}
+html.touch .avs a{min-width:32px;min-height:32px;display:inline-flex;align-items:center;justify-content:center}
+html.touch .tg.terms a{padding:8px 0;margin:-8px 0
+}
+
+html.touch input:not([type=checkbox]):not([type=radio]):not([type=file]),html.touch select,html.touch textarea,html.touch .inp{font-size:16px!important}
+html.touch .tkc button{width:40px;height:40px}
+html.touch .rail .logo{min-width:40px;justify-content:center}
+
+/* v19: tablets and the smallest phones */
+@media (max-width:900px){
+  table.tb.rsp{display:none}
+  .cards{display:flex;flex-direction:column}
+}
+@media (max-width:1100px){
+  .wk{grid-template-columns:112px repeat(5,minmax(56px,1fr)) repeat(2,minmax(38px,.5fr));min-width:0;column-gap:4px}
+  .wk-dh{padding:4px 4px 10px;gap:4px;flex-wrap:wrap}
+  .wk-dh b{font-size:16px}
+  .cb{padding:7px 9px 9px}
+}
+@media (max-width:420px){
+  .savebar{flex-wrap:nowrap}
+  .savebar .btn-p{flex:1 1 auto;order:0}
+  .savebar .btn-d{font-size:0;gap:0;padding:0 12px;min-width:44px}
+  .calsec .sech h2{font-size:17px}
+}
+@media (max-width:380px){.savebar .btn-q{display:none}}
