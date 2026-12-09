@@ -68,6 +68,8 @@ const go = h => { if (location.hash === h) render(); else location.hash = h; };
 
 /* ================= icons & brand ================= */
 const I = {
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  panel: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/>',
   grid: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
@@ -852,13 +854,16 @@ const loadingView = (t = '') => `<div class="loading"><span class="ldm">${MARK(5
 
 /* ================= manager shell ================= */
 const NAV = [['', 'nav_overview', 'grid'], ['projekti', 'nav_projects', 'folder'], ['kalendar', 'nav_calendar', 'cal'], ['sabloni', 'nav_templates', 'list'], ['tim', 'nav_team', 'team']];
+const railMini = () => { try { return localStorage.getItem('proov-rail') === 'mini'; } catch (_) { return false; } };
 function shell({ active, title, sub, body, actions, mact, noHead }) {
   const rc = S.projects.filter(p => p.status === 'review').length;
   const nav = NAV.map(([k, l, i]) => `<a href="#/${k}" title="${esc(tr(l))}" ${k === active ? 'aria-current="page"' : ''}>${ic(i)}<span class="rl">${tr(l)}</span>${k === '' && rc ? `<span class="badge rl">${rc}</span>` : ''}</a>`).join('');
   const tabs = NAV.map(([k, l, i]) => `<a href="#/${k}" ${k === active ? 'aria-current="page"' : ''}>${ic(i, 22)}<span>${tr(l)}</span>${k === '' && rc ? `<em>${rc}</em>` : ''}</a>`).join('');
-  return `<div class="shell">
-  <aside class="rail"><a class="logo" href="#/" aria-label="Proov">${LOGO(22)}</a><nav class="nav" aria-label="${esc(tr('menu'))}">${nav}</nav>
-    <a class="orgb" href="#/postavke" title="${esc(tr('settings'))}" ${active === 'postavke' ? 'aria-current="page"' : ''}>${ORGAV()}<span class="grow rl"><span class="on" style="display:block">${esc(S.org.name)}</span><span class="xs mut">${esc(S.me.name)}</span></span></a></aside>
+  const mini = railMini();
+  return `<div class="shell ${mini ? 'rmini' : ''}">
+  <aside class="rail"><div class="rtop"><a class="logo" href="#/" aria-label="Proov">${LOGO(22)}</a><button class="rtog" type="button" data-act="rail" aria-expanded="${!mini}" title="${esc(tr(mini ? 'showMenu' : 'hideMenu'))}" aria-label="${esc(tr(mini ? 'showMenu' : 'hideMenu'))}">${ic('panel', 19)}</button></div><nav class="nav" aria-label="${esc(tr('menu'))}">${nav}</nav>
+    <div class="rbot nav"><a href="#/postavke" title="${esc(tr('settings'))}" ${active === 'postavke' ? 'aria-current="page"' : ''}>${ic('gear')}<span class="rl">${tr('settings')}</span></a></div>
+    <a class="orgb" href="#/postavke" title="${esc(S.org.name)}">${ORGAV()}<span class="grow rl"><span class="on" style="display:block">${esc(S.org.name)}</span><span class="xs mut">${esc(S.me.name)}</span></span></a></aside>
   <main class="main">
     <div class="mtop"><h1>${esc(title)}</h1><div class="acts">${mact || ''}<a class="avl" href="#/postavke" aria-label="${esc(tr('settings'))}" style="text-decoration:none">${ORGAV()}</a></div></div>
     ${noHead ? `<h1 class="vh">${esc(title)}</h1>` : `<div class="head only-d"><div>${sub ? `<div class="dt">${sub}</div>` : ''}<h1>${esc(title)}</h1></div>${actions ? `<div class="acts">${actions}</div>` : ''}</div>`}
@@ -1633,6 +1638,7 @@ document.addEventListener('click', async e => {
     switch (a) {
       case 'close': closeModal(); break;
       case 'logout': await logout(); break;
+      case 'rail': { const mini = !railMini(); try { localStorage.setItem('proov-rail', mini ? 'mini' : 'full'); } catch (_) { /* ignore */ } const sh = app.querySelector('.shell'); if (sh) sh.classList.toggle('rmini', mini); el.setAttribute('aria-expanded', String(!mini)); const lbl = tr(mini ? 'showMenu' : 'hideMenu'); el.title = lbl; el.setAttribute('aria-label', lbl); break; }
       case 'resend-verify': { el.disabled = true; try { await fn({ action: 'resend_verify', lang: LANG }); toast(tr('mailSent')); } catch (e) { toast(errMsg(e)); } finally { el.disabled = false; } break; }
       case 'check-verify': { el.disabled = true; try { await checkVerified(true); } finally { el.disabled = false; } break; }
       case 'scroll': { const x = document.getElementById(el.dataset.to); if (x) x.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); break; }

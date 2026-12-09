@@ -925,3 +925,9 @@ it: {
   const r = { bs: "Zapamti me", en: "Remember me", de: "Angemeldet bleiben", fr: "Rester connecté", it: "Ricordami" };
   for (const l in r) D[l].rememberMe = r[l];
 })(window.PROOV_I18N);
+
+/* v12: collapsible menu */
+(function (D) {
+  const T = { bs: ["Sakrij meni", "Prikaži meni"], en: ["Hide menu", "Show menu"], de: ["Menü ausblenden", "Menü einblenden"], fr: ["Masquer le menu", "Afficher le menu"], it: ["Nascondi menu", "Mostra menu"] };
+  for (const l in T) { D[l].hideMenu = T[l][0]; D[l].showMenu = T[l][1]; }
+})(window.PROOV_I18N);
