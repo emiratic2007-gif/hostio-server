@@ -1053,41 +1053,66 @@ function projectForm(p) {
 /* ---------- calendar ---------- */
 function weekStart(off) { const d = today0(); return addD(d, -((d.getDay() + 6) % 7) + off * 7); }
 function calendar(compact) {
-  const ws = weekStart(compact ? 0 : ui.week), days = [0, 1, 2, 3, 4].map(i => addD(ws, i)), we = addD(ws, 4), t0 = today0();
+  const ws = weekStart(compact ? 0 : ui.week), days = [0, 1, 2, 3, 4, 5, 6].map(i => addD(ws, i)), we = days[6], t0 = today0();
   const idx = d => Math.round((d - ws) / DAY);
-  const vis = S.projects.filter(p => p.status !== 'completed' && pd(p.start_date) <= we && (pd(p.due_date) >= ws || (isLate(p) && t0 >= ws)));
+  const endOf = p => (isLate(p) && t0 > pd(p.due_date)) ? t0 : pd(p.due_date);
+  const vis = S.projects.filter(p => pd(p.start_date) <= we && endOf(p) >= ws).sort((a, b) => a.start_date.localeCompare(b.start_date) || a.name.localeCompare(b.name));
   const rowKey = p => p.team_id || (pmOf(p.id).length ? 'pm:' + [...pmOf(p.id)].sort().join(',') : null);
   const rows = S.teams.map(t => ({ id: t.id, name: t.name, sub: t.kind === 'subcontractor' ? tr('subcontractorL') : '' }));
   const seenK = new Set();
   vis.forEach(p => { const k = rowKey(p); if (k && k.startsWith('pm:') && !seenK.has(k)) { seenK.add(k); rows.push({ id: k, name: assignLabel(p), sub: tr('chosenPeople') }); } });
-  if (vis.some(p => !rowKey(p))) rows.push({ id: null, name: tr('noTeam') });
-  let r = 2, cells = days.map((d, i) => `<div class="dh ${sameDay(d, t0) ? 'td' : ''}" style="grid-row:1;grid-column:${i + 2}">${sameDay(d, t0) ? `<span>${esc(dayHead(d))}</span>` : esc(dayHead(d))}</div>`).join('');
+  if (vis.some(p => !rowKey(p))) rows.push({ id: null, name: tr('noTeam'), sub: '' });
+  const ti = days.findIndex(d => sameDay(d, t0));
+  const late = vis.filter(isLate).length, rev = vis.filter(p => p.status === 'review').length;
+  const pct = p => { const g = prog(p); return g.total ? Math.round(g.done / g.total * 100) : 0; };
+  const metaLine = p => { const g = prog(p); return `${esc(tr(ST[p.status][0]))}${isLate(p) && p.status !== 'review' ? ', ' + esc(trn('lateN', lateDays(p)).toLowerCase()) : ''} · ${g.done}/${g.total}`; };
+
+  /* desktop: week grid, one row per team */
+  let r = 2, body = '', lines = '';
   for (const row of rows) {
-    const ps = vis.filter(p => rowKey(p) === row.id).sort((a, b) => a.start_date.localeCompare(b.start_date));
+    const ps = vis.filter(p => rowKey(p) === row.id);
     const lanes = [];
     const placed = ps.map(p => {
-      const s = Math.max(0, idx(pd(p.start_date)));
-      const endD = isLate(p) ? (t0 > we ? we : (t0 < pd(p.due_date) ? pd(p.due_date) : t0)) : pd(p.due_date);
-      const e = Math.max(s, Math.min(4, idx(endD)));
+      const s = Math.max(0, idx(pd(p.start_date))), e = Math.min(6, idx(endOf(p)));
       let li = lanes.findIndex(x => x < s); if (li < 0) { li = lanes.length; lanes.push(e); } else lanes[li] = e;
-      return { p, s, e, li };
+      return { p, s, e, li, cutL: pd(p.start_date) < ws, cutR: endOf(p) > we };
     });
     const n = Math.max(1, lanes.length);
-    cells += `<div class="tm" style="grid-row:${r}/span ${n};grid-column:1">${esc(row.name)}${row.sub ? `<div class="xs mut" style="font-weight:400">${esc(row.sub)}</div>` : ''}</div>`;
+    lines += `<div class="wk-line" style="grid-row:${r}/span ${n}"></div>`;
+    body += `<div class="wk-team" style="grid-row:${r}/span ${n}"><b>${esc(row.name)}</b>${row.sub ? `<span>${esc(row.sub)}</span>` : ''}</div>`;
     placed.forEach(x => {
-      const ov = placed.find(y => y !== x && y.s <= x.e && x.s <= y.e);
-      const g = prog(x.p);
-      cells += `<a class="blk k-${tone(x.p)} ${ov ? 'ovl' : ''}" href="#/projekti/${x.p.id}" style="grid-row:${r + x.li};grid-column:${x.s + 2}/span ${x.e - x.s + 1};--d:${x.s}" title="${esc(x.p.name)}"><b>${esc(x.p.name)}</b>${ov ? tr('overlap') : x.p.status === 'review' ? tr('st_review') : `${g.done}/${g.total}${isLate(x.p) ? ', ' + tr('late').toLowerCase() : ''}`}</a>`;
+      const ov = placed.some(y => y !== x && y.p.status !== 'completed' && x.p.status !== 'completed' && y.s <= x.e && x.s <= y.e);
+      body += `<a class="cb t-${tone(x.p)} ${x.cutL ? 'cl' : ''} ${x.cutR ? 'cr' : ''}" href="#/projekti/${x.p.id}" style="grid-row:${r + x.li};grid-column:${x.s + 2}/span ${x.e - x.s + 1}" title="${esc(x.p.name)}${x.p.address ? ', ' + esc(x.p.address) : ''}">
+        <span class="cb-n">${ov ? `<i class="ovd" title="${esc(tr('overlap'))}"></i>` : ''}${esc(x.p.name)}</span><span class="cb-m">${metaLine(x.p)}</span><i class="cb-p"><i style="width:${pct(x.p)}%"></i></i></a>`;
     });
-    if (!placed.length) cells += `<div class="blk free" style="grid-row:${r};grid-column:2/span 5">${tr('free')}</div>`;
+    if (!placed.length) body += `<div class="wk-free" style="grid-row:${r};grid-column:2/span 7">${tr('free')}</div>`;
     r += n;
   }
-  const agDays = days.map(d => ({ d, ps: vis.filter(p => pd(p.start_date) <= d && (pd(p.due_date) >= d || (isLate(p) && sameDay(d, t0)))) })).filter(x => x.ps.length);
-  const agenda = agDays.length ? agDays.map(({ d, ps }) => `<div class="agd"><h3 class="${sameDay(d, t0) ? 'td' : ''}">${esc(longDate(d))}</h3>${ps.map(p => `<a class="li" href="#/projekti/${p.id}"><span class="dot d-${tone(p)}"></span><span class="grow"><span class="nm b6">${esc(p.name)}</span><span class="xs mut" style="display:block">${esc(teamName(p.team_id))}</span></span>${pill(p)}</a>`).join('')}</div>`).join('') : `<p class="sm mut">${tr('noWeekWork')}</p>`;
-  const nav = compact ? `<a class="lnk sm" href="#/kalendar">${tr('nav_calendar')}</a>` : `<div class="wnav"><button class="ibtn" type="button" data-act="week" data-d="-1" aria-label="${esc(tr('prevWeek'))}">${ic('back', 18, 2)}</button><button class="btn btn-o btn-s" type="button" data-act="week" data-d="0">${tr('today')}</button><button class="ibtn" type="button" data-act="week" data-d="1" aria-label="${esc(tr('nextWeek'))}">${ic('next', 18, 2)}</button></div>`;
-  const title = `${fmt({ day: 'numeric', month: 'long' }).format(days[0])} – ${fmt({ day: 'numeric', month: 'long' }).format(days[4])}`;
-  return `<section class="card sec"><div class="sech"><h2>${compact ? tr('thisWeek') : esc(title)}</h2>${nav}</div>
-    ${rows.length ? `<div class="calw"><div class="ox"><div class="cal">${cells}</div></div></div><div class="agenda">${agenda}</div>` : `<div class="empty"><h3>${tr('noTeams')}</h3><a class="btn btn-o" href="#/tim">${tr('addTeam')}</a></div>`}</section>`;
+  const head = days.map((d, i) => `<div class="wk-dh ${i === ti ? 'td' : ''} ${i > 4 ? 'we' : ''}" style="grid-column:${i + 2}"><span>${esc(cap(fmt({ weekday: 'short' }).format(d)))}</span><b>${d.getDate()}</b></div>`).join('');
+  const bands = days.map((d, i) => (i === ti || i > 4) ? `<div class="wk-band ${i === ti ? 'td' : 'we'}" style="grid-column:${i + 2};grid-row:1/span ${r - 1}"></div>` : '').join('');
+  const legend = [['plan', 'st_planned'], ['prog', 'st_progress'], ['rev', 'st_review'], ['bad', 'late'], ['done', 'st_done']].map(([t, k]) => `<span><i class="lg t-${t}"></i>${esc(tr(k))}</span>`).join('');
+  const grid = rows.length ? `<div class="wk-wrap"><div class="wk" style="grid-template-rows:auto repeat(${r - 2},minmax(58px,auto))">${bands}<div class="wk-corner"></div>${head}${lines}${body}</div></div><div class="wk-legend">${legend}</div>` : '';
+
+  /* phone: pick a day, see that day's work */
+  const sel = Math.min(6, Math.max(0, ui.calDay != null && ui.calWeek === (compact ? 0 : ui.week) ? ui.calDay : (ti >= 0 ? ti : 0)));
+  const on = d => vis.filter(p => pd(p.start_date) <= d && endOf(p) >= d);
+  const strip = days.map((d, i) => { const k = on(d).length; return `<button type="button" class="ds ${i === sel ? 'on' : ''} ${i === ti ? 'td' : ''}" data-act="calday" data-i="${i}" data-w="${compact ? 0 : ui.week}" aria-pressed="${i === sel}"><span>${esc(cap(fmt({ weekday: 'short' }).format(d)))}</span><b>${d.getDate()}</b><i>${k ? '<em></em>'.repeat(Math.min(3, k)) : ''}</i></button>`; }).join('');
+  const sd = days[sel], list = on(sd);
+  const cards = list.length ? list.map(p => {
+    const len = Math.round((pd(p.due_date) - pd(p.start_date)) / DAY) + 1, dn = Math.round((sd - pd(p.start_date)) / DAY) + 1;
+    const when = isLate(p) && sd > pd(p.due_date) ? `<span class="t-red b6">${esc(trn('lateN', lateDays(p)))}</span>` : sameDay(sd, pd(p.due_date)) ? `<span class="b6">${esc(tr('dueToday'))}</span>` : esc(tr('dayXofY', { x: dn, y: len }));
+    return `<a class="dcard t-${tone(p)}" href="#/projekti/${p.id}"><div class="sb"><b class="nm">${esc(p.name)}</b>${pill(p)}</div>
+      <div class="xs mut dmeta">${ic('team', 14)}<span>${esc(assignLabel(p))}</span>${p.address ? `${ic('pin', 14)}<span>${esc(p.address)}</span>` : ''}</div>
+      <div class="segl">${segs(p)}<span class="cnt">${prog(p).done}/${prog(p).total}</span></div>
+      <div class="xs mut sb"><span>${esc(fDay(p.start_date))} – ${esc(fDay(p.due_date))}</span><span>${when}</span></div></a>`;
+  }).join('') : `<p class="dnone">${tr('noDayWork')}</p>`;
+  const phone = `<div class="wkm"><div class="dstrip">${strip}</div><div class="dlist">${cards}</div></div>`;
+
+  const sum = vis.length ? `<span class="wk-sum">${esc(trn('weekProjects', vis.length))}${late ? ` · <b class="t-red">${esc(trn('k_lateN', late))}</b>` : ''}${rev ? ` · <b class="t-amber">${esc(trn('k_revN', rev))}</b>` : ''}</span>` : '';
+  const nav = compact ? `<a class="lnk sm" href="#/kalendar">${tr('nav_calendar')}</a>` : `<div class="wnav"><button class="ibtn" type="button" data-act="week" data-d="-1" aria-label="${esc(tr('prevWeek'))}">${ic('back', 18, 2)}</button><button class="btn btn-o btn-s" type="button" data-act="week" data-d="0" ${ui.week === 0 ? 'disabled' : ''}>${tr('today')}</button><button class="ibtn" type="button" data-act="week" data-d="1" aria-label="${esc(tr('nextWeek'))}">${ic('next', 18, 2)}</button></div>`;
+  const title = `${fmt({ day: 'numeric', month: 'long' }).format(days[0])} – ${fmt({ day: 'numeric', month: 'long' }).format(days[6])}`;
+  return `<section class="card sec calsec"><div class="sech"><div><h2>${compact ? tr('thisWeek') : esc(title)}</h2>${sum}</div>${nav}</div>
+    ${rows.length || vis.length ? `${grid}${phone}` : `<div class="empty"><h3>${tr('noTeams')}</h3><a class="btn btn-o" href="#/tim">${tr('addTeam')}</a></div>`}</section>`;
 }
 const calendarPage = () => shell({ active: 'kalendar', title: tr('nav_calendar'), body: calendar(false), actions: newBtn(), mact: newIco() });
 
@@ -1675,6 +1700,7 @@ document.addEventListener('click', async e => {
       case 'zoom': { const t = S.tasks.find(x => x.id === el.dataset.t); const u = t && photoUrl(t.photo_path); if (u) modal(`<img src="${esc(u)}" alt="${esc(t.title)}"><div class="zc"><span><b>${esc(t.title)}</b><span style="color:#8FA398"> · ${t.done_by ? esc(memName(t.done_by)) + ', ' : ''}${t.done_at ? fDT(t.done_at) : ''}</span> ${gpsChip(P(t.project_id) || {}, t)}</span><button class="btn btn-o btn-s" type="button" data-act="close">${tr('close')}</button></div>`, 'zoom'); break; }
       case 'ptab': ui.ptab = el.dataset.v; render(); break;
       case 'week': ui.week = el.dataset.d === '0' ? 0 : ui.week + Number(el.dataset.d); render(); break;
+      case 'calday': ui.calDay = Number(el.dataset.i); ui.calWeek = Number(el.dataset.w); render(); break;
       case 'tadd': tplAddTask(ui.tpl.tasks.length); break;
       case 'tquick': { const q = tplQuick(ui.tpl)[+el.dataset.q]; if (!q) break; const T = ui.tpl.tasks; if (T.length === 1 && !T[0].title.trim() && !T[0].cl.length) T.splice(0, 1); tplAddTask(T.length, q[0], q[1]); break; }
       case 'tdel': ui.tpl.tasks.splice(+el.dataset.i, 1); ui.tplFocus = Math.max(0, Math.min(ui.tplFocus, ui.tpl.tasks.length - 1)); render(); break;

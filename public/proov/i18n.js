@@ -931,3 +931,25 @@ it: {
   const T = { bs: ["Sakrij meni", "Prikaži meni"], en: ["Hide menu", "Show menu"], de: ["Menü ausblenden", "Menü einblenden"], fr: ["Masquer le menu", "Afficher le menu"], it: ["Nascondi menu", "Mostra menu"] };
   for (const l in T) { D[l].hideMenu = T[l][0]; D[l].showMenu = T[l][1]; }
 })(window.PROOV_I18N);
+
+/* v13: calendar */
+(function (D) {
+  const T = {
+    bs: { dayXofY: "Dan {x} od {y}", dueToday: "Rok je danas", noDayWork: "Za ovaj dan nema planiranog posla.",
+      weekProjects: { one: "{n} projekat ove sedmice", few: "{n} projekta ove sedmice", other: "{n} projekata ove sedmice" },
+      k_lateN: { one: "{n} kasni", few: "{n} kasne", other: "{n} kasni" }, k_revN: { one: "{n} čeka provjeru", few: "{n} čekaju provjeru", other: "{n} čeka provjeru" } },
+    en: { dayXofY: "Day {x} of {y}", dueToday: "Due today", noDayWork: "Nothing is planned for this day.",
+      weekProjects: { one: "{n} project this week", other: "{n} projects this week" },
+      k_lateN: { one: "{n} late", other: "{n} late" }, k_revN: { one: "{n} awaiting review", other: "{n} awaiting review" } },
+    de: { dayXofY: "Tag {x} von {y}", dueToday: "Heute fällig", noDayWork: "Für diesen Tag ist nichts geplant.",
+      weekProjects: { one: "{n} Projekt diese Woche", other: "{n} Projekte diese Woche" },
+      k_lateN: { one: "{n} im Verzug", other: "{n} im Verzug" }, k_revN: { one: "{n} wartet auf Prüfung", other: "{n} warten auf Prüfung" } },
+    fr: { dayXofY: "Jour {x} sur {y}", dueToday: "Échéance aujourd’hui", noDayWork: "Rien n’est prévu ce jour-là.",
+      weekProjects: { one: "{n} projet cette semaine", other: "{n} projets cette semaine" },
+      k_lateN: { one: "{n} en retard", other: "{n} en retard" }, k_revN: { one: "{n} à contrôler", other: "{n} à contrôler" } },
+    it: { dayXofY: "Giorno {x} di {y}", dueToday: "Scade oggi", noDayWork: "Niente in programma per questo giorno.",
+      weekProjects: { one: "{n} progetto questa settimana", other: "{n} progetti questa settimana" },
+      k_lateN: { one: "{n} in ritardo", other: "{n} in ritardo" }, k_revN: { one: "{n} da verificare", other: "{n} da verificare" } }
+  };
+  for (const l in T) Object.assign(D[l], T[l]);
+})(window.PROOV_I18N);
