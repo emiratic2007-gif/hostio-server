@@ -1066,3 +1066,14 @@ dialog.wide{max-width:min(940px,calc(100vw - 24px))}
 .termsbar{display:flex;gap:16px;align-items:center;padding:18px 20px;border-color:#C8D5F0;background:linear-gradient(90deg,#F2F6FD,#fff)}
 .termsbar>svg{color:var(--blue);flex:none}.termsbar p{margin:2px 0 6px}
 @media (max-width:640px){.termsbar{flex-direction:column;align-items:flex-start}}
+
+/* v11: e-mail confirmation and password reset */
+.lrow{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.fgt{font-size:13px;font-weight:600;text-decoration:none}
+.fgt:hover{text-decoration:underline}
+.aico{display:grid;place-items:center;width:56px;height:56px;border-radius:16px;background:var(--green-t);color:var(--green-d)}
+.aico.ok{background:var(--forest);color:var(--green-b)}
+.form .loading{min-height:180px}
+.form .sub b{color:var(--ink);font-weight:600;word-break:break-all}
+button.lnk{border:none;background:none;padding:0;color:var(--green);cursor:pointer;font-size:inherit}
+button.lnk:hover{text-decoration:underline}

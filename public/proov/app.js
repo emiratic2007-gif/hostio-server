@@ -7,7 +7,10 @@ const sb = window.supabase.createClient(CFG.url, CFG.key, {
   auth: { persistSession: true, autoRefreshToken: true, storageKey: 'proov-auth', detectSessionInUrl: false }
 });
 const app = document.getElementById('app');
-const BASE = location.origin + '/proov/';
+const HOME_HOST = 'proov.hostio.ba';
+const ON_OLD_HOST = /^(www\.)?hostio\.ba$/.test(location.hostname);
+const BASE = /(^|\.)hostio\.ba$/.test(location.hostname) ? 'https://' + HOME_HOST + '/' : location.origin + '/proov/';
+const VERIFY_SINCE = Date.parse('2026-12-09T13:00:00Z'); // accounts created before this were set up without e-mail confirmation
 const D = window.PROOV_I18N;
 
 /* ================= i18n ================= */
@@ -280,6 +283,7 @@ async function uploadItem(it) {
 }
 let flushing = false;
 async function flushQueue() {
+  if (movePending && !flushing && !S.queue.length && S.session) { moveHome(S.session); return; }
   if (flushing || !navigator.onLine || !S.queue.length) return;
   flushing = true; let n = 0;
   try {
@@ -291,6 +295,7 @@ async function flushQueue() {
     }
   } finally { flushing = false; }
   if (n) { toast(trn('sentN', n)); await refresh(); }
+  if (movePending && !S.queue.length) moveHome(S.session);
 }
 
 /* ================= camera ================= */
@@ -706,7 +711,7 @@ function login() {
   return `<div class="split">${sideHtml(0)}<div class="formwrap"><form class="form" data-form="login" novalidate>${formTop()}
     <h1>${tr('login')}</h1>
     <div class="fld"><label for="le">${tr('email')}</label><input id="le" name="email" type="email" autocomplete="email" required></div>
-    <div class="fld"><label for="lp">${tr('password')}</label><input id="lp" name="password" type="password" autocomplete="current-password" required></div>
+    <div class="fld"><div class="lrow"><label for="lp">${tr('password')}</label><a class="fgt" href="#/lozinka">${tr('forgotPw')}</a></div><input id="lp" name="password" type="password" autocomplete="current-password" required></div>
     <div class="err" role="alert"></div>
     <button class="btn btn-p btn-lg btn-w" type="submit">${tr('loginBtn')}</button>
     <p class="foot">${tr('noAccount')} <a href="#/start">${tr('registerCompany')}</a></p>
@@ -752,6 +757,86 @@ function noAccess() {
   return `<div class="split">${sideHtml(0)}<div class="formwrap"><div class="form">${formTop()}
     <h1>${tr('noAccessH')}</h1><p class="sub">${tr('noAccessP')}</p>
     <a class="btn btn-p btn-lg btn-w" href="#/start">${tr('registerCompany')}</a><button class="btn btn-o btn-lg btn-w" data-act="logout">${tr('logout')}</button></div></div></div>`;
+}
+/* ---- e-mail confirmation and password reset ---- */
+const authCard = body => `<div class="split">${sideHtml(0)}<div class="formwrap">${body}</div></div>`;
+function forgotView() {
+  if (ui.forgotSent) return authCard(`<div class="form">${formTop()}<span class="aico">${ic('mail', 26, 1.8)}</span><h1>${tr('fpSentH')}</h1><p class="sub">${tr('fpSentP', { email: `<b>${esc(ui.forgotSent)}</b>` })}</p><a class="btn btn-o btn-lg btn-w" href="#/prijava">${tr('backToLogin')}</a></div>`);
+  return authCard(`<form class="form" data-form="forgot" novalidate>${formTop()}
+    <h1>${tr('fpH')}</h1><p class="sub">${tr('fpP')}</p>
+    <div class="fld"><label for="fe">${tr('email')}</label><input id="fe" name="email" type="email" maxlength="254" autocomplete="email" required value="${esc(ui.forgotEmail || '')}"></div>
+    <div class="err" role="alert"></div>
+    <button class="btn btn-p btn-lg btn-w" type="submit">${tr('fpBtn')}</button>
+    <p class="foot"><a href="#/prijava">${tr('backToLogin')}</a></p></form>`);
+}
+function resetView(token) {
+  const st = ui.reset && ui.reset.token === token ? ui.reset.state : 'check';
+  if (st === 'check') { checkReset(token); return authCard(`<div class="form">${formTop()}${loadingView()}</div>`); }
+  if (st === 'bad' || st === 'expired') return authCard(`<div class="form">${formTop()}<h1>${tr(st === 'bad' ? 'rpBadH' : 'rpExpH')}</h1><p class="sub">${tr('rpBadP')}</p><a class="btn btn-p btn-lg btn-w" href="#/lozinka">${tr('fpBtn')}</a><p class="foot"><a href="#/prijava">${tr('backToLogin')}</a></p></div>`);
+  return authCard(`<form class="form" data-form="reset" data-token="${esc(token)}" novalidate>${formTop()}
+    <h1>${tr('rpH')}</h1><p class="sub">${tr('rpP')}</p>
+    <div class="fld"><label for="rp1">${tr('newPw')}</label><input id="rp1" name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required><span class="hint">${tr('pwHint')}</span></div>
+    <div class="fld"><label for="rp2">${tr('repeatPw')}</label><input id="rp2" name="password2" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></div>
+    <div class="err" role="alert"></div>
+    <button class="btn btn-p btn-lg btn-w" type="submit">${tr('rpBtn')}</button></form>`);
+}
+async function checkReset(token) {
+  ui.reset = { token, state: 'wait' };
+  let state = 'ok';
+  try { await fn({ action: 'reset_check', token }); } catch (e) { state = /expired/.test(String(e && e.message)) ? 'expired' : (/fetch|network/i.test(String(e && e.message)) ? 'ok' : 'bad'); }
+  if (ui.reset && ui.reset.token === token) { ui.reset.state = state; ui.last = null; render(); }
+}
+function confirmView(token) {
+  const c = ui.confirm && ui.confirm.token === token ? ui.confirm : null;
+  if (!c) { runConfirm(token); return authCard(`<div class="form">${formTop()}${loadingView(tr('confirming'))}</div>`); }
+  if (c.state === 'wait') return authCard(`<div class="form">${formTop()}${loadingView(tr('confirming'))}</div>`);
+  if (c.state === 'ok') return authCard(`<div class="form">${formTop()}<span class="aico ok">${ic('check', 26, 2.4)}</span><h1>${tr('cfOkH')}</h1><p class="sub">${tr('cfOkP')}</p><a class="btn btn-p btn-lg btn-w" href="${S.session ? '#/' : '#/prijava'}">${S.session ? tr('continue') : tr('loginBtn')}</a></div>`);
+  return authCard(`<div class="form">${formTop()}<h1>${tr(c.state === 'expired' ? 'cfExpH' : 'cfBadH')}</h1><p class="sub">${tr('cfBadP')}</p>${S.session ? `<button class="btn btn-p btn-lg btn-w" type="button" data-act="resend-verify">${tr('resendMail')}</button>` : `<a class="btn btn-p btn-lg btn-w" href="#/prijava">${tr('loginBtn')}</a>`}</div>`);
+}
+async function runConfirm(token) {
+  ui.confirm = { token, state: 'wait' };
+  let state = 'ok';
+  try { await fn({ action: 'verify', token }); if (S.session) { const r = await sb.auth.refreshSession(); if (r.data && r.data.session) S.session = r.data.session; if (!S.me) await loadMembership().catch(() => {}); } }
+  catch (e) { state = /expired/.test(String(e && e.message)) ? 'expired' : 'bad'; }
+  if (ui.confirm && ui.confirm.token === token) { ui.confirm.state = state; ui.last = null; render(); }
+}
+const needsVerify = () => {
+  const u = S.session && S.session.user; if (!u) return false;
+  const md = u.user_metadata || {}, am = u.app_metadata || {};
+  if (md.invited || am.ev || String(u.email || '').endsWith('@radnik.proov.ba')) return false;
+  return Date.parse(u.created_at) > VERIFY_SINCE;
+};
+function verifyGate() {
+  const email = (S.session && S.session.user && S.session.user.email) || '';
+  startVerifyPoll();
+  return authCard(`<div class="form">${formTop()}<span class="aico">${ic('mail', 26, 1.8)}</span>
+    <h1>${tr('vgH')}</h1><p class="sub">${tr('vgP', { email: `<b>${esc(email)}</b>` })}</p>
+    <p class="hint">${tr('vgSpam')}</p>
+    <button class="btn btn-p btn-lg btn-w" type="button" data-act="check-verify">${tr('vgDone')}</button>
+    <button class="btn btn-o btn-lg btn-w" type="button" data-act="resend-verify">${tr('resendMail')}</button>
+    <p class="foot">${tr('vgWrong')} <button class="lnk" type="button" data-act="logout">${tr('logout')}</button></p></div>`);
+}
+let verifyPoll = null;
+function startVerifyPoll() {
+  if (verifyPoll) return;
+  verifyPoll = setInterval(async () => {
+    if (!S.session || !needsVerify()) { clearInterval(verifyPoll); verifyPoll = null; return; }
+    if (document.hidden) return;
+    await checkVerified(false);
+  }, 6000);
+}
+let checkingVerify = false;
+async function checkVerified(tell) {
+  if (checkingVerify) return false;
+  checkingVerify = true;
+  try { return await checkVerifiedNow(tell); } finally { checkingVerify = false; }
+}
+async function checkVerifiedNow(tell) {
+  const r = await sb.auth.refreshSession().catch(() => null);
+  if (r && r.data && r.data.session) S.session = r.data.session;
+  if (!needsVerify()) { if (!S.me) await loadMembership().catch(() => {}); ui.last = null; render(); toast(tr('cfOkH')); return true; }
+  if (tell) toast(tr('vgNotYet'));
+  return false;
 }
 const loadingView = (t = '') => `<div class="loading"><span class="ldm">${MARK(56)}</span>${t ? `<span>${esc(t)}</span>` : ''}</div>`;
 
@@ -1332,15 +1417,19 @@ function render() {
   dirty = false;
   const r = parts(), [a, b, c] = r, key = r.join('/');
   const changed = key !== ui.last;
-  if (changed) { ui.rejecting = null; if (a !== 'z') { if (ui.draft) URL.revokeObjectURL(ui.draft.src); ui.draft = null; } if (a !== 'p') ui.filter = 'all'; if (a !== 'sabloni') ui.tplKey = null; }
+  if (changed) { if (a !== 'lozinka') ui.forgotSent = null; ui.rejecting = null; if (a !== 'z') { if (ui.draft) URL.revokeObjectURL(ui.draft.src); ui.draft = null; } if (a !== 'p') ui.filter = 'all'; if (a !== 'sabloni') ui.tplKey = null; }
   let html, isLanding = false;
   if (S.booting) html = loadingView();
   else if (LEGAL_ROUTES[a]) html = legalPage(LEGAL_ROUTES[a]);
+  else if (a === 'potvrda' && b) html = confirmView(b);
+  else if (a === 'nova-lozinka' && b) html = resetView(b);
+  else if (a === 'lozinka' && !S.session) html = forgotView();
   else if (!S.session) {
     if (a === 'start') { if (!ui.wiz || ui.wiz.step > 1) ui.wiz = { step: 1, teams: [{ name: tr('team') + ' 1', sub: false }] }; html = wizard(); }
     else if (a === 'prijava') html = login();
     else { html = landing(); isLanding = true; }
-  } else if (!S.me) {
+  } else if (needsVerify()) html = verifyGate();
+  else if (!S.me) {
     if (a === 'start' || !(S.session.user.user_metadata || {}).invited) { if (!ui.wiz || ui.wiz.step < 2) ui.wiz = Object.assign(ui.wiz || {}, { step: 2, teams: [{ name: tr('team') + ' 1', sub: false }] }); html = wizard(); }
     else html = noAccess();
   } else if (a === 'start' && ui.wiz && ui.wiz.step >= 3) html = wizard();
@@ -1472,7 +1561,7 @@ async function saveWizard(form) {
     Object.assign(w, { name, email });
     if (!name) throw U('e_name');
     if (fd.get('terms') !== 'on') throw U('e_terms');
-    await fn({ action: 'signup', email, password, name, terms: true });
+    await fn({ action: 'signup', email, password, name, terms: true, lang: LANG });
     const r = await sb.auth.signInWithPassword({ email, password }); if (r.error) throw r.error;
     S.session = r.data.session; w.step = 2; return;
   }
@@ -1512,6 +1601,8 @@ document.addEventListener('click', async e => {
     switch (a) {
       case 'close': closeModal(); break;
       case 'logout': await logout(); break;
+      case 'resend-verify': { el.disabled = true; try { await fn({ action: 'resend_verify', lang: LANG }); toast(tr('mailSent')); } catch (e) { toast(errMsg(e)); } finally { el.disabled = false; } break; }
+      case 'check-verify': { el.disabled = true; try { await checkVerified(true); } finally { el.disabled = false; } break; }
       case 'scroll': { const x = document.getElementById(el.dataset.to); if (x) x.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); break; }
       case 'ind': ui.wiz.industry = el.dataset.v; ui.wiz.picks = null; app.querySelectorAll('[data-act=ind]').forEach(b => b.setAttribute('aria-pressed', b === el)); break;
       case 'wteam-add': ui.wiz.teams.push({ name: tr('team') + ' ' + (ui.wiz.teams.length + 1), sub: false }); render(); break;
@@ -1624,6 +1715,24 @@ document.addEventListener('submit', async e => {
       S.session = r.data.session; await loadMembership(); location.hash = '#/'; ui.last = null; render(); return;
     }
     if (k === 'wiz') { await saveWizard(f); ui.last = null; render(); return; }
+    if (k === 'forgot') {
+      const email = v('email').toLowerCase(); ui.forgotEmail = email;
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new Error('bad_email');
+      await fn({ action: 'forgot', email, lang: LANG });
+      ui.forgotSent = email; ui.last = null; render(); return;
+    }
+    if (k === 'reset') {
+      const pw = String(fd.get('password') || ''), pw2 = String(fd.get('password2') || '');
+      if (pw.length < 8) throw new Error('weak_password');
+      if (pw !== pw2) throw U('e_pwMatch');
+      let d;
+      try { d = await fn({ action: 'reset', token: f.dataset.token, password: pw }); }
+      catch (e) { const m = String(e && e.message); if (/invalid_link|link_expired/.test(m)) { ui.reset = { token: f.dataset.token, state: /expired/.test(m) ? 'expired' : 'bad' }; ui.last = null; render(); return; } throw e; }
+      await sb.auth.signOut({ scope: 'local' }).catch(() => {});
+      const r = await sb.auth.signInWithPassword({ email: d.email, password: pw }); if (r.error) throw r.error;
+      S.session = r.data.session; ui.reset = null; await loadMembership();
+      history.replaceState(null, '', '#/'); ui.last = null; render(); toast(tr('rpDone')); return;
+    }
     if (k === 'new-project' || k === 'edit-project') {
       if (!v('name')) throw U('e_projName');
       if (v('due') < v('start')) throw new Error('projects_due_check');
@@ -1707,12 +1816,42 @@ document.addEventListener('toggle', e => { if (e.target.classList && e.target.cl
 window.addEventListener('hashchange', () => { closeModal(); render(); });
 window.addEventListener('online', () => { flushQueue(); softRender(); });
 window.addEventListener('offline', softRender);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.me) { flushQueue(); refresh(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.session && needsVerify()) checkVerified(false); if (!document.hidden && S.me) { flushQueue(); refresh(); } });
+// Another tab (e.g. the one opened from the confirmation e-mail) updated the session: pick it up here.
+window.addEventListener('storage', e => { if (e.key === 'proov-auth' && S.session && needsVerify()) checkVerified(false); });
 setInterval(() => { if (S.queue.length) flushQueue(); }, 30000);
 setInterval(() => { app.querySelectorAll('[data-since]').forEach(el => { el.textContent = fDur((+el.dataset.base || 0) + Date.now() - new Date(el.dataset.since)); }); }, 20000);
 
 /* ================= boot ================= */
+/* Proov moved from hostio.ba/proov/ to proov.hostio.ba. The old address hands the session over once,
+   after any photos waiting offline have been sent, so nobody has to sign in again or loses work. */
+function moveHome(session) {
+  const q = new URLSearchParams();
+  if (session && session.refresh_token) q.set('rt', session.refresh_token);
+  q.set('l', LANG);
+  const h = location.hash.replace(/^#/, '');
+  if (h && h !== '/') q.set('n', h);
+  try { localStorage.removeItem('proov-auth'); } catch (_) { /* ignore */ }
+  location.replace('https://' + HOME_HOST + '/#/prenos?' + q.toString());
+}
+async function arrive() {
+  const q = new URLSearchParams(location.hash.slice('#/prenos?'.length));
+  const l = q.get('l'); if (l && D[l]) { LANG = l; try { localStorage.setItem('proov-lang', l); } catch (_) { /* ignore */ } document.documentElement.lang = l; }
+  const rt = q.get('rt');
+  history.replaceState(null, '', '#' + (q.get('n') || '/'));
+  if (rt) { const cur = await sb.auth.getSession().catch(() => null); if (!(cur && cur.data && cur.data.session)) await sb.auth.refreshSession({ refresh_token: rt }).catch(() => {}); }
+}
+let movePending = false;
 (async () => {
+  if (ON_OLD_HOST) {
+    const r0 = parts();
+    if (r0[0] === 'poziv' || LEGAL_ROUTES[r0[0]] || r0[0] === 'potvrda' || r0[0] === 'nova-lozinka') { location.replace('https://' + HOME_HOST + '/' + location.hash); return; }
+    const { data } = await sb.auth.getSession().catch(() => ({ data: {} }));
+    const waiting = ((await DB.all().catch(() => [])) || []).length;
+    if (!waiting || !data || !data.session) { moveHome(data && data.session); return; }
+    movePending = true; // photos still waiting: send them from here first, then move
+  }
+  if (location.hash.startsWith('#/prenos?')) await arrive();
   const r = parts();
   if (r[0] === 'poziv' && r[1]) { S.booting = false; await redeem(r[1]); }
   else {
