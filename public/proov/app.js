@@ -652,6 +652,58 @@ const TOPO = (() => {
   const mark = (x, y) => `<g class="mk" transform="translate(${x} ${y})"><circle r="7"/><path d="M-13 0h8M5 0h8M0-13v8M0 5v8"/></g>`;
   return `<svg class="topo" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="tl">${lines}</g>${mark(1010, 250)}${mark(250, 640)}${mark(1180, 560)}</svg>`;
 })();
+/* ---- landing: product tour (team, progress, locations, planning) ---- */
+function tourSection() {
+  const T = dict('tour'), people = ['Daniel K.', 'Sara M.', 'Luka B.', 'Mia H.'];
+  const ini = n => n.split(' ').map(x => x[0]).join('').slice(0, 2);
+  const hue = ['#2F7A18', '#2F5FC4', '#8E5B12', '#6A4FC4'];
+  const av = (n, i, s = 30) => `<span class="tav" style="--c:${hue[i % 4]};width:${s}px;height:${s}px">${esc(ini(n))}</span>`;
+  const row = (k, ic0, vis, rev) => `<article class="trow ${rev ? 'rev' : ''} rv"><div class="ttx"><span class="tlab">${ic(ic0, 16, 2)} ${esc(T[k + '_l'])}</span><h3>${esc(T[k + '_h'])}</h3><p>${esc(T[k + '_p'])}</p><ul>${T[k + '_b'].map(b => `<li>${ic('check', 15, 2.6)}<span>${esc(b)}</span></li>`).join('')}</ul></div><div class="tvis" aria-hidden="true">${vis}</div></article>`;
+
+  const team = `<div class="tv-team">
+    <div class="tcard tlist"><div class="tch"><b>${esc(T.m_team)}</b><span class="tst on"><i></i>${esc(T.m_on)}: 3</span></div>
+      ${people.map((n, i) => `<div class="tlr" style="--d:${i}"><span class="tavw">${av(n, i)}<i class="${i < 3 ? 'on' : ''}"></i></span><div class="grow"><b>${esc(n)}</b><span>${esc(T.m_pos[i])} · ${esc(T.m_teams[i % 2])}</span></div></div>`).join('')}</div>
+    <div class="tcard tprof"><div class="tpf">${av(people[1], 1, 48)}<div><b>${esc(people[1])}</b><span>${esc(T.m_lead)} · ${esc(T.m_teams[0])}</span></div></div>
+      <div class="ttags">${T.m_skills.map(x => `<span>${esc(x)}</span>`).join('')}</div>
+      <div class="tkv">${ic('globe', 14)}<span>${esc(T.m_langs)}</span></div>
+      <div class="tlic"><span class="tlh">${esc(T.m_lic)}</span><div class="tli">${ic('badge', 15)}<span class="grow">${esc(T.m_l1)}</span><em class="lok">${esc(T.m_l1d)}</em></div><div class="tli">${ic('badge', 15)}<span class="grow">${esc(T.m_l2)}</span><em class="lsoon">${esc(T.m_l2d)}</em></div></div></div>
+  </div>`;
+
+  const pr = [[75, 'prog', tr('st_progress')], [100, 'rev', tr('st_review')], [40, 'bad', trn('lateN', 2)]];
+  const prog = `<div class="tv-prog">
+    <div class="tcard tboard">${pr.map(([v, t, st], i) => `<div class="tbr" style="--d:${i}"><div class="sb"><div class="grow"><b>${esc(T.m_proj[i])}</b><span>${esc(T.m_teams[i])}</span></div><span class="tpill t-${t}">${esc(st)}</span></div><div class="tbar"><i class="t-${t}" style="--w:${v}%"></i></div><span class="tpct">${v}%</span></div>`).join('')}</div>
+    <div class="tcard ttime"><div class="tch"><b>${esc(T.m_time)}</b>${ic('clock', 16)}</div>
+      ${[[people[0], 0, '6 h 40 min', 83], [people[2], 2, '5 h 15 min', 66]].map(([n, i, t, w], k) => `<div class="ttr" style="--d:${k}">${av(n, i, 26)}<span class="grow">${esc(n)}</span><div class="tmb"><i style="--w:${w}%"></i></div><b class="tn">${t}</b></div>`).join('')}</div>
+  </div>`;
+
+  const map = `<div class="tv-map">
+    <svg class="tmap" viewBox="0 0 560 400" preserveAspectRatio="xMidYMid slice">
+      <rect width="560" height="400" fill="#E9EDE3"/>
+      <path d="M-20 300 C 90 270, 160 330, 260 300 S 430 230, 600 260 L600 330 C 450 300, 360 370, 250 360 S 60 330, -20 370Z" fill="#CFE0E6"/>
+      <g fill="#DDE3D4">${[[30, 30, 120, 70], [170, 24, 90, 90], [290, 40, 110, 60], [420, 20, 120, 100], [40, 130, 90, 90], [160, 150, 130, 70], [320, 130, 80, 80], [430, 150, 110, 70]].map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/>`).join('')}</g>
+      <rect x="160" y="150" width="130" height="70" rx="8" fill="#D3E6C6"/>
+      <g fill="none" stroke="#fff" stroke-linecap="round"><path d="M0 115 H560" stroke-width="12"/><path d="M150 0 V400" stroke-width="10"/><path d="M405 0 C 400 120, 420 200, 470 400" stroke-width="10"/><path d="M0 240 H330" stroke-width="7"/><path d="M280 115 V240" stroke-width="6"/></g>
+      <path class="troute" d="M60 380 C 120 300, 150 250, 150 200 S 200 175, 222 178" fill="none" stroke="#2F7A18" stroke-width="3.5" stroke-dasharray="7 7" stroke-linecap="round"/>
+    </svg>
+    <span class="tpin t-prog" style="left:39.6%;top:44.5%;--d:0"><i></i></span>
+    <span class="tpin t-rev" style="left:72%;top:20%;--d:1"><i></i></span>
+    <span class="tpin t-bad" style="left:83%;top:50%;--d:2"><i></i></span>
+    <div class="tcard tpop"><b>${esc(T.m_proj[0])}</b><div class="tpr">${people.slice(0, 3).map((n, i) => av(n, i, 28)).join('')}<span>${esc(T.m_here)}</span></div><span class="tnav">${ic('nav', 14, 2)} ${esc(T.m_nav)}</span></div>
+    <div class="tgps">${ic('pin', 14, 2)}<span>${esc(T.m_gps)}</span>${ic('check', 14, 3)}</div>
+  </div>`;
+
+  const ws = weekStart(0), dn = [0, 1, 2, 3, 4].map(i => addD(ws, i)), ti = Math.min(4, Math.max(0, (new Date().getDay() + 6) % 7));
+  const bars = [[0, 0, 4, 'prog', 0], [1, 0, 1, 'rev', 1], [1, 2, 4, 'prog', 2], [2, 0, 2, 'plan', 2]];
+  const plan = `<div class="tv-plan"><div class="tcard tgrid">
+    <div class="tgh" style="grid-column:1"></div>${dn.map((d, i) => `<div class="tgh ${i === ti ? 'td' : ''}" style="grid-column:${i + 2}"><span>${esc(cap(fmt({ weekday: 'short' }).format(d)))}</span><b>${d.getDate()}</b></div>`).join('')}
+    <div class="tgband" style="grid-column:${ti + 2}"></div>
+    ${T.m_teams.map((t, r) => `<div class="tgt" style="grid-row:${r + 2}">${esc(t)}</div>`).join('')}
+    ${bars.map(([r, s0, e, t, pi], k) => `<span class="tgb t-${t}" style="grid-row:${r + 2};grid-column:${s0 + 2}/${e + 3};--d:${k}">${esc(T.m_proj[pi])}</span>`).join('')}
+  </div></div>`;
+
+  return `<section class="sec2 tour" id="tour"><div class="s2h rv"><h2>${esc(T.h)}</h2><p>${esc(T.p)}</p></div>
+    <div class="trows">${row('team', 'team', team, false)}${row('prog', 'dash', prog, true)}${row('map', 'pin', map, false)}${row('plan', 'cal', plan, true)}</div></section>`;
+}
 function landing() {
   const L = dict('land');
   const demoTasks = L.demoTasks;
@@ -659,7 +711,8 @@ function landing() {
   const art1 = `<div class="il il1"><div class="ilc"><div class="ilh"><b>${esc(L.ex_tpl)}</b><span>${L.ex_tasks.length}</span></div>${L.ex_tasks.map((x, i) => `<div class="ilr" style="--d:${i}"><i></i>${esc(x)}</div>`).join('')}</div><div class="ilcal"><span>${esc(L.ex_team)}</span><div><i></i></div></div></div>`;
   const art2 = `<div class="il il2"><div class="phone"><div class="scene"><span class="tile"></span><span class="tile"></span><span class="tile"></span><span class="tile"></span><span class="tile"></span><span class="tile"></span></div><svg class="vf" viewBox="0 0 100 100" aria-hidden="true"><path d="M10 26V10h16M74 10h16v16M90 74v16H74M26 90H10V74" fill="none" stroke="#7ED957" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="flash"></span><div class="pcap"><span class="pok">${ic('check', 14, 3)}</span>${esc(L.ex_task)}</div></div></div>`;
   const art3 = `<div class="il il3"><div class="ilc"><div class="ilh"><b>${esc(L.ex_proj)}</b><span class="pill p-done">${esc(tr('st_done'))}</span></div><div class="ith"><i></i><i></i><i></i><i></i></div><div class="seg"><i class="s-done"></i><i class="s-done"></i><i class="s-done"></i><i class="s-done"></i><i class="s-done"></i></div></div><div class="pdf">${ic('file', 22)}<span>PDF</span></div><span class="stamp">${ic('check', 18, 3)}${esc(L.ex_ok)}</span></div>`;
-  const feats = [['dash', L.f1t, L.f1], ['cal', L.f2t, L.f2], ['list', L.f3t, L.f3], ['pin', L.f7t, L.f7], ['phone', L.f8t, L.f8], ['edit', L.f9t, L.f9], ['nosig', L.f4t, L.f4], ['file', L.f5t, L.f5], ['shield', L.f6t, L.f6]];
+  const TT = dict('tour');
+  const feats = [['list', L.f3t, L.f3], ['phone', L.f8t, L.f8], ['edit', L.f9t, L.f9], ['nosig', L.f4t, L.f4], ['file', L.f5t, L.f5], ['shield', L.f6t, L.f6], ['globe', TT.f10t, TT.f10], ['lock', TT.f11t, TT.f11], ['upload', TT.f12t, TT.f12]];
   const caps = INTEL_FEATS.map(([k, i, on], n) => `<li class="rv" style="--d:${n % 3}"><span class="ci">${ic(i, 20)}</span><div><div class="ct"><b>${esc(intelF(k).t)}</b><span class="tag ${on ? 'on' : ''}">${on ? esc(L.avail) : esc(tr('intelSoon'))}</span></div><p>${esc(intelF(k).p)}</p></div></li>`).join('');
   const brk = n => Array.from({ length: n }, (_, i) => `<i class="${i === 2 || i === 5 ? 'w' : ''}"></i>`).join('');
   const intel = `<section class="intel" id="intel"><div class="intel-in">
@@ -689,6 +742,7 @@ function landing() {
   </section>
   <section class="sec2" id="how"><div class="s2h rv"><h2>${esc(L.how_h)}</h2><p>${esc(L.how_p)}</p></div>
     <div class="steps3">${step(1, esc(L.s1t), esc(L.s1), art1)}${step(2, esc(L.s2t), esc(L.s2), art2)}${step(3, esc(L.s3t), esc(L.s3), art3)}</div></section>
+  ${tourSection()}
   ${intel}
   <section class="sec2"><div class="s2h rv"><h2>${esc(L.feat_h)}</h2></div>
     <div class="feat">${feats.map(([i, h, p], n) => `<div class="ft rv" style="--d:${n % 3}"><span class="fi">${ic(i, 22)}</span><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join('')}</div></section>

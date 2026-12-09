@@ -953,3 +953,100 @@ it: {
   };
   for (const l in T) Object.assign(D[l], T[l]);
 })(window.PROOV_I18N);
+
+/* v14: landing product tour */
+(function (D) {
+  const T = {
+    bs: {
+      h: "Sve što firma treba, u jednoj aplikaciji", p: "Ljudi, projekti, lokacije i raspored. Povezano, uvijek ažurno i dostupno s bilo kojeg uređaja.",
+      team_l: "Tim", team_h: "Baza radnika koja je uvijek ažurna", team_p: "Svaki radnik ima svoj profil: pozicija, kontakt, vještine, jezici, licence i certifikati s rokom važenja, veličine opreme i kontakt za hitne slučajeve. Ekipe i podizvođače organizuješ u par poteza.",
+      team_b: ["Upozorenje prije nego certifikat istekne", "Ekipe, podizvođači ili tačno odabrani ljudi po projektu", "Pregled ko je danas na kojem objektu", "Radnici se prijavljuju linkom, bez lozinki"],
+      prog_l: "Napredak", prog_h: "Napredak svakog projekta, uživo", prog_p: "Svaki završen zadatak stiže s fotografijom, vremenom i lokacijom. Na jednom ekranu vidiš šta ide po planu, šta čeka tvoju provjeru i šta kasni.",
+      prog_b: ["Procenat urađenog za svaki projekat", "Vrijeme na objektu po radniku, vidljivo samo upravi", "Dorada uz kratko objašnjenje", "PDF izvještaj sa svim dokazima za primopredaju"],
+      map_l: "Lokacije", map_h: "Svaki objekat na mapi", map_p: "Projekat dobija tačnu lokaciju, a svaka fotografija GPS zapis. Vidiš gdje se radi, ko je na objektu i da li je slika snimljena na pravom mjestu.",
+      map_b: ["Mapa objekata na kojima se danas radi", "Udaljenost fotografije od objekta na svakom dokazu", "Navigacija do objekta jednim dodirom", "Kontakt, pristup i napomene uz svaku lokaciju"],
+      plan_l: "Planiranje", plan_h: "Raspored koji svi razumiju", plan_p: "Sedmični kalendar po ekipama pokazuje ko radi na čemu i do kada. Preklapanja se vide odmah, a na telefonu svaki radnik vidi samo svoj dan.",
+      plan_b: ["Novi projekat iz šablona za nekoliko sekundi", "Upozorenje kad se termini ekipe preklapaju", "Rad počinje tek kad radnik pritisne „Započni rad“", "Radi i bez signala, šalje se kad se veza vrati"],
+      m_team: "Tim", m_people: "12 ljudi", m_on: "Na terenu", m_free: "Slobodan", m_pos: ["Električar", "Vođa ekipe", "Monter", "Vodoinstalater"],
+      m_lead: "Vođa ekipe", m_skills: ["KNX", "Fotonapon", "Mjerenja"], m_langs: "Njemački, engleski", m_lic: "Licence", m_l1: "Rad na visini", m_l1d: "do 03/2027", m_l2: "Prva pomoć", m_l2d: "Ističe za 18 dana",
+      m_proj: ["Stambeni kompleks, blok A", "Poslovni prostor, 4. sprat", "Hotel, fasada"], m_teams: ["Ekipa A", "Ekipa B", "Podizvođač"], m_time: "Vrijeme na objektu danas",
+      m_here: "3 na objektu", m_nav: "Navigacija", m_gps: "Snimljeno 9 m od objekta", m_today: "Danas",
+      f10t: "Na pet jezika", f10: "Bosanski, engleski, njemački, francuski i talijanski, uz prevod zadataka na jezik svakog radnika.",
+      f11t: "Podaci u EU", f11: "Serveri u Evropskoj uniji, izvoz svih podataka i brisanje firme u skladu s GDPR-om.",
+      f12t: "Bez instalacije", f12: "Radi u pregledniku telefona, tableta i računara. Dodaš ga na početni ekran kao aplikaciju."
+    },
+    en: {
+      h: "Everything your company needs, in one app", p: "People, projects, locations and schedules. Connected, always up to date and available on any device.",
+      team_l: "Team", team_h: "A worker database that stays up to date", team_p: "Every worker has a profile: role, contact, skills, languages, licences and certificates with expiry dates, equipment sizes and an emergency contact. Teams and subcontractors are organised in a few clicks.",
+      team_b: ["A warning before a certificate expires", "Teams, subcontractors or hand-picked people per project", "See who is on which site today", "Workers sign in with a link, no passwords"],
+      prog_l: "Progress", prog_h: "Live progress on every project", prog_p: "Every finished task arrives with a photo, time and location. One screen shows what is on track, what is waiting for your review and what is late.",
+      prog_b: ["Percentage done for every project", "Time on site per worker, visible to managers only", "Send work back with a short reason", "PDF report with all evidence for handover"],
+      map_l: "Locations", map_h: "Every site on the map", map_p: "Each project gets an exact location and every photo a GPS record. See where work is happening, who is on site and whether a photo was taken in the right place.",
+      map_b: ["A map of today's active sites", "Distance from the site on every photo", "One-tap navigation to the site", "Contact, access and notes with every location"],
+      plan_l: "Planning", plan_h: "A schedule everyone understands", plan_p: "A weekly calendar by team shows who works on what and until when. Overlaps are obvious, and on the phone every worker sees only their own day.",
+      plan_b: ["New projects from templates in seconds", "A warning when a team's bookings overlap", "Work starts only when the worker taps “Start work”", "Works without signal and sends when back online"],
+      m_team: "Team", m_people: "12 people", m_on: "On site", m_free: "Available", m_pos: ["Electrician", "Team lead", "Installer", "Plumber"],
+      m_lead: "Team lead", m_skills: ["KNX", "Solar PV", "Testing"], m_langs: "German, English", m_lic: "Licences", m_l1: "Work at height", m_l1d: "until 03/2027", m_l2: "First aid", m_l2d: "Expires in 18 days",
+      m_proj: ["Residential complex, block A", "Office space, 4th floor", "Hotel, facade"], m_teams: ["Team A", "Team B", "Subcontractor"], m_time: "Time on site today",
+      m_here: "3 on site", m_nav: "Navigate", m_gps: "Taken 9 m from the site", m_today: "Today",
+      f10t: "In five languages", f10: "English, German, French, Italian and Bosnian, with tasks translated into each worker's language.",
+      f11t: "Data in the EU", f11: "Servers in the European Union, full data export and company deletion in line with GDPR.",
+      f12t: "No installation", f12: "Runs in the browser on phones, tablets and computers. Add it to the home screen like an app."
+    },
+    de: {
+      h: "Alles, was Ihre Firma braucht, in einer App", p: "Mitarbeiter, Projekte, Standorte und Einsatzplanung. Verbunden, immer aktuell und auf jedem Gerät verfügbar.",
+      team_l: "Team", team_h: "Eine Mitarbeiterdatenbank, die aktuell bleibt", team_p: "Jeder Mitarbeiter hat ein Profil: Funktion, Kontakt, Fähigkeiten, Sprachen, Nachweise und Zertifikate mit Ablaufdatum, Kleidergrößen und Notfallkontakt. Teams und Subunternehmer sind in wenigen Schritten organisiert.",
+      team_b: ["Hinweis, bevor ein Zertifikat abläuft", "Teams, Subunternehmer oder gezielt ausgewählte Personen pro Projekt", "Wer heute auf welcher Baustelle ist", "Mitarbeiter melden sich per Link an, ohne Passwort"],
+      prog_l: "Fortschritt", prog_h: "Der Fortschritt jedes Projekts, live", prog_p: "Jede erledigte Aufgabe kommt mit Foto, Uhrzeit und Standort. Ein Bildschirm zeigt, was im Plan ist, was auf Ihre Prüfung wartet und was im Verzug ist.",
+      prog_b: ["Erledigungsgrad für jedes Projekt", "Zeit vor Ort pro Mitarbeiter, nur für die Leitung sichtbar", "Nacharbeit mit kurzer Begründung", "PDF-Bericht mit allen Nachweisen für die Abnahme"],
+      map_l: "Standorte", map_h: "Jede Baustelle auf der Karte", map_p: "Jedes Projekt erhält einen genauen Standort, jedes Foto einen GPS-Eintrag. Sie sehen, wo gearbeitet wird, wer vor Ort ist und ob ein Foto am richtigen Ort entstand.",
+      map_b: ["Karte der heute aktiven Baustellen", "Entfernung zur Baustelle auf jedem Nachweis", "Navigation zur Baustelle mit einem Tipp", "Kontakt, Zugang und Hinweise zu jedem Standort"],
+      plan_l: "Planung", plan_h: "Ein Einsatzplan, den alle verstehen", plan_p: "Der Wochenkalender nach Teams zeigt, wer woran und bis wann arbeitet. Überschneidungen fallen sofort auf, und auf dem Handy sieht jeder nur seinen eigenen Tag.",
+      plan_b: ["Neue Projekte aus Vorlagen in Sekunden", "Hinweis bei überschneidenden Einsätzen eines Teams", "Die Arbeit beginnt erst mit „Arbeit beginnen“", "Funktioniert ohne Empfang und sendet später"],
+      m_team: "Team", m_people: "12 Personen", m_on: "Vor Ort", m_free: "Verfügbar", m_pos: ["Elektriker", "Teamleitung", "Monteur", "Installateur"],
+      m_lead: "Teamleitung", m_skills: ["KNX", "Photovoltaik", "Messungen"], m_langs: "Deutsch, Englisch", m_lic: "Nachweise", m_l1: "Arbeiten in der Höhe", m_l1d: "bis 03/2027", m_l2: "Erste Hilfe", m_l2d: "Läuft in 18 Tagen ab",
+      m_proj: ["Wohnanlage, Haus A", "Büroflächen, 4. OG", "Hotel, Fassade"], m_teams: ["Team A", "Team B", "Subunternehmer"], m_time: "Zeit vor Ort heute",
+      m_here: "3 vor Ort", m_nav: "Navigation", m_gps: "9 m von der Baustelle aufgenommen", m_today: "Heute",
+      f10t: "In fünf Sprachen", f10: "Deutsch, Englisch, Französisch, Italienisch und Bosnisch, mit Übersetzung der Aufgaben in die Sprache jedes Mitarbeiters.",
+      f11t: "Daten in der EU", f11: "Server in der Europäischen Union, vollständiger Datenexport und Löschung der Firma gemäß DSGVO.",
+      f12t: "Ohne Installation", f12: "Läuft im Browser auf Handy, Tablet und Computer. Wie eine App auf den Startbildschirm legen."
+    },
+    fr: {
+      h: "Tout ce dont votre entreprise a besoin, dans une seule application", p: "Équipes, projets, chantiers et planning. Reliés, toujours à jour et accessibles sur tous les appareils.",
+      team_l: "Équipe", team_h: "Une base de collaborateurs toujours à jour", team_p: "Chaque collaborateur a un profil : poste, contact, compétences, langues, habilitations et certificats avec date d’expiration, tailles d’équipement et contact d’urgence. Équipes et sous-traitants s’organisent en quelques clics.",
+      team_b: ["Alerte avant l’expiration d’un certificat", "Équipes, sous-traitants ou personnes choisies par projet", "Qui est sur quel chantier aujourd’hui", "Connexion des ouvriers par lien, sans mot de passe"],
+      prog_l: "Avancement", prog_h: "L’avancement de chaque projet, en direct", prog_p: "Chaque tâche terminée arrive avec photo, heure et position. Un seul écran montre ce qui avance, ce qui attend votre contrôle et ce qui est en retard.",
+      prog_b: ["Pourcentage réalisé pour chaque projet", "Temps sur site par ouvrier, visible par la direction uniquement", "Reprise demandée avec une courte explication", "Rapport PDF avec toutes les preuves pour la réception"],
+      map_l: "Chantiers", map_h: "Chaque chantier sur la carte", map_p: "Chaque projet a une position exacte et chaque photo un relevé GPS. Vous voyez où l’on travaille, qui est sur place et si la photo a été prise au bon endroit.",
+      map_b: ["Carte des chantiers actifs du jour", "Distance au chantier sur chaque preuve", "Itinéraire vers le chantier en un geste", "Contact, accès et consignes pour chaque adresse"],
+      plan_l: "Planning", plan_h: "Un planning que tout le monde comprend", plan_p: "Le calendrier hebdomadaire par équipe montre qui travaille sur quoi et jusqu’à quand. Les chevauchements sautent aux yeux, et sur téléphone chacun ne voit que sa journée.",
+      plan_b: ["Nouveau projet à partir d’un modèle en quelques secondes", "Alerte quand les interventions d’une équipe se chevauchent", "Le travail commence seulement avec « Commencer »", "Fonctionne sans réseau et envoie plus tard"],
+      m_team: "Équipe", m_people: "12 personnes", m_on: "Sur site", m_free: "Disponible", m_pos: ["Électricien", "Chef d’équipe", "Monteur", "Plombier"],
+      m_lead: "Chef d’équipe", m_skills: ["KNX", "Photovoltaïque", "Mesures"], m_langs: "Allemand, anglais", m_lic: "Habilitations", m_l1: "Travail en hauteur", m_l1d: "jusqu’au 03/2027", m_l2: "Premiers secours", m_l2d: "Expire dans 18 jours",
+      m_proj: ["Résidence, bâtiment A", "Bureaux, 4e étage", "Hôtel, façade"], m_teams: ["Équipe A", "Équipe B", "Sous-traitant"], m_time: "Temps sur site aujourd’hui",
+      m_here: "3 sur site", m_nav: "Itinéraire", m_gps: "Prise à 9 m du chantier", m_today: "Aujourd’hui",
+      f10t: "En cinq langues", f10: "Français, anglais, allemand, italien et bosnien, avec traduction des tâches dans la langue de chaque ouvrier.",
+      f11t: "Données dans l’UE", f11: "Serveurs dans l’Union européenne, export complet et suppression de l’entreprise conformes au RGPD.",
+      f12t: "Sans installation", f12: "Fonctionne dans le navigateur du téléphone, de la tablette et de l’ordinateur. S’ajoute à l’écran d’accueil comme une app."
+    },
+    it: {
+      h: "Tutto ciò che serve alla tua azienda, in un’unica app", p: "Persone, progetti, cantieri e pianificazione. Collegati, sempre aggiornati e disponibili su ogni dispositivo.",
+      team_l: "Squadra", team_h: "Un archivio del personale sempre aggiornato", team_p: "Ogni collaboratore ha un profilo: ruolo, contatti, competenze, lingue, abilitazioni e certificati con scadenza, taglie dell’equipaggiamento e contatto di emergenza. Squadre e subappaltatori si organizzano in pochi clic.",
+      team_b: ["Avviso prima della scadenza di un certificato", "Squadre, subappaltatori o persone scelte per progetto", "Chi è oggi su quale cantiere", "Accesso degli operai tramite link, senza password"],
+      prog_l: "Avanzamento", prog_h: "L’avanzamento di ogni progetto, in tempo reale", prog_p: "Ogni attività completata arriva con foto, ora e posizione. Una sola schermata mostra cosa procede, cosa attende la tua verifica e cosa è in ritardo.",
+      prog_b: ["Percentuale completata per ogni progetto", "Tempo in cantiere per operaio, visibile solo alla direzione", "Rilavorazione con una breve motivazione", "Report PDF con tutte le prove per la consegna"],
+      map_l: "Cantieri", map_h: "Ogni cantiere sulla mappa", map_p: "Ogni progetto ha una posizione esatta e ogni foto un dato GPS. Vedi dove si lavora, chi è in cantiere e se la foto è stata scattata nel posto giusto.",
+      map_b: ["Mappa dei cantieri attivi oggi", "Distanza dal cantiere su ogni prova", "Navigazione al cantiere con un tocco", "Contatto, accesso e note per ogni indirizzo"],
+      plan_l: "Pianificazione", plan_h: "Una pianificazione chiara per tutti", plan_p: "Il calendario settimanale per squadra mostra chi lavora su cosa e fino a quando. Le sovrapposizioni si vedono subito e sul telefono ognuno vede solo la propria giornata.",
+      plan_b: ["Nuovo progetto da modello in pochi secondi", "Avviso quando gli impegni di una squadra si sovrappongono", "Il lavoro inizia solo con «Inizia il lavoro»", "Funziona senza segnale e invia più tardi"],
+      m_team: "Squadra", m_people: "12 persone", m_on: "In cantiere", m_free: "Disponibile", m_pos: ["Elettricista", "Caposquadra", "Montatore", "Idraulico"],
+      m_lead: "Caposquadra", m_skills: ["KNX", "Fotovoltaico", "Misure"], m_langs: "Tedesco, inglese", m_lic: "Abilitazioni", m_l1: "Lavori in quota", m_l1d: "fino al 03/2027", m_l2: "Primo soccorso", m_l2d: "Scade tra 18 giorni",
+      m_proj: ["Complesso residenziale, blocco A", "Uffici, 4° piano", "Hotel, facciata"], m_teams: ["Squadra A", "Squadra B", "Subappaltatore"], m_time: "Tempo in cantiere oggi",
+      m_here: "3 in cantiere", m_nav: "Naviga", m_gps: "Scattata a 9 m dal cantiere", m_today: "Oggi",
+      f10t: "In cinque lingue", f10: "Italiano, inglese, tedesco, francese e bosniaco, con traduzione delle attività nella lingua di ogni operaio.",
+      f11t: "Dati nell’UE", f11: "Server nell’Unione europea, esportazione completa e cancellazione dell’azienda conformi al GDPR.",
+      f12t: "Senza installazione", f12: "Funziona nel browser di telefono, tablet e computer. Si aggiunge alla schermata Home come un’app."
+    }
+  };
+  for (const l in T) D[l].tour = T[l];
+})(window.PROOV_I18N);
