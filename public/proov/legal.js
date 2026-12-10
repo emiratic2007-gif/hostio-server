@@ -2,7 +2,7 @@
 window.PROOV_PROVIDER = { name: 'Hostio', web: 'https://hostio.ba', email: 'emir.atic2007@gmail.com', entity: '', address: '', reg: '', vat: '' };
 window.PROOV_LEGAL = {
 bs: {
-  updated: 'Posljednja izmjena: 9. 12. 2026.',
+  updated: 'Posljednja izmjena: 10. 12. 2026.',
   privacy: { title: 'Politika privatnosti', sections: [
     ['Ko obrađuje podatke', ['Proov je aplikacija za firme s terenskim ekipama. Pruža je Hostio (podaci ispod, u dijelu Kontakt).',
       'Za podatke o računu firme (ime i email vlasnika, naziv firme) Hostio je voditelj obrade.',
@@ -21,7 +21,7 @@ bs: {
       'Proov ne koristi podatke za oglašavanje, ne prodaje ih i ne donosi automatizovane odluke o radnicima.']],
     ['Ko još ima pristup (podizvršioci)', [
       '• Supabase Inc.: baza podataka, prijava i pohrana fotografija; serveri u Frankfurtu (EU).',
-      '• Cloudflare Inc.: isporuka web stranice.',
+      '• Cloudflare Inc.: isporuka web stranice i anonimna statistika posjeta (Cloudflare Web Analytics: bez kolačića, bez praćenja između stranica, IP adresa se ne čuva).',
       '• Resend (Plus Five Five, Inc.), slanje s EU servera (Irska): emailovi za potvrdu adrese i novu lozinku, samo email adresa i ime vlasnika računa.',
       '• Translated srl (MyMemory), Italija: samo tekstovi koje radnik sam odluči prevesti dugmetom za prevod.',
       '• OpenStreetMap Foundation: prikaz mapa i pretraga adresa; preglednik pri tome šalje IP adresu.',
@@ -62,7 +62,7 @@ bs: {
   footer: { privacy: 'Privatnost', terms: 'Uslovi', imprint: 'Impressum' }
 },
 en: {
-  updated: 'Last updated: 9 December 2026',
+  updated: 'Last updated: 10 December 2026',
   privacy: { title: 'Privacy policy', sections: [
     ['Who processes the data', ['Proov is an app for companies with field teams, provided by Hostio (details under Contact).',
       'For company account data (owner name and email, company name) Hostio is the controller.',
@@ -81,7 +81,7 @@ en: {
       'Proov does not use data for advertising, does not sell it and makes no automated decisions about workers.']],
     ['Who else has access (sub-processors)', [
       '• Supabase Inc.: database, sign-in and photo storage; servers in Frankfurt (EU).',
-      '• Cloudflare Inc.: website delivery.',
+      '• Cloudflare Inc.: website delivery and anonymous visit statistics (Cloudflare Web Analytics: no cookies, no cross-site tracking, IP addresses are not stored).',
       '• Resend (Plus Five Five, Inc.), sending from EU servers (Ireland): emails to confirm the address and reset the password; only the account owner\'s email address and name.',
       '• Translated srl (MyMemory), Italy: only texts a worker chooses to translate with the translate button.',
       '• OpenStreetMap Foundation: map display and address search; the browser sends its IP address.',
@@ -122,7 +122,7 @@ en: {
   footer: { privacy: 'Privacy', terms: 'Terms', imprint: 'Legal notice' }
 },
 de: {
-  updated: 'Zuletzt geändert: 9. Dezember 2026',
+  updated: 'Zuletzt geändert: 10. Dezember 2026',
   privacy: { title: 'Datenschutzerklärung', sections: [
     ['Wer die Daten verarbeitet', ['Proov ist eine App für Firmen mit Außenteams und wird von Hostio angeboten (Angaben unter Kontakt).',
       'Für Daten des Firmenkontos (Name und E-Mail des Inhabers, Firmenname) ist Hostio Verantwortlicher.',
@@ -141,7 +141,7 @@ de: {
       'Proov nutzt die Daten nicht für Werbung, verkauft sie nicht und trifft keine automatisierten Entscheidungen über Mitarbeiter.']],
     ['Wer außerdem Zugriff hat (Unterauftragsverarbeiter)', [
       '• Supabase Inc.: Datenbank, Anmeldung und Fotospeicher; Server in Frankfurt (EU).',
-      '• Cloudflare Inc.: Auslieferung der Website.',
+      '• Cloudflare Inc.: Auslieferung der Website und anonyme Besuchsstatistik (Cloudflare Web Analytics: keine Cookies, kein seitenübergreifendes Tracking, IP-Adressen werden nicht gespeichert).',
       '• Resend (Plus Five Five, Inc.), Versand über EU-Server (Irland): E-Mails zur Bestätigung der Adresse und zum Zurücksetzen des Passworts; nur E-Mail-Adresse und Name des Kontoinhabers.',
       '• Translated srl (MyMemory), Italien: nur Texte, die ein Mitarbeiter selbst über die Übersetzen-Schaltfläche übersetzen lässt.',
       '• OpenStreetMap Foundation: Kartendarstellung und Adresssuche; der Browser übermittelt dabei seine IP-Adresse.',

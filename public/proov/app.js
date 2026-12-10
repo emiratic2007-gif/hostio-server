@@ -77,6 +77,11 @@ const go = h => { if (location.hash === h) render(); else location.hash = h; };
 const I = {
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   panel: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff: '<path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.9 3.8M6.6 6.6A17.3 17.3 0 0 0 2 12s3.6 7 10 7a9.8 9.8 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/>',
+  alert: '<path d="M10.3 3.9 1.8 18.2A2 2 0 0 0 3.5 21h17a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>',
+  download: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/>',
   grid: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
@@ -285,35 +290,102 @@ const DB = {
   async tx(mode, fn) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('queue', mode); const out = fn(t.objectStore('queue')); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }); },
   all() { return this.tx('readonly', s => s.getAll()); },
   put(v) { return this.tx('readwrite', s => s.put(v)); },
-  del(id) { return this.tx('readwrite', s => s.delete(id)); }
+  del(id) { return this.tx('readwrite', s => s.delete(id)); },
+  get(id) { return this.tx('readonly', s => s.get(id)); }
 };
-async function loadQueue() {
-  try { const items = (await DB.all()) || []; S.queue = items.filter(i => S.me && i.orgId === S.me.org_id).sort((a, b) => a.createdAt - b.createdAt); applyQueuedSessions(); S.queue.forEach(i => { if (i.blob && i.path && !localUrls[i.path]) localUrls[i.path] = URL.createObjectURL(i.blob); }); } catch (_) { S.queue = []; }
+const isWork = i => i && i.kind !== 'draft' && i.kind !== 'snap';
+/* Last data seen online, kept on this device so the app still opens without signal.
+   Invite tokens and private worker profiles are never stored here. */
+let snapT;
+function saveSnap() {
+  clearTimeout(snapT);
+  snapT = setTimeout(() => {
+    if (!S.me || !S.session || !S.loaded) return;
+    const d = { me: S.me, org: S.org, teams: S.teams, members: S.members, templates: S.templates, projects: S.projects, tasks: S.tasks, events: S.events, pm: S.pm, sessions: S.sessions.filter(x => !x.local) };
+    DB.put({ id: 'snap', kind: 'snap', uid: S.session.user.id, at: Date.now(), d }).catch(() => {});
+  }, 800);
 }
+async function useSnap() {
+  let v = null; try { v = await DB.get('snap'); } catch (_) { return false; }
+  if (!v || !S.session || v.uid !== S.session.user.id) return false;
+  const d = v.d;
+  Object.assign(S, { me: d.me, org: d.org, teams: d.teams || [], members: d.members || [], templates: d.templates || [], projects: d.projects || [], tasks: d.tasks || [], events: d.events || [], pm: d.pm || [], sessions: d.sessions || [], invites: {}, profiles: {}, snapAt: v.at, loaded: true });
+  tasksBy = {}; S.tasks.forEach(t => { (tasksBy[t.project_id] = tasksBy[t.project_id] || []).push(t); });
+  await loadQueue();
+  return true;
+}
+/* Saves an item on the phone. If storage is unavailable (private mode, full disk) the item is
+   kept in memory only and marked, so the worker is told the truth instead of "saved". */
+async function persist(item) {
+  try { await DB.put(item); delete item.mem; return true; } catch (_) { item.mem = true; return false; }
+}
+S.drafts = {};
+async function saveDraft(tid, pid, d) {
+  const p = P(pid); if (!p) return;
+  const v = { id: 'draft:' + tid, kind: 'draft', tid, pid, orgId: p.org_id, blob: d.blob, issues: d.issues || [], createdAt: Date.now() };
+  S.drafts[tid] = v; try { await DB.put(v); } catch (_) { /* best effort: the draft still lives on screen */ }
+}
+function dropDraft(tid) { if (S.drafts[tid]) { delete S.drafts[tid]; DB.del('draft:' + tid).catch(() => {}); } }
+function restoreDraft(tid) {
+  const v = S.drafts[tid]; if (!v || (ui.draft && ui.draft.tid === tid)) return;
+  if (ui.draft) URL.revokeObjectURL(ui.draft.src);
+  ui.draft = { tid, blob: v.blob, src: URL.createObjectURL(v.blob), issues: v.issues || [], restored: true };
+}
+async function loadQueue() {
+  try { const all = ((await DB.all()) || []).filter(i => S.me && i.orgId === S.me.org_id); S.drafts = {}; all.filter(i => i.kind === 'draft').forEach(v => { S.drafts[v.tid] = v; }); const mem = S.queue.filter(i => i.mem); S.queue = all.filter(isWork).concat(mem).sort((a, b) => a.createdAt - b.createdAt); applyQueuedSessions(); S.queue.forEach(i => { if (i.blob && i.path && !localUrls[i.path]) localUrls[i.path] = URL.createObjectURL(i.blob); }); } catch (_) { S.queue = []; }
+}
+const isFailed = i => !!i.failed;
 const netErr = e => !navigator.onLine || /fetch|network|timeout|Load failed/i.test(String(e && (e.message || e)));
 async function uploadItem(it) {
   if (it.kind === 'start' || it.kind === 'stop') { const c = await sb.rpc(it.kind === 'start' ? 'start_work' : 'stop_work', { p_project: it.projectId, p_at: new Date(it.createdAt).toISOString(), p_lat: it.lat ?? null, p_lng: it.lng ?? null, p_acc: it.acc ?? null }); if (c.error) throw c.error; return; }
-  if (it.kind === 'confirm') { const c = await sb.rpc('confirm_task', { p_task: it.taskId, p_lat: it.lat ?? null, p_lng: it.lng ?? null, p_acc: it.acc ?? null }); if (c.error) throw c.error; return; }
+  const at = new Date(it.createdAt).toISOString();
+  if (it.kind === 'confirm') { const c = await sb.rpc('confirm_task', { p_task: it.taskId, p_lat: it.lat ?? null, p_lng: it.lng ?? null, p_acc: it.acc ?? null, p_at: at }); if (c.error) throw c.error; return; }
   const up = await sb.storage.from('photos').upload(it.path, it.blob, { contentType: 'image/jpeg', upsert: false });
   if (up.error && !/exists|duplicate/i.test(up.error.message || '')) throw up.error;
-  const r = await sb.rpc('complete_task', { p_task: it.taskId, p_photo_path: it.path, p_lat: it.lat ?? null, p_lng: it.lng ?? null, p_acc: it.acc ?? null });
+  const r = await sb.rpc('complete_task', { p_task: it.taskId, p_photo_path: it.path, p_lat: it.lat ?? null, p_lng: it.lng ?? null, p_acc: it.acc ?? null, p_at: at });
   if (r.error) throw r.error;
 }
 let flushing = false;
-async function flushQueue() {
+/* Sends what was saved offline, oldest first. A network problem stops the run and everything
+   stays for later. Any other error (expired sign-in, project already closed...) never deletes the
+   item: it is kept on the phone as "not sent" with a retry, so no proof from the field is lost. */
+async function flushQueue(retryFailed) {
   if (movePending && !flushing && !S.queue.length && S.session) { moveHome(S.session); return; }
   if (flushing || !navigator.onLine || !S.queue.length) return;
-  flushing = true; let n = 0;
+  flushing = true; let n = 0, bad = 0;
   try {
     for (const it of [...S.queue].sort((a, b) => a.createdAt - b.createdAt)) {
+      if (isFailed(it) && !retryFailed) continue;
       try { await uploadItem(it); n++; }
-      catch (e) { if (netErr(e)) break; toast(tr('notSent', { task: it.title, err: errMsg(e) })); }
+      catch (e) {
+        if (netErr(e)) break;
+        it.failed = errMsg(e); it.tries = (it.tries || 0) + 1; bad++;
+        if (!it.mem) await persist(it);
+        continue;
+      }
+      if (it.taskId && it.path) dropDraft(it.taskId);
       await DB.del(it.id).catch(() => {});
       S.queue = S.queue.filter(x => x.id !== it.id);
     }
   } finally { flushing = false; }
-  if (n) { toast(trn('sentN', n)); await refresh(); }
+  if (bad) toast(trn('failedN', S.queue.filter(isFailed).length));
+  if (n) { if (!bad) toast(trn('sentN', n)); await refresh(); } else if (bad) softRender();
   if (movePending && !S.queue.length) moveHome(S.session);
+}
+async function discardItem(id) {
+  const it = S.queue.find(x => x.id === id); if (!it) return;
+  if (!confirm(tr('discardQ', { task: it.title }))) return;
+  await DB.del(id).catch(() => {});
+  S.queue = S.queue.filter(x => x.id !== id); if (it.kind === 'start' || it.kind === 'stop') await refresh(); else softRender();
+}
+function failedBox() {
+  const f = S.queue.filter(isFailed), mem = S.queue.filter(i => i.mem && !isFailed(i)).length;
+  let h = mem ? `<div class="banner b-red">${ic('alert', 18, 2)}<span>${trn('memN', mem)}</span></div>` : '';
+  if (!f.length) return h;
+  const what = i => i.kind === 'start' ? tr('startWork') : i.kind === 'stop' ? tr('stopWork') : i.title;
+  return h + `<div class="card qfail"><div class="sb"><b>${trn('failedN', f.length)}</b><button class="btn btn-o btn-sm" type="button" data-act="qretry" ${navigator.onLine ? '' : 'disabled'}>${ic('refresh', 16, 2)} ${tr('retry')}</button></div>
+    ${f.map(i => `<div class="qf"><div class="grow"><div class="nm">${esc(what(i))}</div><div class="xs mut">${esc(fDT(new Date(i.createdAt).toISOString()))} · ${esc(i.failed)}</div></div>${i.blob ? `<a class="ibtn sm" href="${localUrls[i.path] || ''}" download="proov-${esc(i.title).replace(/[^\w-]+/g, '-').slice(0, 40)}.jpg" aria-label="${esc(tr('savePhoto'))}" title="${esc(tr('savePhoto'))}">${ic('download', 16, 2)}</a>` : ''}<button class="ibtn sm" type="button" data-act="qdrop" data-id="${esc(i.id)}" aria-label="${esc(tr('discard'))}" title="${esc(tr('discard'))}">${ic('trash', 16, 2)}</button></div>`).join('')}
+    <div class="xs mut">${tr('failedHint')}</div></div>`;
 }
 
 /* ================= camera ================= */
@@ -348,12 +420,14 @@ async function loadMembership() {
   S.me = null; S.org = null; S.loaded = false;
   if (!S.session) return;
   const { data, error } = await sb.from('members').select('*, organizations(*)').eq('user_id', S.session.user.id).eq('active', true).order('created_at');
-  if (error) throw error;
+  if (error) { if (netErr(error) && await useSnap()) return; throw error; }
   const pref = localStorage.getItem('proov-org');
   const m = (data || []).find(x => x.org_id === pref) || (data || [])[0];
   if (!m) return;
   S.me = m; S.org = m.organizations;
-  await loadAll(); await loadQueue(); subscribe(); flushQueue();
+  try { await loadAll(); }
+  catch (e) { if (netErr(e) && await useSnap()) return; throw e; }
+  await loadQueue(); subscribe(); flushQueue();
 }
 async function loadAll() {
   const o = S.me.org_id;
@@ -379,7 +453,7 @@ async function loadAll() {
   S.pm = r[8].data || []; S.profiles = Object.fromEntries((r[9].data || []).map(x => [x.member_id, x.data || {}]));
   S.me = S.members.find(m => m.id === S.me.id) || S.me;
   tasksBy = {}; S.tasks.forEach(t => { (tasksBy[t.project_id] = tasksBy[t.project_id] || []).push(t); });
-  S.loaded = true;
+  S.loaded = true; S.snapAt = null; saveSnap();
 }
 async function refresh() {
   try { await loadAll(); }
@@ -597,12 +671,13 @@ const trBtn = (pid, cls = '') => { const busy = ui.trBusy === pid, on = isTr(pid
 
 /* ================= toast & modal ================= */
 let toastT;
-function toast(msg, href, label) {
+function toast(msg, href, label, warn) {
   let el = document.getElementById('toast');
   if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
-  el.innerHTML = `${MARK(20)}<span>${esc(msg)}</span>` + (href ? `<a href="${href}">${esc(label)}</a>` : '');
+  el.innerHTML = `${warn ? ic('alert', 20, 2) : MARK(20)}<span>${esc(msg)}</span>` + (href ? `<a href="${href}">${esc(label)}</a>` : '');
+  el.classList.toggle('warn', !!warn);
   el.classList.add('show'); clearTimeout(toastT);
-  toastT = setTimeout(() => el.classList.remove('show'), href ? 6500 : 3200);
+  toastT = setTimeout(() => el.classList.remove('show'), warn ? 9000 : href ? 6500 : 3200);
 }
 const dlg = document.createElement('dialog');
 document.body.appendChild(dlg);
@@ -662,7 +737,7 @@ function tourSection() {
 
   const team = `<div class="tv-team">
     <div class="tcard tlist"><div class="tch"><b>${esc(T.m_team)}</b><span class="tst on"><i></i>${esc(T.m_on)}: 3</span></div>
-      ${people.map((n, i) => `<div class="tlr" style="--d:${i}"><span class="tavw">${av(n, i)}<i class="${i < 3 ? 'on' : ''}"></i></span><div class="grow"><b>${esc(n)}</b><span>${esc(T.m_pos[i])} · ${esc(T.m_teams[i % 2])}</span></div></div>`).join('')}</div>
+      ${people.map((n, i) => `<div class="tlr ${i === 1 ? 'sel' : ''}" style="--d:${i}"><span class="tavw">${av(n, i)}<i class="${i < 3 ? 'on' : ''}"></i></span><div class="grow"><b>${esc(n)}</b><span>${esc(T.m_pos[i])} · ${esc(T.m_teams[i < 2 ? 0 : 1])}</span></div></div>`).join('')}</div>
     <div class="tcard tprof"><div class="tpf">${av(people[1], 1, 48)}<div><b>${esc(people[1])}</b><span>${esc(T.m_lead)} · ${esc(T.m_teams[0])}</span></div></div>
       <div class="ttags">${T.m_skills.map(x => `<span>${esc(x)}</span>`).join('')}</div>
       <div class="tkv">${ic('globe', 14)}<span>${esc(T.m_langs)}</span></div>
@@ -713,7 +788,9 @@ function landing() {
   const art3 = `<div class="il il3"><div class="ilc"><div class="ilh"><b>${esc(L.ex_proj)}</b><span class="pill p-done">${esc(tr('st_done'))}</span></div><div class="ith"><i></i><i></i><i></i><i></i></div><div class="seg"><i class="s-done"></i><i class="s-done"></i><i class="s-done"></i><i class="s-done"></i><i class="s-done"></i></div></div><div class="pdf">${ic('file', 22)}<span>PDF</span></div><span class="stamp">${ic('check', 18, 3)}${esc(L.ex_ok)}</span></div>`;
   const TT = dict('tour');
   const feats = [['list', L.f3t, L.f3], ['phone', L.f8t, L.f8], ['edit', L.f9t, L.f9], ['nosig', L.f4t, L.f4], ['file', L.f5t, L.f5], ['shield', L.f6t, L.f6], ['globe', TT.f10t, TT.f10], ['lock', TT.f11t, TT.f11], ['upload', TT.f12t, TT.f12]];
-  const caps = INTEL_FEATS.map(([k, i, on], n) => `<li class="rv" style="--d:${n % 3}"><span class="ci">${ic(i, 20)}</span><div><div class="ct"><b>${esc(intelF(k).t)}</b><span class="tag ${on ? 'on' : ''}">${on ? esc(L.avail) : esc(tr('intelSoon'))}</span></div><p>${esc(intelF(k).p)}</p></div></li>`).join('');
+  const soon = INTEL_FEATS.filter(f => !f[2]);
+  const caps = INTEL_FEATS.filter(f => f[2]).map(([k, i], n) => `<li class="rv" style="--d:${n % 3}"><span class="ci">${ic(i, 20)}</span><div><div class="ct"><b>${esc(intelF(k).t)}</b><span class="tag on">${esc(L.avail)}</span></div><p>${esc(intelF(k).p)}</p></div></li>`).join('')
+    + (soon.length ? `<li class="rv soon" style="--d:2"><span class="ci">${ic('clock', 20)}</span><div><div class="ct"><b>${esc(tr('intelSoon'))}</b></div><div class="soonl">${soon.map(([k]) => `<span>${esc(intelF(k).t)}</span>`).join('')}</div></div></li>` : '');
   const brk = n => Array.from({ length: n }, (_, i) => `<i class="${i === 2 || i === 5 ? 'w' : ''}"></i>`).join('');
   const intel = `<section class="intel" id="intel"><div class="intel-in">
     <div class="ihd rv"><span class="ibig">${INTEL(60, 'live')}</span><div><h2>Proov Intelligence</h2><p>${esc(L.ip)}</p></div></div>
@@ -730,7 +807,7 @@ function landing() {
     <div class="hc">
       <h1>${esc(L.h1)}</h1>
       <p class="lead">${esc(L.lead)}</p>
-      <div class="acts"><button class="btn btn-p btn-lg" type="button" data-act="scroll" data-to="how">${esc(L.cta_how)} ${ic('down', 18, 2.2)}</button><a class="btn btn-q btn-lg" href="#/start">${tr('registerCompany')}</a></div>
+      <div class="acts"><a class="btn btn-p btn-lg" href="#/start">${tr('registerCompany')}</a><button class="btn btn-q btn-lg" type="button" data-act="scroll" data-to="how">${esc(L.cta_how)} ${ic('down', 18, 2.2)}</button></div>
       <ul class="facts">${[['phone', L.fact1], ['nosig', L.fact2], ['file', L.fact3]].map(([i, x]) => `<li>${ic(i, 18)}<span>${esc(x)}</span></li>`).join('')}</ul>
     </div>
     <div class="demo" aria-hidden="true">
@@ -748,6 +825,9 @@ function landing() {
     <div class="feat">${feats.map(([i, h, p], n) => `<div class="ft rv" style="--d:${n % 3}"><span class="fi">${ic(i, 22)}</span><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join('')}</div></section>
   <section class="sec2 who rv"><div class="s2h"><h2>${esc(L.who_h)}</h2><p>${esc(L.who_p)}</p></div>
     <div class="chips">${IND_KEYS.filter(k => k !== 'ot').map(k => `<span class="chip st">${esc(indName(k))}</span>`).join('')}</div></section>
+  <section class="sec2 faq" id="faq"><div class="s2h rv"><h2>${esc(tr('faq_h'))}</h2></div>
+    <div class="faql rv">${dict('faq').map(([q, a]) => `<details><summary>${esc(q)}${ic('down', 18, 2)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
+    <p class="faqc rv">${tr('faq_contact', { email: `<a href="mailto:${esc(window.PROOV_PROVIDER.email)}?subject=Proov">${esc(window.PROOV_PROVIDER.email)}</a>` })}</p></section>
   <section class="cta2 rv"><div>${MARK(40, true)}<h2>${esc(L.end_h)}</h2><p>${esc(L.end_p)}</p></div><a class="btn btn-g btn-lg" href="#/start">${tr('registerCompany')}</a></section>
   </main>
   <footer class="pub-foot"><span class="row" style="gap:8px">${MARK(18)}<span>Proov</span></span>${legalLinks()}${BYH()}</footer></div>`;
@@ -784,13 +864,15 @@ function sideHtml(cur) {
     ${cur ? `<ol class="steps">${steps.map((s, i) => `<li class="${i + 1 < cur ? 'done' : i + 1 === cur ? 'cur' : ''}"><span class="n">${i + 1 < cur ? ic('check', 14, 3) : i + 1}</span>${esc(s)}</li>`).join('')}</ol>` : ''}
     <div class="grow"></div><p class="quote">${esc(tr('quote'))}</p>${BYH(true)}</aside>`;
 }
+/* Password field with a show/hide button. */
+const pwInput = (id, ac, extra = '') => `<div class="pww"><input id="${id}" name="password" type="password" autocomplete="${ac}" required ${extra}><button class="pweye" type="button" data-act="pweye" data-for="${id}" aria-label="${esc(tr('showPw'))}" aria-pressed="false">${ic('eye', 18, 2)}</button></div>`;
 const formTop = () => `<div class="ftop"><a class="logo mlogo" href="#/" aria-label="Proov">${LOGO(24)}</a>${langSel()}</div>`;
 function login() {
   return `<div class="split">${sideHtml(0)}<div class="formwrap"><form class="form" data-form="login" novalidate>${formTop()}
     <h1>${tr('login')}</h1>
-    <div class="fld"><label for="le">${tr('email')}</label><input id="le" name="email" type="email" autocomplete="email" required></div>
-    <div class="fld"><div class="lrow"><label for="lp">${tr('password')}</label><a class="fgt" href="#/lozinka">${tr('forgotPw')}</a></div><input id="lp" name="password" type="password" autocomplete="current-password" required></div>
-    <label class="tg rem"><input type="checkbox" name="remember" ${remembered() ? 'checked' : ''}> <span>${tr('rememberMe')}</span></label>
+    <div class="fld"><label for="le">${tr('email')}</label><input id="le" name="email" type="email" autocomplete="email" required value="${esc(ui.loginEmail || '')}"></div>
+    <div class="fld"><label for="lp">${tr('password')}</label>${pwInput('lp', 'current-password')}</div>
+    <div class="lrow2"><label class="tg rem"><input type="checkbox" name="remember" ${remembered() ? 'checked' : ''}> <span>${tr('rememberMe')}</span></label><a class="fgt" href="#/lozinka" data-keep-email>${tr('forgotPw')}</a></div>
     <div class="err" role="alert"></div>
     <button class="btn btn-p btn-lg btn-w" type="submit">${tr('loginBtn')}</button>
     <p class="foot">${tr('noAccount')} <a href="#/start">${tr('registerCompany')}</a></p>
@@ -803,10 +885,10 @@ function wizard() {
   const ms = `<div class="mstep" aria-hidden="true">${[1, 2, 3, 4].map(i => `<i class="${i <= st ? 'on' : ''}"></i>`).join('')}</div>`;
   let b;
   if (st === 1) b = `<h1>${tr('registerCompany')}</h1>
-    <div class="fld"><label for="w1n">${tr('fullName')}</label><input id="w1n" maxlength="80" name="name" autocomplete="name" required value="${esc(w.name || '')}"></div>
-    <div class="fld"><label for="w1e">${tr('email')}</label><input id="w1e" maxlength="254" name="email" type="email" autocomplete="email" required value="${esc(w.email || '')}"></div>
-    <div class="fld"><label for="w1p">${tr('password')}</label><input id="w1p" maxlength="128" name="password" type="password" autocomplete="new-password" minlength="8" required><span class="hint">${tr('pwHint')}</span></div>
-    <label class="tg terms"><input type="checkbox" name="terms" required> <span>${tr('termsAgree', { terms: `<a href="#/uslovi" target="_blank" rel="noopener">${esc(LG().terms.title)}</a>`, privacy: `<a href="#/privatnost" target="_blank" rel="noopener">${esc(LG().privacy.title)}</a>` })}</span></label>
+    <div class="fld"><label for="w1n">${tr('fullName')}</label><input id="w1n" maxlength="80" name="name" autocomplete="name" required data-b="wiz.name" value="${esc(w.name || '')}"></div>
+    <div class="fld"><label for="w1e">${tr('email')}</label><input id="w1e" maxlength="254" name="email" type="email" autocomplete="email" required data-b="wiz.email" value="${esc(w.email || '')}"></div>
+    <div class="fld"><label for="w1p">${tr('password')}</label>${pwInput('w1p', 'new-password', 'maxlength="128" minlength="8"')}<span class="hint">${tr('pwHint')}</span></div>
+    <label class="tg terms"><input type="checkbox" name="terms" required data-b="wiz.terms" ${w.terms ? 'checked' : ''}> <span>${tr('termsAgree', { terms: `<a href="#/uslovi" target="_blank" rel="noopener">${esc(LG().terms.title)}</a>`, privacy: `<a href="#/privatnost" target="_blank" rel="noopener">${esc(LG().privacy.title)}</a>` })}</span></label>
     <div class="err" role="alert"></div>
     <button class="btn btn-p btn-lg btn-w" type="submit">${tr('continue')}</button>
     <p class="foot">${tr('haveAccount')} <a href="#/prijava">${tr('loginBtn')}</a></p>`;
@@ -933,7 +1015,7 @@ function shell({ active, title, sub, body, actions, mact, noHead }) {
     <a class="orgb" href="#/postavke" title="${esc(S.org.name)}">${ORGAV()}<span class="grow rl"><span class="on" style="display:block">${esc(S.org.name)}</span><span class="xs mut">${esc(S.me.name)}</span></span></a></aside>
   <main class="main">
     <div class="mtop"><h1>${esc(title)}</h1><div class="acts">${mact || ''}<a class="avl" href="#/postavke" aria-label="${esc(tr('settings'))}" style="text-decoration:none">${ORGAV()}</a></div></div>
-    ${noHead ? `<h1 class="vh">${esc(title)}</h1>` : `<div class="head only-d"><div>${sub ? `<div class="dt">${sub}</div>` : ''}<h1>${esc(title)}</h1></div>${actions ? `<div class="acts">${actions}</div>` : ''}</div>`}
+    ${S.snapAt || !navigator.onLine ? `<div class="mofl">${offBanner()}</div>` : ''}${noHead ? `<h1 class="vh">${esc(title)}</h1>` : `<div class="head only-d"><div>${sub ? `<div class="dt">${sub}</div>` : ''}<h1>${esc(title)}</h1></div>${actions ? `<div class="acts">${actions}</div>` : ''}</div>`}
     ${body}
     <nav class="tabbar" aria-label="${esc(tr('menu'))}">${tabs}</nav>
   </main></div>`;
@@ -1449,13 +1531,13 @@ function reportPage(id) {
 }
 
 /* ================= worker ================= */
-const offBanner = () => (!navigator.onLine ? `<div class="banner b-amber">${ic('nosig')}<span>${tr('offline')}</span></div>` : '');
+const offBanner = () => (!navigator.onLine || S.snapAt ? `<div class="banner b-amber">${ic('nosig')}<span>${tr('offline')}${S.snapAt ? ' ' + tr('snapFrom', { t: fDT(new Date(S.snapAt).toISOString()) }) : ''}</span></div>` : '');
 function wHome() {
   const ord = { rework: 0, in_progress: 1, planned: 2, review: 3 };
   const list = S.projects.filter(p => p.status !== 'completed').sort((a, b) => ord[a.status] - ord[b.status] || a.due_date.localeCompare(b.due_date));
-  const q = S.queue.filter(i => !i.kind || i.kind === 'confirm').length;
+  const q = S.queue.filter(i => (!i.kind || i.kind === 'confirm') && !isFailed(i)).length;
   return `<div class="ws"><header class="wh"><div class="top"><div class="grow"><div class="ws2 row" style="gap:8px">${orgLogo() ? `<span class="wlogo"><img src="${esc(orgLogo())}" alt=""></span>` : MARK(18, true)}${esc(S.org.name)}</div><h1>${tr('hello', { name: esc(S.me.name.split(' ')[0]) })}</h1></div>${langSel('dk')}<button class="ibtn dk" type="button" data-act="logout" aria-label="${esc(tr('logout'))}">${ic('logout', 20)}</button></div></header>
-    <div class="wb">${offBanner()}${q ? `<div class="banner b-amber">${ic('nosig')}<span>${trn('queuedN', q)}</span></div>` : ''}
+    <div class="wb">${offBanner()}${failedBox()}${q ? `<div class="banner b-amber">${ic('nosig')}<span>${trn('queuedN', q)}</span></div>` : ''}
     ${list.length ? list.map(p => { const g = prog(p); const ms = mySess(p.id); return `<a class="card wp ${ms ? 'live' : ''}" href="#/p/${p.id}"><div class="sb"><span class="nm">${esc(p.name)}</span>${pill(p)}</div>${ms ? `<div class="wlive"><span class="ldot"></span>${tr('workInProgress')}</div>` : ''}${p.address ? `<div class="xs mut" style="margin-top:-6px">${esc(p.address)}</div>` : ''}<div class="segl">${segs(p)}<span class="cnt">${g.done}/${g.total}</span></div><div class="xs mut">${tr('dueShort', { d: fDay(p.due_date) })}</div></a>`; }).join('') : `<div class="card empty"><div class="eico">${ic('folder', 24)}</div><h3>${tr('noProjects')}</h3><p>${tr('noProjectsW')}</p></div>`}
     </div><div class="row wfoot">${legalLinks('sm')}${BYH()}</div></div>`;
 }
@@ -1464,7 +1546,7 @@ function wTaskRow(p, t, locked) {
   const opt = t.photo_required === false;
   const okBtn = `<button class="btn btn-g ${s === 'rejected' ? 'btn-lg' : ''}" type="button" data-act="wconfirm" data-p="${p.id}" data-t="${t.id}">${ic('check', 18, 2.6)} ${s === 'rejected' ? tr('markDone') : tr('done')}</button>`;
   if (s === 'rejected') return `<div class="card task rj"><div class="sb"><span class="nm tx">${esc(x(t.title))}</span><span class="pill p-rew">${tr('tl_rework')}</span></div>${t.reject_reason ? `<div class="sm t-red tx">${esc(x(t.reject_reason))}</div>` : ''}${locked ? '' : opt ? okBtn : `<a class="btn btn-r btn-lg" href="${href}">${ic('cam', 20, 2)} ${tr('reshoot')}</a>`}</div>`;
-  if (s === 'done' || s === 'pending') { const path = s === 'pending' ? qItem(t.id).path : t.photo_path; return `<a class="card task" href="${href}">${path ? `<span class="th">${img(path, '', 'th')}</span>` : `<span class="th thc">${ic('check', 22, 2.6)}</span>`}<div class="grow"><div class="nm tx">${esc(x(t.title))}</div><div class="xs mut">${s === 'pending' ? tr('waitSignal') : fDT(t.done_at) + (path ? '' : ', ' + tr('confirmed').toLowerCase())}</div></div>${s === 'pending' ? `<span class="okw" role="img" aria-label="${esc(tr('waitSignal'))}">${ic('nosig', 16, 2)}</span>` : `<span class="ok ${fresh(t.done_at) ? 'pop' : ''}" role="img" aria-label="${esc(tr('st_done'))}">${ic('check', 16, 3)}</span>`}</a>`; }
+  if (s === 'done' || s === 'pending') { const path = s === 'pending' ? qItem(t.id).path : t.photo_path; return `<a class="card task" href="${href}">${path ? `<span class="th">${img(path, '', 'th')}</span>` : `<span class="th thc">${ic('check', 22, 2.6)}</span>`}<div class="grow"><div class="nm tx">${esc(x(t.title))}</div><div class="xs mut">${s === 'pending' ? (isFailed(qItem(t.id)) ? tr('notSentShort') : tr('waitSignal')) : fDT(t.done_at) + (path ? '' : ', ' + tr('confirmed').toLowerCase())}</div></div>${s === 'pending' ? `<span class="okw" role="img" aria-label="${esc(tr('waitSignal'))}">${ic('nosig', 16, 2)}</span>` : `<span class="ok ${fresh(t.done_at) ? 'pop' : ''}" role="img" aria-label="${esc(tr('st_done'))}">${ic('check', 16, 3)}</span>`}</a>`; }
   if (opt) return `<div class="card task"><a class="grow tl" href="${href}"><div class="nm tx">${esc(x(t.title))}</div><div class="xs mut np">${ic('camoff', 14)} ${tr('noPhotoNeeded')}</div></a>${locked ? '' : okBtn}</div>`;
   return `<div class="card task"><div class="grow"><div class="nm tx">${esc(x(t.title))}</div></div>${locked ? '' : `<a class="btn btn-p" href="${href}">${ic('cam', 18, 2)} ${tr('shoot')}</a>`}</div>`;
 }
@@ -1520,7 +1602,7 @@ function wTask(pid, tid) {
     shot = `<div class="shot has fresh"><img src="${d.src}" alt="${esc(tr('newPhoto'))}"><span class="flash"></span><span class="shotgps">${gp}</span></div>${q}`;
   }
   else if (curPath) shot = `<div class="shot has ${s === 'rejected' ? 'old' : ''}">${img(curPath)}</div>`;
-  else if (opt) shot = (s === 'done' || s === 'pending') ? `<div class="nps yes">${ic('check', 34, 2.6)}<b>${tr('confirmed')}</b><span>${s === 'pending' ? tr('waitSignal') : fDT(t.done_at)}</span></div>` : `<div class="nps">${ic('camoff', 30, 1.8)}<b>${tr('noPhotoNeeded')}</b><span>${tr('photoReqOff')}</span></div>`;
+  else if (opt) shot = (s === 'done' || s === 'pending') ? `<div class="nps yes">${ic('check', 34, 2.6)}<b>${tr('confirmed')}</b><span>${s === 'pending' ? (isFailed(qItem(t.id)) ? tr('notSentShort') : tr('waitSignal')) : fDT(t.done_at)}</span></div>` : `<div class="nps">${ic('camoff', 30, 1.8)}<b>${tr('noPhotoNeeded')}</b><span>${tr('photoReqOff')}</span></div>`;
   else shot = `<label class="shot" for="cam"><svg class="vf" viewBox="0 0 100 100" aria-hidden="true"><path d="M12 28V12h16M72 12h16v16M88 72v16H72M28 88H12V72" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>${ic('cam', 40, 1.6)}<span>${tr('tapToShoot')}</span></label>`;
   let foot;
   if (locked) foot = `<div class="banner b-blue">${ic('lock', 18, 2)}<span>${tr('lockedNote')}</span></div>`;
@@ -1544,7 +1626,7 @@ function render() {
   dirty = false;
   const r = parts(), [a, b, c] = r, key = r.join('/');
   const changed = key !== ui.last;
-  if (changed) { if (a !== 'lozinka') ui.forgotSent = null; ui.rejecting = null; if (a !== 'z') { if (ui.draft) URL.revokeObjectURL(ui.draft.src); ui.draft = null; } if (a !== 'p') ui.filter = 'all'; if (a !== 'sabloni') ui.tplKey = null; }
+  if (changed) { if (a !== 'lozinka') ui.forgotSent = null; ui.rejecting = null; if (a !== 'z') { if (ui.draft) URL.revokeObjectURL(ui.draft.src); ui.draft = null; } if (a === 'z' && c) restoreDraft(c); if (a !== 'p') ui.filter = 'all'; if (a !== 'sabloni') ui.tplKey = null; }
   let html, isLanding = false;
   if (S.booting) html = loadingView();
   else if (LEGAL_ROUTES[a]) html = legalPage(LEGAL_ROUTES[a]);
@@ -1582,7 +1664,8 @@ function render() {
   if (changed) {
     ui.last = key; window.scrollTo(0, 0);
     const h = app.querySelector('.head h1') || app.querySelector('h1');
-    document.title = (h && S.session ? h.textContent.trim() + ' · ' : '') + 'Proov';
+    document.title = isLanding ? tr('metaTitle') : (h && S.session ? h.textContent.trim() + ' · ' : '') + 'Proov';
+    const md = document.querySelector('meta[name=description]'); if (md) md.setAttribute('content', tr('metaDesc'));
     if (!isLanding) countUp();
   }
   if (isLanding && changed) runLanding();
@@ -1603,8 +1686,15 @@ function countUp() {
 async function logout(localOnly) {
   if (chan) { sb.removeChannel(chan); chan = null; }
   await sb.auth.signOut(localOnly ? { scope: 'local' } : undefined).catch(() => {});
+  clearTimeout(snapT); await DB.del('snap').catch(() => {});
   Object.assign(S, { session: null, me: null, org: null, loaded: false, projects: [], tasks: [], events: [], members: [], teams: [], templates: [], queue: [] });
   ui.wiz = null; location.hash = '#/'; render();
+}
+function inviteSwitch(token) {
+  const who = (S.me && S.me.name) || (S.session && S.session.user && S.session.user.email) || '';
+  app.innerHTML = `<div class="split">${sideHtml(0)}<div class="formwrap"><div class="form">${formTop()}<span class="aico">${ic('alert', 26, 1.8)}</span><h1>${tr('invSwitchH')}</h1><p class="sub">${tr('invSwitchP', { name: `<b>${esc(who)}</b>` })}</p>
+    <button class="btn btn-p btn-lg btn-w" type="button" data-act="inv-go" data-token="${esc(token)}">${tr('invSwitchGo')}</button>
+    <button class="btn btn-o btn-lg btn-w" type="button" data-act="inv-stay">${tr('invSwitchStay')}</button></div></div></div>`;
 }
 async function redeem(token) {
   app.innerHTML = loadingView(tr('signingIn'));
@@ -1621,7 +1711,7 @@ async function redeem(token) {
     toast(tr('signedInTip'));
   } catch (e) {
     S.session = null;
-    app.innerHTML = `<div class="split">${sideHtml(0)}<div class="formwrap"><div class="form">${formTop()}<h1>${tr('linkBroken')}</h1><p class="sub">${esc(errMsg(e))}</p><a class="btn btn-o btn-lg btn-w" href="#/">${tr('home')}</a></div></div></div>`;
+    app.innerHTML = `<div class="split">${sideHtml(0)}<div class="formwrap"><div class="form">${formTop()}<h1>${tr('linkBroken')}</h1><p class="sub">${esc(errMsg(e))} ${tr('askNewLink')}</p><a class="btn btn-o btn-lg btn-w" href="#/">${tr('home')}</a></div></div></div>`;
   }
 }
 async function approve(id) {
@@ -1643,9 +1733,11 @@ async function confirmShot(pid, tid) {
     try { await uploadItem(item); }
     catch (e) { if (netErr(e)) queued = true; else { toast(errMsg(e)); if (btn) btn.disabled = false; ui.draft = d; render(); return; } }
   } else queued = true;
-  if (queued) { await DB.put(item).catch(() => {}); S.queue.push(item); }
+  let stored = true;
+  if (queued) { stored = await persist(item); S.queue.push(item); }
+  if (stored) dropDraft(t.id);
   go(`#/p/${pid}`);
-  toast(queued ? tr('savedOffline') : tr('taskConfirmed'));
+  toast(!queued ? tr('taskConfirmed') : stored ? tr('savedOffline') : tr('notStored'), null, null, !stored);
   if (!queued) await refresh();
 }
 async function workAction(kind, pid, el) {
@@ -1660,8 +1752,9 @@ async function workAction(kind, pid, el) {
     try { await uploadItem(item); }
     catch (e) { if (netErr(e)) queued = true; else { toast(errMsg(e)); render(); return; } }
   }
-  if (queued) { await DB.put(item).catch(() => {}); S.queue.push(item); applyQueuedSessions(); }
-  toast(kind === 'start' ? tr('workStarted') : tr('workStopped'));
+  let stored = true;
+  if (queued) { stored = await persist(item); S.queue.push(item); applyQueuedSessions(); }
+  toast(!stored ? tr('notStored') : kind === 'start' ? tr('workStarted') : tr('workStopped'), null, null, !stored);
   if (!queued) await refresh(); else render();
 }
 async function confirmNoPhoto(pid, tid, el) {
@@ -1677,9 +1770,10 @@ async function confirmNoPhoto(pid, tid, el) {
     try { await uploadItem(item); }
     catch (e) { if (netErr(e)) queued = true; else { toast(errMsg(e)); render(); return; } }
   }
-  if (queued) { await DB.put(item).catch(() => {}); S.queue.push(item); }
+  let stored = true;
+  if (queued) { stored = await persist(item); S.queue.push(item); }
   if (parts()[0] === 'z') go(`#/p/${pid}`);
-  toast(queued ? tr('savedOffline') : tr('taskConfirmed'));
+  toast(!queued ? tr('taskConfirmed') : stored ? tr('savedOffline') : tr('notStored'), null, null, !stored);
   if (!queued) await refresh(); else render();
 }
 async function saveWizard(form) {
@@ -1710,9 +1804,14 @@ async function saveWizard(form) {
     w.step = 4; return;
   }
   if (w.step === 4) {
+    // Safe to retry: templates already saved (in this run or an earlier, interrupted one) are skipped.
+    w.saved = w.saved || [];
+    const ex = await sb.from('templates').select('name').eq('org_id', S.me.org_id); if (ex.error) throw ex.error;
+    const have = new Set((ex.data || []).map(x => x.name));
     for (const k of w.picks || []) {
-      const s = starter(k); if (!s) continue;
+      const s = starter(k); if (!s || w.saved.includes(k) || have.has(s.name)) continue;
       await rpc('save_template', { p_org: S.me.org_id, p_id: null, p_name: s.name, p_scope: s.scope, p_tasks: s.tasks.map(([title, checklist]) => ({ title, checklist })) });
+      w.saved.push(k); have.add(s.name);
     }
     await loadAll(); ui.wiz = null; location.hash = '#/'; toast(tr('welcome'));
   }
@@ -1723,6 +1822,7 @@ document.addEventListener('click', async e => {
   if (e.target.closest('label[for=cam]')) warmGeo();
   const tr0 = e.target.closest('tr[data-href]');
   if (tr0 && !e.target.closest('a,button')) { location.hash = tr0.dataset.href; return; }
+  if (e.target.closest('[data-keep-email]')) { const le = document.getElementById('le'); if (le && le.value.trim()) ui.forgotEmail = le.value.trim(); }
   const el = e.target.closest('[data-act]');
   if (!el || el.tagName === 'INPUT' || el.tagName === 'SELECT') return;
   const a = el.dataset.act;
@@ -1730,6 +1830,11 @@ document.addEventListener('click', async e => {
     switch (a) {
       case 'close': closeModal(); break;
       case 'logout': await logout(); break;
+      case 'inv-go': await redeem(el.dataset.token); break;
+      case 'inv-stay': history.replaceState(null, '', '#/'); ui.last = null; render(); break;
+      case 'pweye': { const inp = document.getElementById(el.dataset.for); if (!inp) break; const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; el.setAttribute('aria-pressed', String(show)); el.setAttribute('aria-label', tr(show ? 'hidePw' : 'showPw')); el.innerHTML = ic(show ? 'eyeoff' : 'eye', 18, 2); break; }
+      case 'qretry': { el.disabled = true; try { await flushQueue(true); } finally { softRender(); } break; }
+      case 'qdrop': await discardItem(el.dataset.id); break;
       case 'rail': { const mini = !railMini(); try { localStorage.setItem('proov-rail', mini ? 'mini' : 'full'); } catch (_) { /* ignore */ } const sh = app.querySelector('.shell'); if (sh) sh.classList.toggle('rmini', mini); el.setAttribute('aria-expanded', String(!mini)); const lbl = tr(mini ? 'showMenu' : 'hideMenu'); el.title = lbl; el.setAttribute('aria-label', lbl); break; }
       case 'resend-verify': { el.disabled = true; try { await fn({ action: 'resend_verify', lang: LANG }); toast(tr('mailSent')); } catch (e) { toast(errMsg(e)); } finally { el.disabled = false; } break; }
       case 'check-verify': { el.disabled = true; try { await checkVerified(true); } finally { el.disabled = false; } break; }
@@ -1831,7 +1936,7 @@ document.addEventListener('change', async e => {
   if (el.dataset.act === 'pick') { ui.wiz.picks = [...app.querySelectorAll('[data-act=pick]:checked')].map(x => x.value); }
   if (el.dataset.act === 'file' && el.files && el.files[0]) {
     warmGeo();
-    try { const r = await compress(el.files[0]); if (ui.draft) URL.revokeObjectURL(ui.draft.src); ui.draft = Object.assign({ tid: el.dataset.t }, r); render(); }
+    try { const r = await compress(el.files[0]); if (ui.draft) URL.revokeObjectURL(ui.draft.src); ui.draft = Object.assign({ tid: el.dataset.t }, r); render(); const zp = parts(); if (zp[0] === 'z') saveDraft(el.dataset.t, zp[1], r); }
     catch (_) { toast(tr('photoLoadErr')); }
   }
 });
@@ -1841,8 +1946,12 @@ document.addEventListener('submit', async e => {
   const fd = new FormData(f), v = n => String(fd.get(n) || '').trim();
   try {
     if (k === 'login') {
+      const email = v('email'), pw = String(fd.get('password') || '');
+      ui.loginEmail = email;
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { f.querySelector('#le').focus(); throw new Error('bad_email'); }
+      if (!pw) { f.querySelector('#lp').focus(); throw U('e_pwEmpty'); }
       setRemember(fd.get('remember') === 'on');
-      const r = await sb.auth.signInWithPassword({ email: v('email'), password: String(fd.get('password') || '') });
+      const r = await sb.auth.signInWithPassword({ email, password: pw });
       if (r.error) throw r.error;
       S.session = r.data.session; await loadMembership(); location.hash = '#/'; ui.last = null; render(); return;
     }
@@ -1947,7 +2056,7 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('wmore')) ui.wopen = e.target.open; }, true);
 window.addEventListener('hashchange', () => { closeModal(); render(); });
-window.addEventListener('online', () => { flushQueue(); softRender(); });
+window.addEventListener('online', () => { if (S.snapAt && S.session) { loadMembership().then(() => { ui.last = null; render(); }).catch(() => {}); return; } flushQueue(); softRender(); });
 window.addEventListener('offline', softRender);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.session && needsVerify()) checkVerified(false); if (!document.hidden && S.me) { flushQueue(); refresh(); } });
 // Another tab (e.g. the one opened from the confirmation e-mail) updated the session: pick it up here.
@@ -1975,18 +2084,26 @@ async function arrive() {
   if (rt) { const cur = await sb.auth.getSession().catch(() => null); if (!(cur && cur.data && cur.data.session)) await sb.auth.refreshSession({ refresh_token: rt }).catch(() => {}); }
 }
 let movePending = false;
+// Keeps the app shell on the phone so it opens without signal (only on the app's own host).
+if (location.hostname === HOME_HOST && 'serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 (async () => {
   if (ON_OLD_HOST) {
     const r0 = parts();
     if (r0[0] === 'poziv' || LEGAL_ROUTES[r0[0]] || r0[0] === 'potvrda' || r0[0] === 'nova-lozinka') { location.replace('https://' + HOME_HOST + '/' + location.hash); return; }
     const { data } = await sb.auth.getSession().catch(() => ({ data: {} }));
-    const waiting = ((await DB.all().catch(() => [])) || []).length;
+    const waiting = ((await DB.all().catch(() => [])) || []).filter(isWork).length;
     if (!waiting || !data || !data.session) { moveHome(data && data.session); return; }
     movePending = true; // photos still waiting: send them from here first, then move
   }
   if (location.hash.startsWith('#/prenos?')) await arrive();
   const r = parts();
-  if (r[0] === 'poziv' && r[1]) { S.booting = false; await redeem(r[1]); }
+  if (r[0] === 'poziv' && r[1]) {
+    S.booting = false;
+    // Someone is already signed in on this device (often the owner testing a worker's link):
+    // ask before signing them out instead of doing it silently.
+    const cur = await sb.auth.getSession().catch(() => null), ss = cur && cur.data && cur.data.session;
+    if (ss) { S.session = ss; await loadMembership().catch(() => {}); inviteSwitch(r[1]); } else await redeem(r[1]);
+  }
   else {
     render();
     try {

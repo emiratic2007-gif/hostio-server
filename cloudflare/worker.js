@@ -19,6 +19,11 @@ export default {
     }
     // hostio.ba/proov/ keeps serving the app: the app itself moves each user to proov.hostio.ba
     // together with their session and any photos still waiting offline.
+    if (path.startsWith("/proov")) {
+      const res = await env.ASSETS.fetch(request), r = new Response(res.body, res);
+      r.headers.set("X-Robots-Tag", "noindex");   // the indexed copy is proov.hostio.ba
+      return r;
+    }
     return env.ASSETS.fetch(request);
   },
 };

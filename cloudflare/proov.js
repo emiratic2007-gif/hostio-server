@@ -43,9 +43,21 @@ export async function proov(request, env, url) {
   if (path === "/proov/manifest.webmanifest" || path === "/manifest.webmanifest") {
     return secure(new Response(JSON.stringify(MANIFEST), { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "public, max-age=3600" } }));
   }
-  if (path === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n", { headers: { "Content-Type": "text/plain" } });
+  if (path === "/robots.txt") return new Response("User-agent: *\nAllow: /\n", { headers: { "Content-Type": "text/plain", "Cache-Control": "public, max-age=3600" } });
+  // Service worker at the root so it can serve the whole app when there is no signal.
+  if (path === "/sw.js") {
+    const res = await env.ASSETS.fetch(new Request(new URL("/proov/sw.js", url), request));
+    const r = secure(res);
+    r.headers.set("Content-Type", "text/javascript; charset=utf-8");
+    r.headers.set("Cache-Control", "no-cache");
+    return r;
+  }
   if (path.startsWith("/proov/") || path.startsWith("/assets/fonts/") || path === "/favicon.ico") {
-    return secure(await env.ASSETS.fetch(request));
+    const r = secure(await env.ASSETS.fetch(request));
+    // Versioned files (?v=NN) never change: the browser may keep them for a year without asking again.
+    // Vendor files carry their version in the file name; fonts never change.
+    if (r.ok && (url.searchParams.has("v") || path.startsWith("/proov/vendor/") || path.endsWith(".woff2"))) r.headers.set("Cache-Control", "public, max-age=31536000, immutable");
+    return r;
   }
   // Anything else on this host belongs to the Hostio site.
   return Response.redirect("https://hostio.ba" + path + url.search, 301);
