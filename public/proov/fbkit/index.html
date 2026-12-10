@@ -1,14 +1,15 @@
 <!doctype html><meta charset="utf-8"><title>Proov kit</title>
 <script>
-// Sends the listed images (names after #, comma separated) to the facebook.com page that frames this one.
+// Sends the listed marketing images (names after #, comma separated) to the page that frames this one.
+// The images are public, so any parent may receive them.
 (async () => {
+  const send = m => parent.postMessage(Object.assign({ proovkit: 1 }, m), '*');
+  send({ hello: true });
   const names = decodeURIComponent(location.hash.slice(1)).split(',').filter(n => /^[\w.-]+\.(png|jpg)$/.test(n));
-  const target = document.referrer ? new URL(document.referrer).origin : 'https://www.facebook.com';
-  if (!/^https:\/\/(www|web|business)\.facebook\.com$/.test(target)) return;
   for (const n of names) {
-    try { const buf = await (await fetch('./' + n, { cache: 'no-cache' })).arrayBuffer(); parent.postMessage({ proovkit: 1, name: n, type: n.endsWith('.png') ? 'image/png' : 'image/jpeg', buf }, target, [buf]); }
-    catch (e) { parent.postMessage({ proovkit: 1, name: n, error: String(e) }, target); }
+    try { const r = await fetch('./' + n, { cache: 'no-cache' }); const buf = await r.arrayBuffer(); parent.postMessage({ proovkit: 1, name: n, type: n.endsWith('.png') ? 'image/png' : 'image/jpeg', buf }, '*', [buf]); }
+    catch (e) { send({ name: n, error: String(e) }); }
   }
-  parent.postMessage({ proovkit: 1, done: true }, target);
+  send({ done: true });
 })();
 </script>
