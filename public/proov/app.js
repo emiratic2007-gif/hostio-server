@@ -2110,7 +2110,12 @@ if (location.hostname === HOME_HOST && 'serviceWorker' in navigator) window.addE
       const { data } = await sb.auth.getSession();
       S.session = data.session;
       if (S.session) await loadMembership();
-    } catch (e) { toast(errMsg(e)); }
+    } catch (e) { if (navigator.onLine) toast(errMsg(e)); }
+    // No signal and the sign-in could not be renewed: still show the last saved data for the
+    // person stored on this device. Everything done now waits in the queue until the signal returns.
+    if (!S.session && !navigator.onLine) {
+      try { const st = JSON.parse(authStore.getItem('proov-auth') || 'null'), ss = st && (st.currentSession || st); if (ss && ss.user) { S.session = ss; if (!(await useSnap())) S.session = null; } } catch (_) { S.session = null; }
+    }
     S.booting = false; ui.last = null; render();
   }
   sb.auth.onAuthStateChange((ev, session) => {
