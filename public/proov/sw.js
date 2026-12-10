@@ -1,7 +1,7 @@
 /* Proov service worker: keeps the app itself on the phone so it opens without signal.
    Data (projects, photos, sign-in) never passes through here: requests to other hosts
    such as Supabase are left alone. Served at /sw.js on proov.hostio.ba. */
-const VERSION = '39';
+const VERSION = '40';
 const CACHE = 'proov-shell';
 const SHELL = '/';
 const EXTRA = ['/proov/vendor/leaflet/leaflet.js', '/proov/vendor/leaflet/leaflet.css', '/proov/icon.svg', '/proov/icon-192.png'];

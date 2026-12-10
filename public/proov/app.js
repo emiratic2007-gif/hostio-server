@@ -323,9 +323,11 @@ S.drafts = {};
 async function saveDraft(tid, pid, d) {
   const p = P(pid); if (!p) return;
   const v = { id: 'draft:' + tid, kind: 'draft', tid, pid, orgId: p.org_id, blob: d.blob, issues: d.issues || [], createdAt: Date.now() };
-  S.drafts[tid] = v; try { await DB.put(v); } catch (_) { /* best effort: the draft still lives on screen */ }
+  S.drafts[tid] = v; draftW[tid] = DB.put(v).catch(() => { /* best effort: the draft still lives on screen */ });
+  await draftW[tid];
 }
-function dropDraft(tid) { if (S.drafts[tid]) { delete S.drafts[tid]; DB.del('draft:' + tid).catch(() => {}); } }
+const draftW = {};
+function dropDraft(tid) { if (S.drafts[tid]) { delete S.drafts[tid]; Promise.resolve(draftW[tid]).then(() => DB.del('draft:' + tid)).catch(() => {}); } }
 function restoreDraft(tid) {
   const v = S.drafts[tid]; if (!v || (ui.draft && ui.draft.tid === tid)) return;
   if (ui.draft) URL.revokeObjectURL(ui.draft.src);
@@ -1735,6 +1737,7 @@ async function confirmShot(pid, tid) {
   } else queued = true;
   let stored = true;
   if (queued) { stored = await persist(item); S.queue.push(item); }
+  else Object.assign(t, { status: 'done', photo_path: path, done_at: new Date().toISOString(), done_by: S.me.id, reject_reason: null }); // shown as done right away, the refresh below confirms it
   if (stored) dropDraft(t.id);
   go(`#/p/${pid}`);
   toast(!queued ? tr('taskConfirmed') : stored ? tr('savedOffline') : tr('notStored'), null, null, !stored);
@@ -1772,6 +1775,7 @@ async function confirmNoPhoto(pid, tid, el) {
   }
   let stored = true;
   if (queued) { stored = await persist(item); S.queue.push(item); }
+  else Object.assign(t, { status: 'done', photo_path: null, done_at: new Date().toISOString(), done_by: S.me.id, reject_reason: null });
   if (parts()[0] === 'z') go(`#/p/${pid}`);
   toast(!queued ? tr('taskConfirmed') : stored ? tr('savedOffline') : tr('notStored'), null, null, !stored);
   if (!queued) await refresh(); else render();
@@ -2106,15 +2110,24 @@ if (location.hostname === HOME_HOST && 'serviceWorker' in navigator) window.addE
   }
   else {
     render();
-    try {
-      const { data } = await sb.auth.getSession();
-      S.session = data.session;
-      if (S.session) await loadMembership();
-    } catch (e) { if (navigator.onLine) toast(errMsg(e)); }
-    // No signal and the sign-in could not be renewed: still show the last saved data for the
-    // person stored on this device. Everything done now waits in the queue until the signal returns.
-    if (!S.session && !navigator.onLine) {
-      try { const st = JSON.parse(authStore.getItem('proov-auth') || 'null'), ss = st && (st.currentSession || st); if (ss && ss.user) { S.session = ss; if (!(await useSnap())) S.session = null; } } catch (_) { S.session = null; }
+    // Without signal (or with a very slow one) the app opens straight away with the last data saved on
+    // this device for the signed-in person; fresh data replaces it as soon as it arrives.
+    // Everything done in the meantime waits in the queue until the signal returns.
+    const fromDisk = async () => {
+      const prev = S.session;
+      try { const st = JSON.parse(authStore.getItem('proov-auth') || 'null'), ss = st && (st.currentSession || st); if (ss && ss.user) { S.session = ss; if (await useSnap()) return true; } } catch (_) { /* nothing saved */ }
+      S.session = prev; return false;
+    };
+    if (!(!navigator.onLine && await fromDisk())) {
+      const work = (async () => { const { data } = await sb.auth.getSession(); S.session = data.session; if (S.session) await loadMembership(); })();
+      try {
+        const first = await Promise.race([work.then(() => 'ok'), new Promise(res => setTimeout(() => res('slow'), 5000))]);
+        if (first === 'slow') {
+          if (await fromDisk()) work.catch(() => {}).then(async () => { if (!S.me || !S.loaded) await fromDisk(); ui.last = null; render(); });
+          else await work;
+        }
+      } catch (e) { if (navigator.onLine) toast(errMsg(e)); }
+      if (!S.session && !navigator.onLine) await fromDisk();
     }
     S.booting = false; ui.last = null; render();
   }
