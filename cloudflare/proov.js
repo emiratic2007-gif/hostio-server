@@ -43,6 +43,16 @@ export async function proov(request, env, url) {
   if (path === "/proov/manifest.webmanifest" || path === "/manifest.webmanifest") {
     return secure(new Response(JSON.stringify(MANIFEST), { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "public, max-age=3600" } }));
   }
+  // Marketing images for the Facebook page: a small page that hands them to facebook.com when framed there.
+  if (path.startsWith("/fbkit/")) {
+    const res = await env.ASSETS.fetch(new Request(new URL("/proov" + path, url), request));
+    const r = new Response(res.body, res);
+    r.headers.set("Content-Security-Policy", "frame-ancestors https://www.facebook.com https://web.facebook.com https://business.facebook.com");
+    r.headers.set("Cross-Origin-Resource-Policy", "cross-origin");
+    r.headers.set("X-Robots-Tag", "noindex");
+    r.headers.set("Cache-Control", "no-cache");
+    return r;
+  }
   if (path === "/robots.txt") return new Response("User-agent: *\nAllow: /\n", { headers: { "Content-Type": "text/plain", "Cache-Control": "public, max-age=3600" } });
   // Service worker at the root so it can serve the whole app when there is no signal.
   if (path === "/sw.js") {

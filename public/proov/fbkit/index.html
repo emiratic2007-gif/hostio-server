@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>Proov kit</title>
+<script>
+// Sends the listed images (names after #, comma separated) to the facebook.com page that frames this one.
+(async () => {
+  const names = decodeURIComponent(location.hash.slice(1)).split(',').filter(n => /^[\w.-]+\.(png|jpg)$/.test(n));
+  const target = document.referrer ? new URL(document.referrer).origin : 'https://www.facebook.com';
+  if (!/^https:\/\/(www|web|business)\.facebook\.com$/.test(target)) return;
+  for (const n of names) {
+    try { const buf = await (await fetch('./' + n, { cache: 'no-cache' })).arrayBuffer(); parent.postMessage({ proovkit: 1, name: n, type: n.endsWith('.png') ? 'image/png' : 'image/jpeg', buf }, target, [buf]); }
+    catch (e) { parent.postMessage({ proovkit: 1, name: n, error: String(e) }, target); }
+  }
+  parent.postMessage({ proovkit: 1, done: true }, target);
+})();
+</script>
