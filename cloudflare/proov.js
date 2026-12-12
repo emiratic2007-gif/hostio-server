@@ -43,17 +43,12 @@ export async function proov(request, env, url) {
   if (path === "/proov/manifest.webmanifest" || path === "/manifest.webmanifest") {
     return secure(new Response(JSON.stringify(MANIFEST), { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "public, max-age=3600" } }));
   }
-  // Marketing images for the Facebook page: a small page that hands them to facebook.com when framed there.
-  if (path.startsWith("/fbkit/")) {
-    const res = await env.ASSETS.fetch(new Request(new URL("/proov" + path, url), request));
-    const r = new Response(res.body, res);
-    r.headers.set("Content-Security-Policy", "frame-ancestors https://www.facebook.com https://web.facebook.com https://business.facebook.com");
-    r.headers.set("Cross-Origin-Resource-Policy", "cross-origin");
-    r.headers.set("X-Robots-Tag", "noindex");
-    r.headers.set("Cache-Control", "no-cache");
-    return r;
-  }
-  if (path === "/robots.txt") return new Response("User-agent: *\nAllow: /\n", { headers: { "Content-Type": "text/plain", "Cache-Control": "public, max-age=3600" } });
+  if (path === "/sitemap.xml") return new Response(`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<url><loc>https://proov.hostio.ba/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+</urlset>
+`, { headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
+  if (path === "/robots.txt") return new Response("User-agent: *\nAllow: /\n\nSitemap: https://proov.hostio.ba/sitemap.xml\n", { headers: { "Content-Type": "text/plain", "Cache-Control": "public, max-age=3600" } });
   // Service worker at the root so it can serve the whole app when there is no signal.
   if (path === "/sw.js") {
     const res = await env.ASSETS.fetch(new Request(new URL("/proov/sw.js", url), request));
