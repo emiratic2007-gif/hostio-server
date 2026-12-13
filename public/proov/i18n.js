@@ -1154,3 +1154,36 @@ it: {
   };
   for (const l in T) Object.assign(D[l], T[l]);
 })(window.PROOV_I18N);
+
+/* v17: legal check — honest claims, launch pricing, profile hints */
+(function (D) {
+  const T = {
+    bs: { freeLaunch: "Besplatno za vrijeme faze uvođenja. Bez kartice i bez obaveze.", pf_optional: "Sva polja su neobavezna. Unesite samo ono što je potrebno za rad.", pf_notesHint: "Ne unosite podatke o zdravlju, vjeri, članstvu u sindikatu ni druge osjetljive podatke.",
+      ip: "Asistent ugrađen u Proov. Danas prevodi zadatke i upozorava na mutne ili tamne fotografije. Provjera fotografija prema listi zadatka, očitavanje serijskih brojeva i sažeci dolaze uskoro.",
+      f11: "Serveri u Evropskoj uniji, izvoz svih podataka i brisanje firme u bilo kom trenutku.", map_b1: "Udaljenost od objekta na svakoj fotografiji s lokacijom",
+      faq_photo: "Ne. Fotografija ostaje uz vrijeme snimanja i, ako telefon dijeli lokaciju, mjesto gdje je snimljena. Ako nešto nije dobro, tražiš doradu i radnik šalje novu fotografiju." },
+    en: { freeLaunch: "Free during the launch phase. No card, no commitment.", pf_optional: "All fields are optional. Enter only what is needed for the work.", pf_notesHint: "Do not enter health, religion, trade union membership or other sensitive data.",
+      ip: "An assistant built into Proov. Today it translates tasks and warns about blurry or dark photos. Checking photos against the task list, reading serial numbers and writing summaries are coming soon.",
+      f11: "Servers in the European Union, full data export and company deletion at any time.", map_b1: "Distance from the site on every photo with a location",
+      faq_photo: "No. The photo stays with the time it was taken and, if the phone shares its location, the place where it was taken. If something is wrong, you ask for rework and the worker sends a new photo." },
+    de: { freeLaunch: "Kostenlos während der Einführungsphase. Ohne Karte, ohne Verpflichtung.", pf_optional: "Alle Felder sind freiwillig. Erfassen Sie nur, was für die Arbeit nötig ist.", pf_notesHint: "Bitte keine Angaben zu Gesundheit, Religion, Gewerkschaftszugehörigkeit oder andere sensible Daten erfassen.",
+      ip: "Ein in Proov integrierter Assistent. Heute übersetzt er Aufgaben und warnt vor unscharfen oder dunklen Fotos. Die Prüfung von Fotos anhand der Aufgabenliste, das Auslesen von Seriennummern und Zusammenfassungen folgen in Kürze.",
+      f11: "Server in der Europäischen Union, vollständiger Datenexport und Löschung der Firma jederzeit.", map_b1: "Entfernung zur Baustelle auf jedem Foto mit Standort",
+      faq_photo: "Nein. Das Foto bleibt mit dem Aufnahmezeitpunkt und, wenn das Handy den Standort freigibt, dem Aufnahmeort gespeichert. Passt etwas nicht, fordern Sie Nacharbeit an und der Mitarbeiter sendet ein neues Foto." },
+    fr: { freeLaunch: "Gratuit pendant la phase de lancement. Sans carte, sans engagement.", pf_optional: "Tous les champs sont facultatifs. Saisissez seulement ce qui est utile au travail.", pf_notesHint: "Ne saisissez pas de données de santé, de religion, d’appartenance syndicale ni d’autres données sensibles.",
+      ip: "Un assistant intégré à Proov. Aujourd’hui, il traduit les tâches et signale les photos floues ou sombres. La vérification des photos selon la liste de tâches, la lecture des numéros de série et les résumés arrivent bientôt.",
+      f11: "Serveurs dans l’Union européenne, export complet des données et suppression de l’entreprise à tout moment.", map_b1: "Distance au chantier sur chaque photo localisée",
+      faq_photo: "Non. La photo reste avec l’heure de la prise et, si le téléphone partage sa position, le lieu de la prise. Si quelque chose ne va pas, vous demandez une reprise et l’ouvrier envoie une nouvelle photo." },
+    it: { freeLaunch: "Gratuito durante la fase di lancio. Senza carta, senza impegno.", pf_optional: "Tutti i campi sono facoltativi. Inserisci solo ciò che serve al lavoro.", pf_notesHint: "Non inserire dati su salute, religione, iscrizione sindacale o altri dati sensibili.",
+      ip: "Un assistente integrato in Proov. Oggi traduce le attività e avvisa di foto sfocate o scure. Il controllo delle foto rispetto alla lista di attività, la lettura dei numeri di serie e i riepiloghi arriveranno presto.",
+      f11: "Server nell’Unione europea, esportazione completa dei dati e cancellazione dell’azienda in qualsiasi momento.", map_b1: "Distanza dal cantiere su ogni foto con posizione",
+      faq_photo: "No. La foto resta con l’ora dello scatto e, se il telefono condivide la posizione, il luogo dello scatto. Se qualcosa non va, chiedi una rilavorazione e l’operaio invia una nuova foto." }
+  };
+  for (const l in T) {
+    const t = T[l], d = D[l];
+    Object.assign(d, { freeLaunch: t.freeLaunch, pf_optional: t.pf_optional, pf_notesHint: t.pf_notesHint });
+    if (d.land) d.land.ip = t.ip;
+    if (d.tour) { d.tour.f11 = t.f11; d.tour.map_b = d.tour.map_b.slice(); d.tour.map_b[1] = t.map_b1; }
+    if (d.faq && d.faq[3]) d.faq[3] = [d.faq[3][0], t.faq_photo];
+  }
+})(window.PROOV_I18N);

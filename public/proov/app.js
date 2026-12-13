@@ -488,10 +488,13 @@ const LEGAL_ROUTES = { privatnost: 'privacy', uslovi: 'terms', impressum: 'impri
 const legalLinks = (cls = '') => { const f = LG().footer; return `<nav class="legl ${cls}" aria-label="${esc(f.privacy)}"><a href="#/privatnost">${esc(f.privacy)}</a><a href="#/uslovi">${esc(f.terms)}</a><a href="#/impressum">${esc(f.imprint)}</a></nav>`; };
 function legalPage(kind) {
   const L = LG(), doc = L[kind], P0 = window.PROOV_PROVIDER;
-  const entity = [P0.entity || P0.name, P0.address, P0.reg, P0.vat].filter(Boolean).map(esc).join('<br>');
-  const fillL = x => esc(x).replace('{email}', `<a href="mailto:${esc(P0.email)}">${esc(P0.email)}</a>`).replace('{web}', `<a href="${esc(P0.web)}" target="_blank" rel="noopener">${esc(P0.web.replace(/^https?:\/\//, ''))}</a>`).replace('{entityBlock}', entity);
+  const entity = [P0.entity || P0.name, P0.address, P0.rep, P0.reg, P0.vat].filter(Boolean).map(esc).join('<br>');
+  const mail = e => e ? `<a href="mailto:${esc(e)}">${esc(e)}</a>` : '';
+  const tok = { email: mail(P0.email), privacyEmail: mail(P0.privacyEmail || P0.email), phone: P0.phone ? `<a href="tel:${esc(P0.phone.replace(/[^\d+]/g, ''))}">${esc(P0.phone)}</a>` : '', web: `<a href="${esc(P0.web)}" target="_blank" rel="noopener">${esc(P0.web.replace(/^https?:\/\//, ''))}</a>`, entityBlock: entity, euRep: esc(P0.euRep || ''), ukRep: esc(P0.ukRep || '') };
+  // A paragraph whose placeholder has no value (e.g. no phone yet) is left out instead of showing an empty field.
+  const fillL = x => { let gap = false; const h = esc(x).replace(/\{(\w+)\}/g, (m, k) => { const v = tok[k]; if (v === undefined) return m; if (!v) gap = true; return v; }); return gap ? null : h; };
   return `<div class="pub legal"><header class="pub-top"><a class="logo" href="#/" aria-label="Proov">${LOGO()}</a><div class="acts">${langSel()}<a class="btn btn-o" href="${S.session ? '#/' : '#/prijava'}">${S.session ? tr('back') : tr('login')}</a></div></header>
-  <main class="lgl"><h1>${esc(doc.title)}</h1><p class="xs mut">${esc(L.updated)}</p>${doc.sections.map(([h, ps]) => `<section><h2>${esc(h)}</h2>${ps.map(p => `<p class="${p.startsWith('•') ? 'li' : ''}">${fillL(p.replace(/^•\s*/, ''))}</p>`).join('')}</section>`).join('')}${legalLinks()}</main>
+  <main class="lgl"><h1>${esc(doc.title)}</h1><p class="xs mut">${esc(L.updated)}</p>${doc.sections.map(([h, ps]) => `<section><h2>${esc(h)}</h2>${ps.map(p => { const t = fillL(p.replace(/^•\s*/, '')); return t === null ? '' : `<p class="${p.startsWith('•') ? 'li' : ''}">${t}</p>`; }).join('')}</section>`).join('')}${legalLinks()}</main>
   <footer class="pub-foot"><span class="row" style="gap:8px">${MARK(18)}<span>Proov</span></span>${BYH()}</footer></div>`;
 }
 function privacyGate() {
@@ -518,7 +521,7 @@ async function rpc(name, args) { const { data, error } = await sb.rpc(name, args
 /* ================= location & maps ================= */
 const getPos = (timeout = 12000) => new Promise(res => {
   if (!navigator.geolocation) return res(null);
-  navigator.geolocation.getCurrentPosition(p => res({ lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy), t: Date.now() }), () => res(null), { enableHighAccuracy: true, timeout, maximumAge: 60000 });
+  navigator.geolocation.getCurrentPosition(p => res({ lat: +p.coords.latitude.toFixed(5), lng: +p.coords.longitude.toFixed(5), acc: Math.round(p.coords.accuracy), t: Date.now() }), () => res(null), { enableHighAccuracy: true, timeout, maximumAge: 60000 });
 });
 const geoFresh = () => ui.geo && Date.now() - ui.geo.t < 300000 ? ui.geo : null;
 function warmGeo() {
@@ -577,8 +580,8 @@ async function initPicker() {
   L.tileLayer(TILE, { maxZoom: 19, attribution: ATTR }).addTo(m);
   let mk = null;
   const set = (lat, lng, z) => {
-    ui.pf.lat = +(+lat).toFixed(6); ui.pf.lng = +(+lng).toFixed(6);
-    if (!mk) { mk = L.marker([lat, lng], { icon: pinIcon(L), draggable: true, autoPan: true }).addTo(m); mk.on('dragend', () => { const q = mk.getLatLng(); ui.pf.lat = +q.lat.toFixed(6); ui.pf.lng = +q.lng.toFixed(6); }); }
+    ui.pf.lat = +(+lat).toFixed(5); ui.pf.lng = +(+lng).toFixed(5);
+    if (!mk) { mk = L.marker([lat, lng], { icon: pinIcon(L), draggable: true, autoPan: true }).addTo(m); mk.on('dragend', () => { const q = mk.getLatLng(); ui.pf.lat = +q.lat.toFixed(5); ui.pf.lng = +q.lng.toFixed(5); }); }
     else mk.setLatLng([lat, lng]);
     if (z) m.setView([lat, lng], z);
     w.classList.add('set');
@@ -810,6 +813,7 @@ function landing() {
       <h1>${esc(L.h1)}</h1>
       <p class="lead">${esc(L.lead)}</p>
       <div class="acts"><a class="btn btn-p btn-lg" href="#/start">${tr('registerCompany')}</a><button class="btn btn-q btn-lg" type="button" data-act="scroll" data-to="how">${esc(L.cta_how)} ${ic('down', 18, 2.2)}</button></div>
+      <p class="freel">${ic('check', 16, 2.6)} ${esc(tr('freeLaunch'))}</p>
       <ul class="facts">${[['phone', L.fact1], ['nosig', L.fact2], ['file', L.fact3]].map(([i, x]) => `<li>${ic(i, 18)}<span>${esc(x)}</span></li>`).join('')}</ul>
     </div>
     <div class="demo" aria-hidden="true">
@@ -886,7 +890,7 @@ function wizard() {
   const w = ui.wiz, st = w.step;
   const ms = `<div class="mstep" aria-hidden="true">${[1, 2, 3, 4].map(i => `<i class="${i <= st ? 'on' : ''}"></i>`).join('')}</div>`;
   let b;
-  if (st === 1) b = `<h1>${tr('registerCompany')}</h1>
+  if (st === 1) b = `<h1>${tr('registerCompany')}</h1><p class="sub freew">${esc(tr('freeLaunch'))}</p>
     <div class="fld"><label for="w1n">${tr('fullName')}</label><input id="w1n" maxlength="80" name="name" autocomplete="name" required data-b="wiz.name" value="${esc(w.name || '')}"></div>
     <div class="fld"><label for="w1e">${tr('email')}</label><input id="w1e" maxlength="254" name="email" type="email" autocomplete="email" required data-b="wiz.email" value="${esc(w.email || '')}"></div>
     <div class="fld"><label for="w1p">${tr('password')}</label>${pwInput('w1p', 'new-password', 'maxlength="128" minlength="8"')}<span class="hint">${tr('pwHint')}</span></div>
@@ -1425,6 +1429,7 @@ function profileForm(m) {
   const P0 = ui.mp, d = P0.data, em = dict('emp');
   const f = (k, l, type = 'text', ph = '') => `<div class="fld"><label for="mp_${k}">${l}</label><input id="mp_${k}" type="${type}" data-b="mp.data.${k}" value="${esc(d[k] || '')}" ${ph ? `placeholder="${esc(ph)}"` : ''}></div>`;
   return `<form class="dlg" data-form="profile" data-m="${m.id}" novalidate><div class="row" style="gap:14px">${AV(m, 48)}<div><h2>${tr('editProfile')}</h2><div class="xs mut">${esc(m.name)}</div></div></div>
+    <p class="sm mut pfopt">${esc(tr('pf_optional'))}</p>
     <fieldset class="pfs"><legend>${ic('user', 16)} ${tr('sec_personal')}</legend><div class="f3">
       <div class="fld"><label for="mp_pos">${tr('f_position')}</label><input id="mp_pos" data-b="mp.position" value="${esc(P0.position)}" placeholder="${esc(tr('f_positionPh'))}" list="posl"><datalist id="posl">${dict('positions').map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
       <div class="fld"><label for="mp_ph">${tr('f_phone')}</label><input id="mp_ph" type="tel" data-b="mp.phone" value="${esc(P0.phone)}" placeholder="+387 61 …"></div>
@@ -1436,7 +1441,7 @@ function profileForm(m) {
       <div class="f2"><div class="fld"><label for="mp_sk">${tr('sec_skills')}</label><input id="mp_sk" data-b="mp.skills" value="${esc(P0.skills)}" placeholder="${esc(tr('f_skillsPh'))}"></div><div class="fld"><label for="mp_lg">${tr('sec_langs')}</label><input id="mp_lg" data-b="mp.langs" value="${esc(P0.langs)}" placeholder="${esc(tr('f_langsPh'))}"></div></div></fieldset>
     <fieldset class="pfs"><legend>${ic('shirt', 16)} ${tr('sec_gear')}</legend><div class="f3">${f('top', tr('f_top'), 'text', 'L')}${f('pants', tr('f_pants'), 'text', '52')}${f('shoes', tr('f_shoes'), 'text', '43')}</div></fieldset>
     <fieldset class="pfs"><legend>${ic('heart', 16)} ${tr('sec_ice')}</legend><div class="f2">${f('iceName', tr('fullName'))}${f('icePhone', tr('f_phone'), 'tel')}</div></fieldset>
-    <fieldset class="pfs"><legend>${ic('file', 16)} ${tr('sec_notes')}</legend><textarea class="inp" data-b="mp.data.notes" rows="3" aria-label="${esc(tr('sec_notes'))}">${esc(d.notes || '')}</textarea></fieldset>
+    <fieldset class="pfs"><legend>${ic('file', 16)} ${tr('sec_notes')}</legend><textarea class="inp" data-b="mp.data.notes" rows="3" aria-label="${esc(tr('sec_notes'))}" aria-describedby="mp_nh">${esc(d.notes || '')}</textarea><p id="mp_nh" class="xs mut">${esc(tr('pf_notesHint'))}</p></fieldset>
     <div class="err" role="alert"></div>
     <div class="acts"><button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-p" type="submit">${tr('save')}</button></div></form>`;
 }

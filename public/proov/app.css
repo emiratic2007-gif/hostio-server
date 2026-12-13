@@ -1,6 +1,6 @@
 /* Proov, product by Hostio */
 :root{
-  --paper:#EDF0E8;--paper2:#E4E8DE;--card:#FFFFFF;--ink:#1F1F1F;--ink2:#3A3D37;--mut:#5A5E56;--soft:#8A8E84;
+  --paper:#EDF0E8;--paper2:#E4E8DE;--card:#FFFFFF;--ink:#1F1F1F;--ink2:#3A3D37;--mut:#5A5E56;--soft:#64685F;
   --line:#D9DDD1;--line2:#E8EBE3;
   --forest:#0E2419;--forest2:#183326;--green:#2F7A18;--green-b:#7ED957;--green-t:#E3F0D9;--green-d:#225C10;
   --amber:#E7A93B;--amber-t:#F7EACB;--amber-d:#764800;
@@ -1506,3 +1506,11 @@ html.touch .rail .logo{min-width:40px;justify-content:center}
 .faqc{margin-top:22px;color:var(--ink2);font-size:15px}
 .faqc a{color:var(--green-d);font-weight:600}
 @media (min-width:901px) and (max-width:1180px){.il3 .ilc{width:70%;transform:translate(-14px,-6px)}.pdf{right:10px}.stamp{right:14px}}
+/* v22: legal check */
+.freel{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:15px;font-weight:600;color:var(--green-d)}
+.freel svg{color:var(--green)}
+.freew{margin-top:-6px}
+.pfopt{margin:-4px 0 2px}
+#mp_nh{margin-top:6px}
+.lgl p.li{border:0;padding:0 0 0 20px;margin:0;min-height:0;background:none;display:block}
+.lgl p.li::before{top:.68em}
