@@ -865,6 +865,7 @@ function landing() {
   ${intel}
   <section class="sec2"><div class="s2h rv"><h2>${esc(L.feat_h)}</h2></div>
     <div class="feat">${feats.map(([i, h, p], n) => `<div class="ft rv" style="--d:${n % 3}"><span class="fi">${ic(i, 22)}</span><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join('')}</div></section>
+  ${roiSection()}
   <section class="sec2 who rv"><div class="s2h"><h2>${esc(L.who_h)}</h2><p>${esc(L.who_p)}</p></div>
     <div class="chips">${IND_KEYS.filter(k => k !== 'ot').map(k => `<span class="chip st">${esc(indName(k))}</span>`).join('')}</div></section>
   <section class="sec2 faq" id="faq"><div class="s2h rv"><h2>${esc(tr('faq_h'))}</h2></div>
@@ -873,6 +874,90 @@ function landing() {
   <section class="cta2 rv"><div>${MARK(40, true)}<h2>${esc(L.end_h)}</h2><p>${esc(L.end_p)}</p></div><a class="btn btn-g btn-lg" href="#/start">${tr('registerCompany')}</a></section>
   </main>
   <footer class="pub-foot"><span class="row" style="gap:8px">${MARK(18)}<span>Proov</span></span>${legalLinks()}${BYH()}</footer></div>`;
+}
+
+/* ---------- landing: savings calculator ("Koliko vam Proov vraća") ----------
+   Every number comes from the visitor's own sliders; we compare against the largest plan. */
+const ROI_PRICE = 349, ROI_PANEL = 100, ROI_COLS = 10, ROI_ROWS = 4;
+const roi = { p: 12, h: 2.5, r: 50, t: 2, sh: 60, av: 75, tc: 250 };
+const ROI_FIELDS = [
+  ['p', 1, 60, 1, 'roi_projects', 'roi_projectsS'], ['h', .5, 8, .5, 'roi_hours', 'roi_hoursS'],
+  ['r', 25, 120, 5, 'roi_rate', 'roi_rateS'], ['t', 0, 15, 1, 'roi_trips', 'roi_tripsS']
+];
+const ROI_ASSUME = [['sh', 20, 90, 5, 'roi_share'], ['av', 0, 100, 5, 'roi_avoid'], ['tc', 100, 800, 25, 'roi_trip']];
+const eur = n => new Intl.NumberFormat(loc(), { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Math.round(n));
+const num1 = n => new Intl.NumberFormat(loc(), { maximumFractionDigits: 1 }).format(n);
+function roiCalc() {
+  const hrs = roi.p * roi.h * roi.sh / 100, trips = roi.t * roi.av / 100;
+  const office = hrs * roi.r, road = trips * roi.tc, total = office + road;
+  return { hrs, trips, office, road, total, net: total - ROI_PRICE, mult: total / ROI_PRICE, days: total > 0 ? Math.max(1, Math.ceil(ROI_PRICE / (total / 30))) : null };
+}
+const roiFmt = (k, v) => k === 'r' || k === 'tc' ? eur(v) : k === 'sh' || k === 'av' ? v + ' %' : k === 'h' ? num1(v) + ' h' : String(v);
+function roiSection() {
+  const L = dict('land'), slider = ([k, min, max, st, lab, sub]) => `<div class="rs"><div class="rsh"><label for="roi_${k}">${esc(tr(lab))}</label><output id="roo_${k}" for="roi_${k}">${roiFmt(k, roi[k])}</output></div>
+    <input type="range" id="roi_${k}" data-roi="${k}" min="${min}" max="${max}" step="${st}" value="${roi[k]}" style="--f:${(roi[k] - min) / (max - min) * 100}%">${sub ? `<span class="rss">${esc(tr(sub))}</span>` : ''}</div>`;
+  const W = 520, panels = [];
+  for (let r = 0; r < ROI_ROWS; r++) for (let c = 0; c < ROI_COLS; c++) panels.push(`<rect class="pn" data-n="${r * ROI_COLS + c}" x="${c * 46 + 4}" y="${r * 34 + 4}" width="42" height="30" rx="2.5" style="--i:${r * ROI_COLS + c}"/>`);
+  const bars = Array.from({ length: 12 }, (_, i) => `<g class="rb" style="--i:${i}"><rect class="rbn" x="${i * 40 + 8}" y="0" width="26" height="96" rx="3"/><text x="${i * 40 + 21}" y="114">${i + 1}</text></g>`).join('');
+  return `<section class="roi rv" id="roi"><div class="roi-in">
+    <div class="roih"><h2>${esc(tr('roi_h'))}</h2><p>${esc(tr('roi_p'))}</p></div>
+    <div class="roig">
+      <div class="roic"><div class="roimini" aria-hidden="true"><span>${esc(tr('roi_big'))}</span><b id="roitot2"></b></div>${ROI_FIELDS.map(slider).join('')}
+        <details class="roia"><summary>${ic('edit', 15, 2)} ${esc(tr('roi_assume'))}${ic('down', 16, 2)}</summary><div>${ROI_ASSUME.map(slider).join('')}</div></details>
+        <p class="roin">${esc(tr('roi_note', { price: eur(ROI_PRICE) }))}</p></div>
+      <div class="roiv" aria-live="polite">
+        <div class="sky" aria-hidden="true"><span class="sun" id="roisun"></span></div>
+        <div class="roibig"><span class="v" id="roitot">0</span><span class="l">${esc(tr('roi_big'))}</span></div>
+        <svg class="roof" viewBox="0 0 ${W} 190" aria-hidden="true">
+          <defs><linearGradient id="pg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2E4C8F"/><stop offset=".55" stop-color="#1B2F63"/><stop offset="1" stop-color="#13224A"/></linearGradient>
+          <linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+          <pattern id="cells" width="46" height="34" patternUnits="userSpaceOnUse" x="4" y="4"><path d="M14 0v30M28 0v30M0 15h42" stroke="#fff" stroke-opacity=".16" stroke-width="1" fill="none"/></pattern>
+          <clipPath id="rclip"><rect x="0" y="0" width="${ROI_COLS * 46 + 4}" height="${ROI_ROWS * 34 + 4}"/></clipPath></defs>
+          <g transform="translate(26 12) skewX(-14) translate(22 0)">
+            <rect class="rf" x="-8" y="-8" width="${ROI_COLS * 46 + 20}" height="${ROI_ROWS * 34 + 20}" rx="4"/>
+            <g>${panels.join('')}</g><rect x="4" y="4" width="${ROI_COLS * 46 - 4}" height="${ROI_ROWS * 34 - 4}" fill="url(#cells)" pointer-events="none"/>
+            <rect class="glint" clip-path="url(#rclip)" x="-120" y="-10" width="90" height="170"/>
+          </g>
+          <text class="more" id="roimore" x="${W - 6}" y="186" text-anchor="end"></text>
+        </svg>
+        <div class="roileg"><span><i class="c"></i>${esc(tr('roi_legCost', { price: eur(ROI_PRICE) }))}</span><span><i class="g"></i>${esc(tr('roi_legNet'))}</span><span class="mut">${esc(tr('roi_panel', { v: eur(ROI_PANEL) }))}</span></div>
+        <div class="roik">
+          <div><b id="roik1">0</b><span>${esc(tr('roi_k1'))}</span></div>
+          <div><b id="roik2">0</b><span>${esc(tr('roi_k2'))}</span></div>
+          <div class="hi"><b id="roik3">–</b><span>${esc(tr('roi_k3'))}</span></div>
+        </div>
+        <div class="roiy"><div class="roiyh"><span>${esc(tr('roi_year'))}</span><b id="roiyear">0</b></div>
+          <svg viewBox="0 0 480 120" class="roich" aria-hidden="true"><line x1="0" x2="480" y1="97" y2="97" class="ax"/>${bars}</svg>
+          <p class="roim" id="roimult"></p></div>
+      </div>
+    </div></div></section>`;
+}
+let roiShown = { total: 0 }, roiRaf;
+function roiUpdate(animate = true) {
+  const box = document.getElementById('roi'); if (!box) return;
+  const c = roiCalc(), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // roof: one panel per 100 €, the first ones (amber) pay for Proov
+  const lit = Math.round(c.total / ROI_PANEL), costN = Math.ceil(ROI_PRICE / ROI_PANEL), max = ROI_COLS * ROI_ROWS;
+  box.querySelectorAll('.pn').forEach((el, i) => { el.classList.toggle('on', i < lit); el.classList.toggle('c', i < Math.min(lit, costN)); });
+  document.getElementById('roimore').textContent = lit > max ? tr('roi_more', { n: lit - max }) : '';
+  const sun = document.getElementById('roisun'); sun.style.setProperty('--s', Math.min(1.6, .6 + c.mult / 6).toFixed(2));
+  box.classList.toggle('loss', c.total < ROI_PRICE);
+  document.getElementById('roik1').textContent = num1(c.hrs) + ' h';
+  document.getElementById('roik2').textContent = num1(c.trips);
+  document.getElementById('roik3').textContent = c.total >= ROI_PRICE && c.days ? tr('roi_days', { n: c.days }) : '–';
+  document.getElementById('roiyear').textContent = eur(c.net * 12);
+  document.getElementById('roimult').textContent = c.total >= ROI_PRICE ? tr('roi_mult', { x: num1(c.mult) }) : tr('roi_loss');
+  // 12 months: cumulative money left after paying for Proov
+  const cum = Array.from({ length: 12 }, (_, i) => c.net * (i + 1)), top = Math.max(1, ...cum.map(Math.abs));
+  box.querySelectorAll('.rbn').forEach((r, i) => { const v = cum[i]; r.style.setProperty('--h', (Math.abs(v) / top).toFixed(3)); r.classList.toggle('neg', v < 0); });
+  // big number counts towards the new value
+  cancelAnimationFrame(roiRaf);
+  const mini = document.getElementById('roitot2'); if (mini) mini.textContent = eur(c.total);
+  const el = document.getElementById('roitot'), from = roiShown.total, to = c.total;
+  if (!animate || reduce) { el.textContent = eur(to); roiShown.total = to; return; }
+  const t0 = performance.now(), d = 650;
+  const tick = now => { const k = Math.min(1, (now - t0) / d), e = 1 - Math.pow(1 - k, 3), v = from + (to - from) * e; el.textContent = eur(v); roiShown.total = v; if (k < 1) roiRaf = requestAnimationFrame(tick); };
+  roiRaf = requestAnimationFrame(tick);
 }
 let demoT, revObs;
 function runLanding() {
@@ -884,6 +969,12 @@ function runLanding() {
     if (revObs) revObs.disconnect();
     revObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); revObs.unobserve(e.target); } }), { threshold: .2, rootMargin: '0px 0px -40px 0px' });
     rv.forEach(x => revObs.observe(x));
+  }
+  roiShown.total = 0;
+  const rb = document.getElementById('roi');
+  if (rb) {
+    if (reduce || !('IntersectionObserver' in window)) roiUpdate(false);
+    else { roiUpdate(false); document.getElementById('roitot').textContent = eur(0); rb.classList.add('pre'); const o = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { o.disconnect(); rb.classList.remove('pre'); roiShown.total = 0; roiUpdate(true); } }, { threshold: .35 }); o.observe(rb); }
   }
   if (reduce) return;
   let n = 5;
@@ -2021,6 +2112,8 @@ document.addEventListener('click', async e => {
   } catch (err) { toast(errMsg(err)); if (el.disabled !== undefined) el.disabled = false; }
 });
 document.addEventListener('input', e => {
+  const rk = e.target.dataset && e.target.dataset.roi;
+  if (rk) { const x = e.target, v = Number(x.value); roi[rk] = v; x.style.setProperty('--f', ((v - x.min) / (x.max - x.min) * 100) + '%'); const o = document.getElementById('roo_' + rk); if (o) o.textContent = roiFmt(rk, v); roiUpdate(true); return; }
   if (e.target.id === 'wq') { ui.wq = e.target.value; filterPeople(ui.wq); return; }
   const b = e.target.dataset && e.target.dataset.b; if (!b) return;
   const path = b.split('.'), root = path.shift();
