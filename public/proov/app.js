@@ -90,6 +90,10 @@ const I = {
   team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
   back: '<path d="M15 18l-6-6 6-6"/>', next: '<path d="M9 6l6 6-6 6"/>',
   check: '<path d="M5 12l5 5L20 7"/>',
+  firm: '<path d="M4 21V5l8-3v19M12 9h8v12M4 21h17M7 8h2M7 12h2M7 16h2M15 13h2M15 17h2"/>',
+  house: '<path d="M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-5h4v5"/>',
+  insp: '<path d="M9 4h6v3H9zM9 5H6v16h12V5h-3"/><path d="M9 13l2 2 4-4"/>',
+  euro: '<path d="M17 6.5A7 7 0 1 0 17 17.5M4 10h9M4 14h9"/>',
   flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -865,7 +869,7 @@ function landing() {
   ${intel}
   <section class="sec2"><div class="s2h rv"><h2>${esc(L.feat_h)}</h2></div>
     <div class="feat">${feats.map(([i, h, p], n) => `<div class="ft rv" style="--d:${n % 3}"><span class="fi">${ic(i, 22)}</span><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join('')}</div></section>
-  ${roiSection()}
+  ${svSection()}
   <section class="sec2 who rv"><div class="s2h"><h2>${esc(L.who_h)}</h2><p>${esc(L.who_p)}</p></div>
     <div class="chips">${IND_KEYS.filter(k => k !== 'ot').map(k => `<span class="chip st">${esc(indName(k))}</span>`).join('')}</div></section>
   <section class="sec2 faq" id="faq"><div class="s2h rv"><h2>${esc(tr('faq_h'))}</h2></div>
@@ -876,88 +880,85 @@ function landing() {
   <footer class="pub-foot"><span class="row" style="gap:8px">${MARK(18)}<span>Proov</span></span>${legalLinks()}${BYH()}</footer></div>`;
 }
 
-/* ---------- landing: savings calculator ("Koliko vam Proov vraća") ----------
-   Every number comes from the visitor's own sliders; we compare against the largest plan. */
-const ROI_PRICE = 349, ROI_PANEL = 100, ROI_COLS = 10, ROI_ROWS = 4;
-const roi = { p: 12, h: 2.5, r: 50, t: 2, sh: 60, av: 75, tc: 250 };
-const ROI_FIELDS = [
-  ['p', 1, 60, 1, 'roi_projects', 'roi_projectsS'], ['h', .5, 8, .5, 'roi_hours', 'roi_hoursS'],
-  ['r', 25, 120, 5, 'roi_rate', 'roi_rateS'], ['t', 0, 15, 1, 'roi_trips', 'roi_tripsS']
-];
-const ROI_ASSUME = [['sh', 20, 90, 5, 'roi_share'], ['av', 0, 100, 5, 'roi_avoid'], ['tc', 100, 800, 25, 'roi_trip']];
+/* ---------- landing: "one job, one visit" savings section ----------
+   Proov's money case: crews don't go back to a finished job and inspectors don't come twice.
+   All numbers come from the visitor's sliders; we compare against the largest plan. */
+const SV_PRICE = 349;
+const sv = { r: 6, i: 2, rc: 350, ic: 1500, pv: 80 };
+const SV_MAIN = [['r', 0, 30, 1, 'sv_r', 'sv_rS'], ['i', 0, 10, 1, 'sv_i', 'sv_iS']];
+const SV_ASSUME = [['rc', 100, 1000, 25, 'sv_rc', 'sv_rcS'], ['ic', 300, 5000, 100, 'sv_ic', 'sv_icS'], ['pv', 30, 100, 5, 'sv_prev', '']];
 const eur = n => new Intl.NumberFormat(loc(), { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Math.round(n));
 const num1 = n => new Intl.NumberFormat(loc(), { maximumFractionDigits: 1 }).format(n);
-function roiCalc() {
-  const hrs = roi.p * roi.h * roi.sh / 100, trips = roi.t * roi.av / 100;
-  const office = hrs * roi.r, road = trips * roi.tc, total = office + road;
-  return { hrs, trips, office, road, total, net: total - ROI_PRICE, mult: total / ROI_PRICE, days: total > 0 ? Math.max(1, Math.ceil(ROI_PRICE / (total / 30))) : null };
+const svFmt = (k, v) => k === 'rc' || k === 'ic' ? eur(v) : k === 'pv' ? v + ' %' : String(v);
+function svCalc() {
+  const lossA = sv.r * sv.rc + sv.i * sv.ic, kept = lossA * sv.pv / 100, lossB = lossA - kept, save = kept - SV_PRICE;
+  return { lossA, lossB, kept, save, year: save * 12, days: kept > 0 ? Math.max(1, Math.ceil(SV_PRICE / (kept / 30))) : null, r2: sv.r * (100 - sv.pv) / 100, i2: sv.i * (100 - sv.pv) / 100 };
 }
-const roiFmt = (k, v) => k === 'r' || k === 'tc' ? eur(v) : k === 'sh' || k === 'av' ? v + ' %' : k === 'h' ? num1(v) + ' h' : String(v);
-function roiSection() {
-  const L = dict('land'), slider = ([k, min, max, st, lab, sub]) => `<div class="rs"><div class="rsh"><label for="roi_${k}">${esc(tr(lab))}</label><output id="roo_${k}" for="roi_${k}">${roiFmt(k, roi[k])}</output></div>
-    <input type="range" id="roi_${k}" data-roi="${k}" min="${min}" max="${max}" step="${st}" value="${roi[k]}" style="--f:${(roi[k] - min) / (max - min) * 100}%">${sub ? `<span class="rss">${esc(tr(sub))}</span>` : ''}</div>`;
-  const W = 520, panels = [];
-  for (let r = 0; r < ROI_ROWS; r++) for (let c = 0; c < ROI_COLS; c++) panels.push(`<rect class="pn" data-n="${r * ROI_COLS + c}" x="${c * 46 + 4}" y="${r * 34 + 4}" width="42" height="30" rx="2.5" style="--i:${r * ROI_COLS + c}"/>`);
-  const bars = Array.from({ length: 12 }, (_, i) => `<g class="rb" style="--i:${i}"><rect class="rbn" x="${i * 40 + 8}" y="0" width="26" height="96" rx="3"/><text x="${i * 40 + 21}" y="114">${i + 1}</text></g>`).join('');
-  return `<section class="roi rv" id="roi"><div class="roi-in">
-    <div class="roih"><h2>${esc(tr('roi_h'))}</h2><p>${esc(tr('roi_p'))}</p></div>
-    <div class="roig">
-      <div class="roic"><div class="roimini" aria-hidden="true"><span>${esc(tr('roi_big'))}</span><b id="roitot2"></b></div>${ROI_FIELDS.map(slider).join('')}
-        <details class="roia"><summary>${ic('edit', 15, 2)} ${esc(tr('roi_assume'))}${ic('down', 16, 2)}</summary><div>${ROI_ASSUME.map(slider).join('')}</div></details>
-        <p class="roin">${esc(tr('roi_note', { price: eur(ROI_PRICE) }))}</p></div>
-      <div class="roiv" aria-live="polite">
-        <div class="sky" aria-hidden="true"><span class="sun" id="roisun"></span></div>
-        <div class="roibig"><span class="v" id="roitot">0</span><span class="l">${esc(tr('roi_big'))}</span></div>
-        <svg class="roof" viewBox="0 0 ${W} 190" aria-hidden="true">
-          <defs><linearGradient id="pg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2E4C8F"/><stop offset=".55" stop-color="#1B2F63"/><stop offset="1" stop-color="#13224A"/></linearGradient>
-          <linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-          <pattern id="cells" width="46" height="34" patternUnits="userSpaceOnUse" x="4" y="4"><path d="M14 0v30M28 0v30M0 15h42" stroke="#fff" stroke-opacity=".16" stroke-width="1" fill="none"/></pattern>
-          <clipPath id="rclip"><rect x="0" y="0" width="${ROI_COLS * 46 + 4}" height="${ROI_ROWS * 34 + 4}"/></clipPath></defs>
-          <g transform="translate(26 12) skewX(-14) translate(22 0)">
-            <rect class="rf" x="-8" y="-8" width="${ROI_COLS * 46 + 20}" height="${ROI_ROWS * 34 + 20}" rx="4"/>
-            <g>${panels.join('')}</g><rect x="4" y="4" width="${ROI_COLS * 46 - 4}" height="${ROI_ROWS * 34 - 4}" fill="url(#cells)" pointer-events="none"/>
-            <rect class="glint" clip-path="url(#rclip)" x="-120" y="-10" width="90" height="170"/>
-          </g>
-          <text class="more" id="roimore" x="${W - 6}" y="186" text-anchor="end"></text>
-        </svg>
-        <div class="roileg"><span><i class="c"></i>${esc(tr('roi_legCost', { price: eur(ROI_PRICE) }))}</span><span><i class="g"></i>${esc(tr('roi_legNet'))}</span><span class="mut">${esc(tr('roi_panel', { v: eur(ROI_PANEL) }))}</span></div>
-        <div class="roik">
-          <div><b id="roik1">0</b><span>${esc(tr('roi_k1'))}</span></div>
-          <div><b id="roik2">0</b><span>${esc(tr('roi_k2'))}</span></div>
-          <div class="hi"><b id="roik3">–</b><span>${esc(tr('roi_k3'))}</span></div>
+const svNode = (x, icon, label, cls = '') => `<g class="nd ${cls}" transform="translate(${x} 64)"><circle r="25"/><g transform="translate(-12 -12)">${ic(icon, 24, 1.9)}</g><text y="48">${esc(label)}</text>${cls === 'good' || cls === 'bad' ? `<g class="bdg" transform="translate(18 -18)"><circle r="10"/><g transform="translate(-7 -7)">${ic(cls === 'good' ? 'check' : 'x', 14, 3.2)}</g></g>` : ''}</g>`;
+const VAN = `<g class="van"><rect x="-17" y="-12" width="24" height="14" rx="3"/><path d="M7 -8h6l4 5v5H7z"/><circle cx="-10" cy="3" r="3.4"/><circle cx="10" cy="3" r="3.4"/></g>`;
+function svSection() {
+  const T = k => esc(tr(k)), slider = ([k, min, max, st, lab, sub]) => `<div class="rs"><div class="rsh"><label for="sv_${k}">${T(lab)}</label><output id="svo_${k}" for="sv_${k}">${svFmt(k, sv[k])}</output></div>
+    <input type="range" id="sv_${k}" data-sv="${k}" min="${min}" max="${max}" step="${st}" value="${sv[k]}" style="--f:${(sv[k] - min) / (max - min) * 100}%">${sub ? `<span class="rss">${T(sub)}</span>` : ''}</div>`;
+  const lane = (bad, xs, W) => {
+    const [x1, x2, x3, x4] = xs, h = Math.round((x2 - x1) * .3);
+    const pathA = `M${x1} 64 L${x2} 64 C${x2 - h} -4 ${x1 + h} -4 ${x1} 64 L${x2} 64 L${x3} 64 C${x3 - h} 132 ${x2 + h} 132 ${x2} 64 L${x3 - 44} 64`;
+    const vanA = `<g><animateMotion dur="9s" repeatCount="indefinite" path="${pathA}" keyPoints="0;1;1" keyTimes="0;.86;1" calcMode="linear"/>${VAN}</g>`;
+    const vanB = `<g><animateMotion dur="6s" repeatCount="indefinite" path="M${x1} 64 L${x4 - 44} 64" keyPoints="0;1;1" keyTimes="0;.62;1" calcMode="linear"/>${VAN}</g>`;
+    return bad ? `<svg class="lane" viewBox="0 0 ${W} 132" aria-hidden="true">
+      <path class="ln" d="M${x1} 64H${x3}"/><path class="ln wait" d="M${x3} 64H${x4}"/>
+      <path class="arc" d="M${x2} 64 C${x2 - h} -4 ${x1 + h} -4 ${x1} 64"/><path class="arc" d="M${x3} 64 C${x3 - h} 132 ${x2 + h} 132 ${x2} 64"/>
+      ${vanA}${svNode(x1, 'firm', tr('sv_n1'))}${svNode(x2, 'house', tr('sv_n2'))}${svNode(x3, 'insp', tr('sv_n3'), 'bad')}${svNode(x4, 'euro', tr('sv_n4'), 'off')}</svg>`
+    : `<svg class="lane" viewBox="0 0 ${W} 132" aria-hidden="true">
+      <path class="ln ok" d="M${x1} 64H${x4}"/>
+      ${vanB}${svNode(x1, 'firm', tr('sv_n1'))}${svNode(x2, 'house', tr('sv_n2'), 'good')}${svNode(x3, 'insp', tr('sv_n3'), 'good')}${svNode(x4, 'euro', tr('sv_n4'), 'good')}</svg>`;
+  };
+  const laneA = `<div class="dk">${lane(true, [60, 280, 500, 640], 700)}</div><div class="mb">${lane(true, [34, 150, 266, 368], 402)}</div>`;
+  const laneB = `<div class="dk">${lane(false, [60, 280, 500, 640], 700)}</div><div class="mb">${lane(false, [34, 150, 266, 368], 402)}</div>`;
+  return `<section class="sv rv" id="usteda"><div class="sv-in">
+    <div class="svh"><h2>${T('sv_h')}</h2><p>${T('sv_p')}</p></div>
+    <div class="lanes">
+      <div class="lanec a"><div class="lh"><span class="tagx neg">${ic('x', 14, 3)} ${T('sv_without')}</span><span class="lsum" id="svsumA"></span></div>${laneA}
+        <ul class="lchips"><li class="neg">${ic('cam', 15, 2)} ${T('sv_a1')}</li><li class="neg">${ic('refresh', 15, 2)} ${T('sv_a2')}</li><li class="neg">${ic('alert', 15, 2)} ${T('sv_a3')}</li></ul></div>
+      <div class="lanec b"><div class="lh"><span class="tagx pos">${ic('check', 14, 3)} ${T('sv_with')}</span><span class="lsum">${T('sv_bSum')}</span></div>${laneB}
+        <ul class="lchips"><li class="pos">${ic('cam', 15, 2)} ${T('sv_b1')}</li><li class="pos">${ic('file', 15, 2)} ${T('sv_b2')}</li><li class="pos">${ic('check', 15, 2.6)} ${T('sv_b3')}</li></ul></div>
+    </div>
+    <div class="svcalc">
+      <div class="svbig" aria-live="polite">
+        <span class="k">${T('sv_big')}</span>
+        <span class="v" id="svtot">0</span>
+        <span class="y" id="svyear"></span>
+        <div class="svbars">
+          <div class="br a"><span class="bl">${T('sv_barA')}</span><div class="bt"><i id="svba"></i></div><b id="svla"></b></div>
+          <div class="br b"><span class="bl">${T('sv_barB')}</span><div class="bt"><i id="svbb"></i><i class="p" id="svbp"></i></div><b id="svlb"></b></div>
         </div>
-        <div class="roiy"><div class="roiyh"><span>${esc(tr('roi_year'))}</span><b id="roiyear">0</b></div>
-          <svg viewBox="0 0 480 120" class="roich" aria-hidden="true"><line x1="0" x2="480" y1="97" y2="97" class="ax"/>${bars}</svg>
-          <p class="roim" id="roimult"></p></div>
+        <span class="pay" id="svpay"></span>
       </div>
+      <div class="svctl"><div class="svmini" aria-hidden="true"><span>${T('sv_big')}</span><b id="svtot2"></b></div><h3>${T('sv_calcH')}</h3>${SV_MAIN.map(slider).join('')}
+        <details class="roia"><summary>${ic('edit', 15, 2)} ${T('sv_assume')}${ic('down', 16, 2)}</summary><div>${SV_ASSUME.map(slider).join('')}</div></details>
+        <p class="roin" id="svnote"></p></div>
     </div></div></section>`;
 }
-let roiShown = { total: 0 }, roiRaf;
-function roiUpdate(animate = true) {
-  const box = document.getElementById('roi'); if (!box) return;
-  const c = roiCalc(), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // roof: one panel per 100 €, the first ones (amber) pay for Proov
-  const lit = Math.round(c.total / ROI_PANEL), costN = Math.ceil(ROI_PRICE / ROI_PANEL), max = ROI_COLS * ROI_ROWS;
-  box.querySelectorAll('.pn').forEach((el, i) => { el.classList.toggle('on', i < lit); el.classList.toggle('c', i < Math.min(lit, costN)); });
-  document.getElementById('roimore').textContent = lit > max ? tr('roi_more', { n: lit - max }) : '';
-  const sun = document.getElementById('roisun'); sun.style.setProperty('--s', Math.min(1.6, .6 + c.mult / 6).toFixed(2));
-  box.classList.toggle('loss', c.total < ROI_PRICE);
-  document.getElementById('roik1').textContent = num1(c.hrs) + ' h';
-  document.getElementById('roik2').textContent = num1(c.trips);
-  document.getElementById('roik3').textContent = c.total >= ROI_PRICE && c.days ? tr('roi_days', { n: c.days }) : '–';
-  document.getElementById('roiyear').textContent = eur(c.net * 12);
-  document.getElementById('roimult').textContent = c.total >= ROI_PRICE ? tr('roi_mult', { x: num1(c.mult) }) : tr('roi_loss');
-  // 12 months: cumulative money left after paying for Proov
-  const cum = Array.from({ length: 12 }, (_, i) => c.net * (i + 1)), top = Math.max(1, ...cum.map(Math.abs));
-  box.querySelectorAll('.rbn').forEach((r, i) => { const v = cum[i]; r.style.setProperty('--h', (Math.abs(v) / top).toFixed(3)); r.classList.toggle('neg', v < 0); });
-  // big number counts towards the new value
-  cancelAnimationFrame(roiRaf);
-  const mini = document.getElementById('roitot2'); if (mini) mini.textContent = eur(c.total);
-  const el = document.getElementById('roitot'), from = roiShown.total, to = c.total;
-  if (!animate || reduce) { el.textContent = eur(to); roiShown.total = to; return; }
-  const t0 = performance.now(), d = 650;
-  const tick = now => { const k = Math.min(1, (now - t0) / d), e = 1 - Math.pow(1 - k, 3), v = from + (to - from) * e; el.textContent = eur(v); roiShown.total = v; if (k < 1) roiRaf = requestAnimationFrame(tick); };
-  roiRaf = requestAnimationFrame(tick);
+let svShown = 0, svRaf;
+function svUpdate(animate = true) {
+  const box = document.getElementById('usteda'); if (!box) return;
+  const c = svCalc(), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, top = Math.max(c.lossA, c.lossB + SV_PRICE, 1);
+  document.getElementById('svsumA').textContent = tr('sv_aSum', { r: sv.r, i: sv.i });
+  document.getElementById('svyear').textContent = c.save > 0 ? tr('sv_year', { v: eur(c.year) }) : '';
+  document.getElementById('svba').style.width = (c.lossA / top * 100) + '%';
+  document.getElementById('svbb').style.width = (c.lossB / top * 100) + '%';
+  document.getElementById('svbp').style.width = (SV_PRICE / top * 100) + '%';
+  document.getElementById('svla').textContent = eur(c.lossA);
+  document.getElementById('svlb').textContent = eur(c.lossB) + ' + ' + eur(SV_PRICE);
+  document.getElementById('svpay').innerHTML = c.save > 0 && c.days ? `${ic('clock', 16, 2.2)} ${esc(tr('sv_pay', { n: c.days }))}` : esc(tr('sv_payNo'));
+  document.getElementById('svnote').textContent = tr('sv_note', { price: eur(SV_PRICE), p: sv.pv });
+  box.classList.toggle('loss', c.save <= 0);
+  document.getElementById('svtot2').textContent = eur(Math.max(0, c.save));
+  cancelAnimationFrame(svRaf);
+  const el = document.getElementById('svtot'), to = Math.max(0, c.save), from = svShown;
+  if (!animate || reduce) { el.textContent = eur(to); svShown = to; return; }
+  const t0 = performance.now(), d = 700;
+  const tick = now => { const k = Math.min(1, (now - t0) / d), e = 1 - Math.pow(1 - k, 3), v = from + (to - from) * e; el.textContent = eur(v); svShown = v; if (k < 1) svRaf = requestAnimationFrame(tick); };
+  svRaf = requestAnimationFrame(tick);
 }
 let demoT, revObs;
 function runLanding() {
@@ -970,11 +971,11 @@ function runLanding() {
     revObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); revObs.unobserve(e.target); } }), { threshold: .2, rootMargin: '0px 0px -40px 0px' });
     rv.forEach(x => revObs.observe(x));
   }
-  roiShown.total = 0;
-  const rb = document.getElementById('roi');
-  if (rb) {
-    if (reduce || !('IntersectionObserver' in window)) roiUpdate(false);
-    else { roiUpdate(false); document.getElementById('roitot').textContent = eur(0); rb.classList.add('pre'); const o = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { o.disconnect(); rb.classList.remove('pre'); roiShown.total = 0; roiUpdate(true); } }, { threshold: .35 }); o.observe(rb); }
+  svShown = 0;
+  const sb2 = document.getElementById('usteda');
+  if (sb2) {
+    svUpdate(false);
+    if (!reduce && 'IntersectionObserver' in window) { document.getElementById('svtot').textContent = eur(0); svShown = 0; sb2.classList.add('pre'); const o = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { o.disconnect(); sb2.classList.remove('pre'); svUpdate(true); } }, { threshold: .3 }); o.observe(sb2.querySelector('.svcalc')); }
   }
   if (reduce) return;
   let n = 5;
@@ -2112,8 +2113,8 @@ document.addEventListener('click', async e => {
   } catch (err) { toast(errMsg(err)); if (el.disabled !== undefined) el.disabled = false; }
 });
 document.addEventListener('input', e => {
-  const rk = e.target.dataset && e.target.dataset.roi;
-  if (rk) { const x = e.target, v = Number(x.value); roi[rk] = v; x.style.setProperty('--f', ((v - x.min) / (x.max - x.min) * 100) + '%'); const o = document.getElementById('roo_' + rk); if (o) o.textContent = roiFmt(rk, v); roiUpdate(true); return; }
+  const rk = e.target.dataset && e.target.dataset.sv;
+  if (rk) { const x = e.target, v = Number(x.value); sv[rk] = v; x.style.setProperty('--f', ((v - x.min) / (x.max - x.min) * 100) + '%'); const o = document.getElementById('svo_' + rk); if (o) o.textContent = svFmt(rk, v); svUpdate(true); return; }
   if (e.target.id === 'wq') { ui.wq = e.target.value; filterPeople(ui.wq); return; }
   const b = e.target.dataset && e.target.dataset.b; if (!b) return;
   const path = b.split('.'), root = path.shift();
