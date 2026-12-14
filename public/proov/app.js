@@ -94,6 +94,7 @@ const I = {
   house: '<path d="M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-5h4v5"/>',
   insp: '<path d="M9 4h6v3H9zM9 5H6v16h12V5h-3"/><path d="M9 13l2 2 4-4"/>',
   euro: '<path d="M17 6.5A7 7 0 1 0 17 17.5M4 10h9M4 14h9"/>',
+  hist: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
   flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -220,11 +221,44 @@ function groupTasks(pid, list) {
 // Tasks that must be done before this one and are not done yet (a photo waiting to upload counts as done).
 const waitingFor = t => (t.blocked_by || []).map(id => S.tasks.find(x => x.id === id)).filter(b => b && tStatus(b) !== 'done' && tStatus(b) !== 'pending');
 const taskNames = (pid, l) => l.map(b => xt(pid, b.title)).join(', ');
-const isMine = t => !!(S.me && t.assignee_id === S.me.id);
-const isOthers = t => !!(S.me && t.assignee_id && t.assignee_id !== S.me.id && !isMgr());
+/* ---------- who works on what: several people per task ---------- */
+const peopleOf = t => (t.assignees && t.assignees.length ? t.assignees : t.assignee_id ? [t.assignee_id] : []);
+const isMine = t => !!(S.me && peopleOf(t).includes(S.me.id));
+const isOthers = t => !!(S.me && !isMgr() && peopleOf(t).length && !peopleOf(t).includes(S.me.id));
 const assignables = () => S.members.filter(m => m.active && !m.erased_at).sort((a, b) => (a.role === 'worker' ? 0 : 1) - (b.role === 'worker' ? 0 : 1) || a.name.localeCompare(b.name));
-function assignSel(attrs, cur, mixed, label) {
-  return `<label class="asel"><span class="vh">${esc(label)}</span>${ic('user', 15, 2)}<select ${attrs}>${mixed ? `<option value="__mixed" selected disabled>${esc(tr('mixedPeople'))}</option>` : ''}<option value="" ${!mixed && !cur ? 'selected' : ''}>${esc(tr('unassigned'))}</option>${assignables().map(m => `<option value="${m.id}" ${!mixed && cur === m.id ? 'selected' : ''}>${esc(m.name)}${m.team_id ? ' · ' + esc(teamName(m.team_id)) : ''}</option>`).join('')}</select></label>`;
+const namesOf = ids => ids.map(memName).join(', ');
+const avStack = (ids, s = 24, max = 4) => ids.length ? `<span class="pst">${ids.slice(0, max).map(id => AV(M(id) || { name: memName(id) }, s)).join('')}${ids.length > max ? `<span class="pmore" style="--s:${s}px">+${ids.length - max}</span>` : ''}</span>` : '';
+// A button that shows who works on a task or part; opens the picker
+function peopleBtn(attrs, ids, mixed, label) {
+  const text = mixed ? tr('mixedPeople') : ids.length ? namesOf(ids) : tr('unassigned');
+  return `<button type="button" class="pbtn ${ids.length || mixed ? 'set' : ''}" ${attrs} aria-label="${esc(label + ': ' + text)}">${ids.length ? avStack(ids, 22, 3) : ic('user', 15, 2)}<span class="tx">${esc(text)}</span>${ic('down', 15, 2)}</button>`;
+}
+function peoplePickerDlg(pid, taskIds, title) {
+  const ts = S.tasks.filter(t => taskIds.includes(t.id)), sets = ts.map(peopleOf), union = [...new Set(sets.flat())];
+  const same = sets.every(x => x.length === sets[0].length && x.every(id => sets[0].includes(id)));
+  ui.pp = { pid, tasks: taskIds };
+  modal(`<form class="dlg pp" data-form="people" novalidate><h2>${esc(tr('whoWorks'))}</h2><p class="sub mut">${esc(title)}</p>
+    ${!same ? `<p class="banner b-amber xs">${ic('info', 16, 2)}<span>${esc(tr('peopleMixedNote'))}</span></p>` : ''}
+    <div class="pplist">${assignables().map(m => `<label class="ppi"><input type="checkbox" name="m" value="${m.id}" ${union.includes(m.id) ? 'checked' : ''}>${AV(m, 34)}<span class="grow"><b>${esc(m.name)}</b><span class="xs mut">${esc([m.position, m.team_id ? teamName(m.team_id) : '', m.role !== 'worker' ? tr('r_' + m.role) : ''].filter(Boolean).join(' · '))}</span></span><span class="ppc">${ic('check', 16, 3)}</span></label>`).join('')}</div>
+    <p class="xs mut">${esc(tr('peopleHint'))}</p>
+    <div class="err" role="alert"></div><div class="acts"><button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-p" type="submit">${tr('save')}</button></div></form>`);
+}
+// Overview: every person on the project and the parts they work on
+function crewBoard(p, open) {
+  const ts = tasksOf(p.id); if (!ts.length) return '';
+  const by = {}, free = ts.filter(t => !peopleOf(t).length);
+  ts.forEach(t => peopleOf(t).forEach(id => { (by[id] = by[id] || []).push(t); }));
+  const ids = Object.keys(by).sort((a, b) => memName(a).localeCompare(memName(b)));
+  if (!ids.length) return isMgr() ? `<p class="crewe xs mut">${ic('team', 15, 2)} ${esc(tr('crewEmpty'))}</p>` : '';
+  const secName = id => { const x = (S.sections || []).find(z => z.id === id); return x ? xt(p.id, x.name) : tr('otherTasks'); };
+  const row = id => {
+    const list = by[id], parts = {}; list.forEach(t => { const k = t.section_id || '_'; (parts[k] = parts[k] || []).push(t); });
+    const me = S.me && id === S.me.id;
+    return `<li class="${me ? 'me' : ''}">${AV(M(id) || { name: memName(id) }, 34)}<div class="grow"><b>${esc(memName(id))}${me ? ` <span class="you">${esc(tr('you'))}</span>` : ''}</b>
+      <span class="parts">${Object.entries(parts).map(([k, l]) => { const d = l.filter(t => t.status === 'done').length, whole = k !== '_' && ts.filter(t => t.section_id === k).every(t => l.includes(t)); return `<span class="part ${d === l.length ? 'done' : ''}">${esc(k === '_' ? tr('otherTasks') : secName(k))}${whole ? '' : ` · ${esc(trn('nTasks', l.length))}`} <i>${d}/${l.length}</i></span>`; }).join('')}</span></div></li>`;
+  };
+  return `<details class="crew card" ${open ? 'open' : ''}><summary><span>${ic('team', 18, 2)} ${esc(tr('crewTitle'))}</span><span class="pst2">${avStack(ids, 26, 6)}</span>${ic('down', 16, 2)}</summary>
+    <ul>${ids.map(row).join('')}${free.length ? `<li class="free"><span class="ava fr" style="--s:34px">${ic('team', 16, 2)}</span><div class="grow"><b>${esc(tr('unassigned'))}</b><span class="parts"><span class="part">${esc(trn('nTasks', free.length))}</span></span></div></li>` : ''}</ul></details>`;
 }
 const qItem = tid => S.queue.find(q => q.taskId === tid);
 const tStatus = t => (t.status !== 'done' && qItem(t.id)) ? 'pending' : t.status;
@@ -257,8 +291,96 @@ function evText(e) {
     case 'extend': return m.due ? tr('ev_extend', { due: fDay(m.due) }) : e.text;
     case 'tpl_add': return tr('ev_tplAdd', { who, name: m.name || '' });
     case 'tpl_remove': return tr('ev_tplRemove', { who, name: m.name || '' });
+    case 'assign': return !m.people ? (m.n > 1 ? tr('ev_unassignN', { who, n: m.n }) : tr('ev_unassign', { who, task: m.task || '' })) : m.n > 1 ? tr('ev_assignN', { who, people: m.people, n: m.n }) : tr('ev_assign', { who, people: m.people, task: m.task || '' });
+    case 'task_add': return tr('ev_taskAdd', { who, task: m.task || '' });
+    case 'task_del': return tr('ev_taskDel', { who, task: m.task || '' });
+    case 'order': return m.after ? tr('ev_order', { who, task: m.task || '', after: m.after }) : tr('ev_orderNone', { who, task: m.task || '' });
     default: return e.text;
   }
+}
+
+
+/* ---------- history: the whole company log ---------- */
+const H_GROUPS = { proof: ['photo', 'confirm', 'reject'], work: ['start', 'stop'], proj: ['create', 'submit', 'approve', 'extend'], edit: ['tpl_add', 'tpl_remove', 'task_add', 'task_del', 'assign', 'order'] };
+const H_ICON = { photo: 'cam', confirm: 'check', reject: 'x', start: 'play', stop: 'stop', submit: 'upload', approve: 'check', create: 'plus', extend: 'clock', tpl_add: 'list', tpl_remove: 'trash', task_add: 'plus', task_del: 'trash', assign: 'user', order: 'lock' };
+const H_TONE = { photo: 'b', confirm: 'g', approve: 'g', reject: 'r', task_del: 'r', tpl_remove: 'r', start: 'f', stop: 'f', submit: 'a', extend: 'a' };
+const H_PAGE = 150;
+function histQuery(f, from, n) {
+  let q = sb.from('events').select('*').eq('org_id', S.me.org_id).order('created_at', { ascending: false }).range(from, from + n - 1);
+  if (f.m) q = q.eq('member_id', f.m);
+  if (f.p) q = q.eq('project_id', f.p);
+  if (f.k && H_GROUPS[f.k]) q = q.in('kind', H_GROUPS[f.k]);
+  if (f.from) q = q.gte('created_at', new Date(f.from + 'T00:00:00').toISOString());
+  if (f.to) q = q.lt('created_at', addD(new Date(f.to + 'T00:00:00'), 1).toISOString());
+  return q;
+}
+async function histLoad(reset) {
+  const H = ui.hist; if (H.loading) return;
+  if (reset) { H.rows = []; H.done = false; H.err = false; }
+  H.loading = true; H.key = JSON.stringify(H.f); if (reset) render();
+  try { const { data, error } = await histQuery(H.f, H.rows.length, H_PAGE); if (error) throw error; H.rows = H.rows.concat(data || []); H.done = (data || []).length < H_PAGE; }
+  catch (_) { H.err = true; }
+  H.loading = false; if (location.hash.startsWith('#/historija')) render();
+}
+function histMatch(e, f) {
+  if (f.m && e.member_id !== f.m) return false; if (f.p && e.project_id !== f.p) return false;
+  if (f.k && !(H_GROUPS[f.k] || []).includes(e.kind)) return false;
+  const t = new Date(e.created_at); if (f.from && t < new Date(f.from + 'T00:00:00')) return false; if (f.to && t >= addD(new Date(f.to + 'T00:00:00'), 1)) return false;
+  return true;
+}
+// How long a finished work session lasted, for "stop" rows
+function sessLen(e) {
+  if (e.kind !== 'stop') return '';
+  const t = +new Date(e.created_at), x = S.sessions.find(z => z.member_id === e.member_id && z.project_id === e.project_id && z.ended_at && Math.abs(+new Date(z.ended_at) - t) < 5 * 60e3);
+  if (!x) return ''; const min = Math.round((+new Date(x.ended_at) - +new Date(x.started_at)) / 60e3);
+  return tr('histLasted', { d: min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min` });
+}
+function histPhoto(e) {
+  if (e.kind !== 'photo' || !e.project_id) return null;
+  const m = e.meta || {}, t = S.tasks.find(x => x.project_id === e.project_id && x.title === m.task && x.photo_path);
+  return t ? t.photo_path : null;
+}
+function historyPage() {
+  const H = ui.hist = ui.hist || { f: { m: '', p: '', k: '', from: '', to: '' }, rows: [], done: false, loading: false, key: '' };
+  if (H.key !== JSON.stringify(H.f) && !H.loading) setTimeout(() => histLoad(true));
+  // newest events from realtime that the loaded page doesn't have yet
+  const have = new Set(H.rows.map(e => e.id)), fresh = H.rows.length || H.done ? S.events.filter(e => !have.has(e.id) && histMatch(e, H.f) && (!H.rows[0] || e.created_at > H.rows[0].created_at)) : [];
+  const rows = fresh.concat(H.rows);
+  const sel = (k, opts, all) => `<label class="hf"><span class="vh">${esc(all)}</span><select data-act="hf" data-k="${k}"><option value="">${esc(all)}</option>${opts.map(([v, l]) => `<option value="${v}" ${H.f[k] === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+  const people = S.members.filter(m => !m.erased_at).slice().sort((a, b) => a.name.localeCompare(b.name)).map(m => [m.id, m.name]);
+  const projects = S.projects.slice().sort((a, b) => a.name.localeCompare(b.name)).map(p => [p.id, p.name]);
+  const kinds = [['proof', tr('hk_proof')], ['work', tr('hk_work')], ['proj', tr('hk_proj')], ['edit', tr('hk_edit')]];
+  const any = Object.values(H.f).some(Boolean);
+  const filters = `<div class="hbar">${sel('m', people, tr('hAllPeople'))}${sel('p', projects, tr('hAllProjects'))}${sel('k', kinds, tr('hAllKinds'))}
+    <label class="hf d"><span>${tr('hFrom')}</span><input type="date" data-act="hf" data-k="from" value="${esc(H.f.from)}" max="${isoD(new Date())}"></label>
+    <label class="hf d"><span>${tr('hTo')}</span><input type="date" data-act="hf" data-k="to" value="${esc(H.f.to)}" max="${isoD(new Date())}"></label>
+    ${any ? `<button class="btn btn-q btn-s" type="button" data-act="hclear">${ic('x', 15, 2.4)} ${tr('hClear')}</button>` : ''}</div>`;
+  let day = '', list = '';
+  rows.forEach(e => {
+    const d = isoD(new Date(e.created_at));
+    if (d !== day) { const n = rows.filter(x => isoD(new Date(x.created_at)) === d).length; list += `${day ? '</ol>' : ''}<h3 class="hday"><span>${esc(longDate(new Date(e.created_at)))}${d.slice(0, 4) !== String(new Date().getFullYear()) ? ' ' + d.slice(0, 4) : ''}</span><span class="xs mut">${esc(trn('hEvents', n))}</span></h3><ol class="hlog">`; day = d; }
+    const p = e.project_id && P(e.project_id), m = M(e.member_id), ph = histPhoto(e), extra = sessLen(e), tone = H_TONE[e.kind] || '';
+    if (ph) needUrls.add(ph);
+    list += `<li class="hrow"><time datetime="${esc(e.created_at)}">${fT(e.created_at)}</time><span class="hic ${tone}">${ic(H_ICON[e.kind] || 'info', 15, 2.2)}</span>
+      <div class="grow"><div class="htx">${m ? AV(m, 22) : ''}<span>${esc(evText(e))}</span></div>${p || extra ? `<div class="xs mut hmeta">${p ? `<a href="#/projekti/${p.id}">${ic('folder', 13, 2)} ${esc(p.name)}</a>` : ''}${extra ? `<span>${ic('clock', 13, 2)} ${esc(extra)}</span>` : ''}</div>` : ''}</div>
+      ${ph ? `<a class="hph" href="#/projekti/${p ? p.id : ''}">${photoUrl(ph) ? `<img src="${esc(photoUrl(ph))}" alt="" loading="lazy">` : ''}</a>` : ''}</li>`;
+  });
+  if (day) list += '</ol>';
+  const body = `<section class="card sec hist">${filters}
+    ${H.err ? `<div class="banner b-red">${ic('alert', 18, 2)}<span>${tr('hError')}</span><button class="btn btn-o btn-s" type="button" data-act="hmore">${tr('retry')}</button></div>` : ''}
+    ${rows.length ? list : H.loading ? `<p class="mut hload">${tr('hLoading')}</p>` : `<div class="empty"><p class="mut">${tr(any ? 'hNoneFilter' : 'hNone')}</p></div>`}
+    ${rows.length && !H.done ? `<div class="hmore"><button class="btn btn-o" type="button" data-act="hmore" ${H.loading ? 'disabled' : ''}>${tr(H.loading ? 'hLoading' : 'hMore')}</button></div>` : ''}</section>`;
+  const csv = `<button class="btn btn-o" type="button" data-act="hcsv">${ic('download', 17, 2)} ${tr('hCsv')}</button>`;
+  return shell({ active: 'historija', title: tr('nav_history'), sub: tr('histSub'), body, actions: csv, mact: `<button class="ibtn" type="button" data-act="hcsv" aria-label="${esc(tr('hCsv'))}">${ic('download', 20, 2)}</button>` });
+}
+async function histCsv() {
+  const H = ui.hist; toast(tr('hCsvWait'));
+  const all = []; for (let from = 0; from < 20000; from += 1000) { const { data, error } = await histQuery(H.f, from, 1000); if (error) throw error; all.push(...(data || [])); if (!data || data.length < 1000) break; }
+  const q = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+  const lines = [[tr('hc_date'), tr('hc_time'), tr('hc_person'), tr('hc_project'), tr('hc_kind'), tr('hc_what')].map(q).join(';')]
+    .concat(all.map(e => { const d = new Date(e.created_at), p = e.project_id && P(e.project_id); return [isoD(d), fT(e.created_at), memName(e.member_id) || '', p ? p.name : '', e.kind, evText(e) + (sessLen(e) ? ' (' + sessLen(e) + ')' : '')].map(q).join(';'); }));
+  const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `proov-historija-${isoD(new Date())}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
 /* ================= photos ================= */
@@ -1138,12 +1260,12 @@ async function checkVerifiedNow(tell) {
 const loadingView = (t = '') => `<div class="loading"><span class="ldm">${MARK(56)}</span>${t ? `<span>${esc(t)}</span>` : ''}</div>`;
 
 /* ================= manager shell ================= */
-const NAV = [['', 'nav_overview', 'grid'], ['projekti', 'nav_projects', 'folder'], ['kalendar', 'nav_calendar', 'cal'], ['sabloni', 'nav_templates', 'list'], ['tim', 'nav_team', 'team']];
+const NAV = [['', 'nav_overview', 'grid'], ['projekti', 'nav_projects', 'folder'], ['kalendar', 'nav_calendar', 'cal'], ['sabloni', 'nav_templates', 'list'], ['tim', 'nav_team', 'team'], ['historija', 'nav_history', 'hist']];
 const railMini = () => { try { return localStorage.getItem('proov-rail') === 'mini'; } catch (_) { return false; } };
 function shell({ active, title, sub, body, actions, mact, noHead }) {
   const rc = S.projects.filter(p => p.status === 'review').length;
   const nav = NAV.map(([k, l, i]) => `<a href="#/${k}" title="${esc(tr(l))}" ${k === active ? 'aria-current="page"' : ''}>${ic(i)}<span class="rl">${tr(l)}</span>${k === '' && rc ? `<span class="badge rl">${rc}</span>` : ''}</a>`).join('');
-  const tabs = NAV.map(([k, l, i]) => `<a href="#/${k}" ${k === active ? 'aria-current="page"' : ''}>${ic(i, 22)}<span>${tr(l)}</span>${k === '' && rc ? `<em>${rc}</em>` : ''}</a>`).join('');
+  const tabs = NAV.filter(([k]) => k !== 'historija').map(([k, l, i]) => `<a href="#/${k}" ${k === active ? 'aria-current="page"' : ''}>${ic(i, 22)}<span>${tr(l)}</span>${k === '' && rc ? `<em>${rc}</em>` : ''}</a>`).join('');
   const mini = railMini();
   return `<div class="shell ${mini ? 'rmini' : ''}">
   <aside class="rail"><div class="rtop"><a class="logo" href="#/" aria-label="Proov">${LOGO(22)}</a><button class="rtog" type="button" data-act="rail" aria-expanded="${!mini}" title="${esc(tr(mini ? 'showMenu' : 'hideMenu'))}" aria-label="${esc(tr(mini ? 'showMenu' : 'hideMenu'))}">${ic('panel', 19)}</button></div><nav class="nav" aria-label="${esc(tr('menu'))}">${nav}</nav>
@@ -1209,7 +1331,7 @@ function projTable(list) {
 }
 function activity(n) {
   const ev = S.events.slice(0, n);
-  return `<section class="card sec"><div class="sech"><h2>${tr('activity')}</h2></div>${ev.length ? ev.map(e => { const p = e.project_id && P(e.project_id); return `${p ? `<a class="li" href="#/projekti/${p.id}">` : '<div class="li">'}<span class="dot d-${e.kind}"></span><div class="grow"><div class="sm">${esc(evText(e))}</div><div class="xs mut">${p ? esc(p.name) + ', ' : ''}${fDT(e.created_at)}</div></div>${p ? '</a>' : '</div>'}`; }).join('') : `<p class="mut sm">${tr('noActivity')}</p>`}</section>`;
+  return `<section class="card sec"><div class="sech"><h2>${tr('activity')}</h2><a class="lnk sm" href="#/historija">${tr('hAll')}</a></div>${ev.length ? ev.map(e => { const p = e.project_id && P(e.project_id); return `${p ? `<a class="li" href="#/projekti/${p.id}">` : '<div class="li">'}<span class="dot d-${e.kind}"></span><div class="grow"><div class="sm">${esc(evText(e))}</div><div class="xs mut">${p ? esc(p.name) + ', ' : ''}${fDT(e.created_at)}</div></div>${p ? '</a>' : '</div>'}`; }).join('') : `<p class="mut sm">${tr('noActivity')}</p>`}</section>`;
 }
 function dashHero() {
   const h = new Date().getHours(), first = esc(String(S.me.name || '').split(' ')[0]);
@@ -1307,13 +1429,13 @@ function projectPage(id) {
         }
         return open.length && s !== 'done' ? `<div class="xs wwait">${ic('lock', 13, 2)} ${esc(tr('afterShort', { n: open.map(b => b.title).join(', ') }))}</div>` : '';
       })()}
-      ${isMgr() && p.status !== 'completed' ? `<div class="tca">${assignSel(`data-act="assign-task" data-p="${p.id}" data-t="${t.id}"`, t.assignee_id, false, tr('assignTask'))}${editable && s === 'todo' && !t.photo_path ? `<button class="ibtn sm" type="button" data-act="task-del" data-t="${t.id}" aria-label="${esc(tr('deleteTask'))}" title="${esc(tr('deleteTask'))}">${ic('trash', 16, 2)}</button>` : ''}</div>` : t.assignee_id ? `<div class="xs mut">${ic('user', 13, 2)} ${esc(memName(t.assignee_id))}</div>` : ''}</div></div>`;
+      ${isMgr() && p.status !== 'completed' ? `<div class="tca">${peopleBtn(`data-act="people-task" data-p="${p.id}" data-t="${t.id}"`, peopleOf(t), false, tr('assignTask'))}${editable && s === 'todo' && !t.photo_path ? `<button class="ibtn sm" type="button" data-act="task-del" data-t="${t.id}" aria-label="${esc(tr('deleteTask'))}" title="${esc(tr('deleteTask'))}">${ic('trash', 16, 2)}</button>` : ''}</div>` : peopleOf(t).length ? `<div class="xs mut tpl2">${avStack(peopleOf(t), 20, 3)} ${esc(namesOf(peopleOf(t)))}</div>` : ''}</div></div>`;
   };
   const groups = groupTasks(p.id, ts);
   const secHtml = groups.map(({ s: sec, ts: list }) => {
-    const dn = list.filter(t => t.status === 'done').length, ids = [...new Set(list.map(t => t.assignee_id || ''))];
+    const dn = list.filter(t => t.status === 'done').length, sets = list.map(t => peopleOf(t).slice().sort().join(',')), mixed = new Set(sets).size > 1, ids = mixed ? [] : peopleOf(list[0]);
     const head = `<div class="psech"><div class="grow"><h2>${esc(sec ? sec.name : tr('otherTasks'))}</h2><span class="xs mut">${dn}/${list.length}</span></div>
-      ${isMgr() && p.status !== 'completed' && sec ? assignSel(`data-act="assign-sec" data-p="${p.id}" data-s="${sec.id}"`, ids[0] || '', ids.length > 1, tr('assignSection')) : ''}
+      ${isMgr() && p.status !== 'completed' && sec ? peopleBtn(`data-act="people-sec" data-p="${p.id}" data-s="${sec.id}"`, ids, mixed, tr('assignSection')) : !isMgr() || !sec ? '' : avStack(mixed ? [...new Set(list.flatMap(peopleOf))] : ids, 24)}
       ${editable && sec ? `<button class="ibtn sm" type="button" data-act="sec-del" data-s="${sec.id}" aria-label="${esc(tr('removeTemplate'))}" title="${esc(tr('removeTemplate'))}">${ic('trash', 17, 2)}</button>` : ''}</div>`;
     return `<section class="psec">${head}<div class="tg2">${list.map(card).join('')}</div>${editable && sec ? `<button class="addt sm" type="button" data-act="task-add" data-s="${sec.id}">${ic('plus', 16, 2)} ${tr('addTask')}</button>` : ''}</section>`;
   }).join('');
@@ -1330,6 +1452,7 @@ function projectPage(id) {
     ${site}
     ${intelPanel}
     ${p.status !== 'completed' ? `<div class="only-m acts">${actions.replace(/btn btn-q/, 'btn btn-o')}</div>` : `<div class="only-m">${actions.replace('class="btn btn-g"', 'class="btn btn-g btn-w"')}</div>`}
+    ${crewBoard(p, true)}
     ${cards}`;
   return shell({ active: 'projekti', title: p.name, sub: esc(p.scope || ''), body, actions });
 }
@@ -1716,7 +1839,7 @@ function wHome() {
 function wTaskRow(p, t, locked) {
   const s = tStatus(t), href = `#/z/${p.id}/${t.id}`, x = v => xt(p.id, v);
   // A task assigned to someone else is shown, but only that person can do it.
-  let tag; const other = isOthers(t); tag = other ? `<div class="xs mut wasg">${ic('user', 13, 2)} ${esc(tr('assignedTo', { n: memName(t.assignee_id) }))}</div>` : isMine(t) && tasksOf(p.id).some(isOthers) ? `<div class="xs wmine">${ic('user', 13, 2)} ${tr('yourTask')}</div>` : '';
+  let tag; const other = isOthers(t); tag = other ? `<div class="xs mut wasg">${avStack(peopleOf(t), 18, 3)} ${esc(tr('assignedTo', { n: namesOf(peopleOf(t)) }))}</div>` : isMine(t) && peopleOf(t).length > 1 ? `<div class="xs wmine">${avStack(peopleOf(t), 18, 3)} ${esc(tr('withPeople', { n: namesOf(peopleOf(t).filter(id => id !== S.me.id)) }))}</div>` : isMine(t) && tasksOf(p.id).some(isOthers) ? `<div class="xs wmine">${ic('user', 13, 2)} ${tr('yourTask')}</div>` : '';
   const wait = !other && t.status !== 'done' && s !== 'pending' ? waitingFor(t) : [];
   if (wait.length) { locked = true; tag += `<div class="xs wwait">${ic('lock', 13, 2)} ${esc(tr('firstDo', { n: taskNames(p.id, wait) }))}</div>`; }
   if (other) locked = true;
@@ -1762,6 +1885,7 @@ function wProject(id) {
       <div><div class="sb sm"><span>${tr('withPhoto', { d: g.done, t: g.total })}</span><span class="pct">${pct}%</span></div><div style="display:flex;margin-top:8px">${segs(p)}</div></div></header>
     <div class="wb ${fx}">${offBanner()}${impCard}${siteCard}${info}
       <h2 class="wsec">${tr('tasks')}</h2>
+      ${crewBoard(p, false)}
       <div class="chips wch">${chip('all', 'f_all', g.total)}${mineN ? chip('mine', 'f_mine', mineN) : ''}${chip('todo', 'f_todo', g.todo + g.pend)}${g.rej ? chip('rejected', 'tl_rework', g.rej, 'cr') : ''}${chip('done', 'f_done', g.done)}</div>
       ${rows || `<p class="mut sm" style="text-align:center;padding:20px">${tr('nothingHere')}</p>`}</div>
     <footer class="wf">${foot}</footer></div>`;
@@ -1788,7 +1912,7 @@ function wTask(pid, tid) {
   else if (opt) shot = (s === 'done' || s === 'pending') ? `<div class="nps yes">${ic('check', 34, 2.6)}<b>${tr('confirmed')}</b><span>${s === 'pending' ? (isFailed(qItem(t.id)) ? tr('notSentShort') : tr('waitSignal')) : fDT(t.done_at)}</span></div>` : `<div class="nps">${ic('camoff', 30, 1.8)}<b>${tr('noPhotoNeeded')}</b><span>${tr('photoReqOff')}</span></div>`;
   else shot = `<label class="shot" for="cam"><svg class="vf" viewBox="0 0 100 100" aria-hidden="true"><path d="M12 28V12h16M72 12h16v16M88 72v16H72M28 88H12V72" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>${ic('cam', 40, 1.6)}<span>${tr('tapToShoot')}</span></label>`;
   let foot;
-  if (other) foot = `<div class="banner b-blue">${ic('user', 18, 2)}<span>${esc(tr('assignedTo', { n: memName(t.assignee_id) }))}. ${esc(dict('err').not_yours)}</span></div>`;
+  if (other) foot = `<div class="banner b-blue">${ic('user', 18, 2)}<span>${esc(tr('assignedTo', { n: namesOf(peopleOf(t)) }))}. ${esc(dict('err').not_yours)}</span></div>`;
   else if (wait.length) foot = `<div class="banner b-amber">${ic('lock', 18, 2)}<span><b>${esc(tr('firstDo', { n: taskNames(pid, wait) }))}</b> ${tr('orderWhy')}</span></div>`;
   else if (locked) foot = `<div class="banner b-blue">${ic('lock', 18, 2)}<span>${tr('lockedNote')}</span></div>`;
   else if (noStart) foot = `<button class="btn btn-g btn-lg btn-w" type="button" data-act="wstart" data-p="${pid}">${ic('play', 20, 2.4)} ${tr('startWork')}</button><div class="xs mut">${tr('needStart')}</div>`;
@@ -1832,6 +1956,7 @@ function render() {
     if (a === 'izvjestaj' && b) html = reportPage(b);
     else if (a === 'projekti') html = b ? projectPage(b) : projectsPage();
     else if (a === 'kalendar') html = calendarPage();
+    else if (a === 'historija') html = historyPage();
     else if (a === 'sabloni') html = b ? templateEditor(b === 'novi' ? null : b) : templatesPage();
     else if (a === 'tim') html = b === 'ekipe' ? teamPage() : peoplePage();
     else if (a === 'radnik' && b) html = profilePage(b);
@@ -2016,6 +2141,9 @@ document.addEventListener('click', async e => {
   try {
     switch (a) {
       case 'close': closeModal(); break;
+      case 'hmore': histLoad(!!ui.hist.err && !ui.hist.rows.length); break;
+      case 'hclear': ui.hist.f = { m: '', p: '', k: '', from: '', to: '' }; histLoad(true); break;
+      case 'hcsv': el.disabled = true; try { await histCsv(); } finally { el.disabled = false; } break;
       case 'logout': await logout(); break;
       case 'inv-go': await redeem(el.dataset.token); break;
       case 'inv-stay': history.replaceState(null, '', '#/'); ui.last = null; render(); break;
@@ -2045,6 +2173,8 @@ document.addEventListener('click', async e => {
       case 'lic-del': ui.mp.data.lic.splice(+el.dataset.i, 1); dlg.querySelector('#mlic').innerHTML = licRows(); break;
       case 'logo-del': await rpc('set_org_logo', { p_org: S.me.org_id, p_path: null }); await refresh(); toast(tr('saved')); break;
       case 'del-project': modal(`<div class="dlg"><h2>${tr('delProjectQ')}</h2><p class="mut">${tr('delProjectP')}</p><div class="acts"><button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-r" type="button" data-act="del-project-yes" data-p="${el.dataset.p}">${tr('delete')}</button></div></div>`); break;
+      case 'people-task': { const t = S.tasks.find(x => x.id === el.dataset.t); if (t) peoplePickerDlg(el.dataset.p, [t.id], t.title); break; }
+      case 'people-sec': { const sec = (S.sections || []).find(x => x.id === el.dataset.s); if (sec) peoplePickerDlg(el.dataset.p, S.tasks.filter(t => t.section_id === sec.id).map(t => t.id), sec.name + ' · ' + trn('nTasks', S.tasks.filter(t => t.section_id === sec.id).length)); break; }
       case 'sec-add': {
         const have = new Set(secsOf(el.dataset.p).map(x => x.template_id));
         modal(`<form class="dlg" data-form="addtpl" data-p="${el.dataset.p}" novalidate><h2>${tr('addTemplate')}</h2><p class="sub mut">${tr('addTemplateP')}</p>
@@ -2136,14 +2266,7 @@ document.addEventListener('change', async e => {
   }
   if (el.dataset.act === 'pf-person') { const id = el.value, a = ui.pf.people; if (el.checked) { if (!a.includes(id)) a.push(id); } else a.splice(a.indexOf(id), 1); const n = dlg.querySelector('#ppn'); if (n) n.textContent = tr('pickedN', { n: a.length }); return; }
   if (el.dataset.act === 'pteam') { ui.pteam = el.value; render(); return; }
-  if (el.dataset.act === 'assign-task' || el.dataset.act === 'assign-sec') {
-    if (el.value === '__mixed') return;
-    const ids = el.dataset.act === 'assign-task' ? [el.dataset.t] : S.tasks.filter(t => t.section_id === el.dataset.s).map(t => t.id);
-    el.disabled = true;
-    try { await rpc('assign_tasks', { p_project: el.dataset.p, p_tasks: ids, p_member: el.value || null }); await refresh(); toast(el.value ? tr('assignedOk', { n: memName(el.value) }) : tr('unassignedOk')); }
-    catch (err) { toast(errMsg(err)); el.disabled = false; }
-    return;
-  }
+  if (el.dataset.act === 'hf') { ui.hist.f[el.dataset.k] = el.value; histLoad(true); return; }
   if (el.dataset.act === 'avatar' && el.files && el.files[0]) {
     const m = M(el.dataset.m);
     try { const blob = await resizeImg(el.files[0], 400, 'image/jpeg', true); const path = `${m.org_id}/avatars/${m.id}/${Date.now()}.jpg`; await uploadMedia(path, blob, 'image/jpeg'); await rpc('set_member_avatar', { p_member: m.id, p_path: path }); await refresh(); toast(tr('photoUpdated')); }
@@ -2225,6 +2348,11 @@ document.addEventListener('submit', async e => {
       return;
     }
     if (k === 'reject') { const reason = v('reason'); if (!reason) throw new Error('reason_required'); await rpc('reject_task', { p_task: f.dataset.t, p_reason: reason }); ui.rejecting = null; await refresh(); toast(tr('sentBackToast')); return; }
+    if (k === 'people') {
+      const ids = fd.getAll('m');
+      await rpc('set_task_people', { p_project: ui.pp.pid, p_tasks: ui.pp.tasks, p_members: ids }); closeModal(); await refresh();
+      toast(ids.length ? tr('assignedOk', { n: namesOf(ids) }) : tr('unassignedOk')); return;
+    }
     if (k === 'addtpl') {
       const t = fd.get('tpl'); if (!t) throw U('e_templates');
       await rpc('add_project_template', { p_project: f.dataset.p, p_template: t }); closeModal(); await refresh(); toast(tr('tplAdded')); return;
