@@ -150,11 +150,13 @@ const intelF = k => dict('intel')[k];
 const langSel = (cls = '') => `<label class="langsel ${cls}">${ic('globe', 16)}<span class="lcode" aria-hidden="true">${LANG.toUpperCase()}</span><select data-act="lang" aria-label="${esc(tr('language'))}">${LANGS.map(([k, n]) => `<option value="${k}" ${k === LANG ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
 
 /* ================= data ================= */
-const IND_KEYS = ['el', 'vo', 'kl', 'ke', 'fa', 'gr', 'ot'];
+const IND_KEYS = ['so', 'el', 'vo', 'kl', 'ke', 'fa', 'gr', 'ot'];
 const indName = k => (dict('ind')[k]) || k || '';
 const STARTER = [
   { k: 'el', ind: ['el'] }, { k: 'vo', ind: ['vo', 'gr'] }, { k: 'kl', ind: ['kl'] }, { k: 'ks', ind: ['kl'] },
-  { k: 'kp', ind: ['ke', 'gr'] }, { k: 'fa', ind: ['fa', 'gr'] }, { k: 'ad', ind: ['gr'] }, { k: 'op', ind: ['*'] }
+  { k: 'kp', ind: ['ke', 'gr'] }, { k: 'fa', ind: ['fa', 'gr'] }, { k: 'ad', ind: ['gr'] }, { k: 'op', ind: ['*'] },
+  // Solar (PV): ten ready-made templates, all selected when a company picks solar at sign-up.
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => ({ k: 's' + i, ind: ['so'] }))
 ];
 const starter = k => dict('starter')[k];
 const ST = { planned: ['st_planned', 'plan'], in_progress: ['st_progress', 'prog'], review: ['st_review', 'rev'], rework: ['st_rework', 'rew'], completed: ['st_done', 'done'] };
@@ -910,9 +912,11 @@ function wizard() {
     <div class="err" role="alert"></div>
     <button class="btn btn-p btn-lg btn-w" type="submit">${tr('continue')}</button>`;
   else {
-    const match = s => s.ind.includes(w.industry) || s.ind.includes('*');
-    const list = STARTER.slice().sort((a, b) => match(b) - match(a));
-    if (!w.picks) w.picks = list.filter(match).map(s => s.k);
+    const solar = w.industry === 'so';
+    const match = s => solar ? s.ind.includes('so') : (s.ind.includes(w.industry) || s.ind.includes('*'));
+    // Solar companies see the solar set; others see the general set as before.
+    const list = STARTER.filter(s => solar ? (s.ind.includes('so') || s.ind.includes('*')) : !s.ind.includes('so')).sort((a, b) => match(b) - match(a));
+    if (!w.picks || w.picksFor !== w.industry) { w.picks = list.filter(match).map(s => s.k); w.picksFor = w.industry; }
     b = `<h1>${tr('w4h')}</h1><p class="sub">${tr('w4sub')}</p>
       <div class="tplpick">${list.map(s => { const x = starter(s.k); return `<label class="tpc"><input type="checkbox" data-act="pick" value="${s.k}" ${w.picks.includes(s.k) ? 'checked' : ''}><span class="grow"><b>${esc(x.name)}</b><span class="xs mut">${esc(trn('nTasks', x.tasks.length))}: ${esc(x.tasks.slice(0, 3).map(t => t[0]).join(', '))}…</span></span></label>`; }).join('')}</div>
       <div class="err" role="alert"></div>
@@ -1819,7 +1823,7 @@ async function saveWizard(form) {
     const have = new Set((ex.data || []).map(x => x.name));
     for (const k of w.picks || []) {
       const s = starter(k); if (!s || w.saved.includes(k) || have.has(s.name)) continue;
-      await rpc('save_template', { p_org: S.me.org_id, p_id: null, p_name: s.name, p_scope: s.scope, p_tasks: s.tasks.map(([title, checklist]) => ({ title, checklist })) });
+      await rpc('save_template', { p_org: S.me.org_id, p_id: null, p_name: s.name, p_scope: s.scope, p_tasks: s.tasks.map(([title, checklist, photo]) => ({ title, checklist, photo: photo !== false })) });
       w.saved.push(k); have.add(s.name);
     }
     await loadAll(); ui.wiz = null; location.hash = '#/'; toast(tr('welcome'));
