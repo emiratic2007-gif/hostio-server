@@ -1704,3 +1704,41 @@ html.touch .rail .logo{min-width:40px;justify-content:center}
 .hist .empty{padding:40px 18px;text-align:center}
 .hist>.banner{margin:14px 18px}
 @media (max-width:640px){.hbar{padding:12px;top:0}.hf{flex:1 1 140px}.hf select,.hf input{max-width:none;width:100%}.hday{top:0;position:static;padding:14px 12px 4px}.hlog{padding:0 12px 8px}.hlog::before{left:68px}.hrow time{width:32px;font-size:12px}.hmeta{padding-left:0}.hph{width:44px;height:44px}}
+/* v29: global search */
+.gsw{margin-bottom:-6px}
+.gsb{display:flex;align-items:center;gap:14px;width:100%;min-height:58px;padding:0 14px 0 20px;border:1px solid #DCE0D3;border-radius:18px;background:#fff;font:inherit;font-size:16.5px;color:var(--soft);cursor:text;text-align:left;box-shadow:0 10px 30px -22px rgba(14,36,25,.45);transition:border-color .15s,box-shadow .15s}
+.gsb svg{color:var(--ink2);flex:none}
+.gsb:hover{border-color:var(--green);box-shadow:0 12px 32px -20px rgba(47,122,24,.45)}
+.gsb:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.gsb kbd{font:600 12px var(--display);color:var(--ink2);background:#F1F2ED;border:1px solid #E1E4DA;border-bottom-width:2px;border-radius:7px;padding:3px 8px;flex:none}
+#gs{position:fixed;inset:0;z-index:200}
+#gs[hidden]{display:none}
+html.gs-on{overflow:hidden}
+.gsbg{position:absolute;inset:0;background:rgba(10,22,15,.42);backdrop-filter:blur(3px);animation:gsf .15s ease}
+@keyframes gsf{from{opacity:0}}
+.gsp{position:relative;margin:8vh auto 0;width:min(760px,calc(100% - 24px));max-height:78vh;display:flex;flex-direction:column;background:#fff;border-radius:22px;box-shadow:0 30px 80px -20px rgba(0,0,0,.45);overflow:hidden;animation:gsin .18s cubic-bezier(.2,.8,.2,1)}
+@keyframes gsin{from{opacity:0;transform:translateY(-8px) scale(.985)}}
+.gsi{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line);color:var(--ink2)}
+.gsi input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:19px;color:var(--ink);background:transparent;padding:6px 0}
+.gsi input::-webkit-search-cancel-button{display:none}
+.gsx{font:600 12px var(--display);color:var(--ink2);background:#F1F2ED;border:1px solid #E1E4DA;border-radius:7px;padding:4px 9px;cursor:pointer}
+.gsr{overflow:auto;padding:6px 10px 12px;overscroll-behavior:contain}
+.gsg h3{font-size:12.5px;font-weight:700;color:var(--soft);margin:12px 10px 4px}
+.gsit{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:12px;text-decoration:none;color:var(--ink)}
+.gsit>svg:last-child{transform:rotate(180deg);color:var(--soft);opacity:0;flex:none}
+.gsit[aria-selected=true],.gsit:hover{background:var(--green-t)}
+.gsit[aria-selected=true]>svg:last-child{opacity:1}
+.gsit .grow{display:flex;flex-direction:column;gap:1px;min-width:0}
+.gsit b{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gsit .grow>span{font-size:12.5px;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gsit mark{background:#FFE58A;color:inherit;border-radius:3px;padding:0 1px}
+.gsic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:#F1F2ED;color:var(--ink2);flex:none}
+.gsn{font:600 12.5px var(--display);color:var(--soft);font-variant-numeric:tabular-nums;margin-left:6px}
+.gst{font-size:12px;font-weight:600;border-radius:99px;padding:2px 9px;background:#F1F2ED;color:var(--ink2);flex:none}
+.gst.done{background:var(--green-t);color:var(--green-d)}.gst.rejected{background:#FDE9E4;color:#C0412B}
+.gse{padding:26px 14px;color:var(--ink2)}
+.gse p{margin:0 0 14px}
+.gsch{display:flex;flex-wrap:wrap;gap:8px}
+.gsch a{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--line);border-radius:99px;text-decoration:none;color:var(--ink);font-size:13.5px;font-weight:600}
+.gsch a:hover{border-color:var(--green);background:var(--green-t)}
+@media (max-width:900px){.gsw{margin:0}.gsb{min-height:50px;font-size:15px;padding-left:14px;border-radius:14px}.gsb kbd{display:none}.gsp{margin-top:0;width:100%;max-height:100%;height:100%;border-radius:0}.gsi input{font-size:17px}}

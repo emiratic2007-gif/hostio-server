@@ -1273,11 +1273,84 @@ function shell({ active, title, sub, body, actions, mact, noHead }) {
     <a class="orgb" href="#/postavke" title="${esc(S.org.name)}">${ORGAV()}<span class="grow rl"><span class="on" style="display:block">${esc(S.org.name)}</span><span class="xs mut">${esc(S.me.name)}</span></span></a></aside>
   <main class="main">
     <div class="mtop"><h1>${esc(title)}</h1><div class="acts">${mact || ''}<a class="avl" href="#/postavke" aria-label="${esc(tr('settings'))}" style="text-decoration:none">${ORGAV()}</a></div></div>
+    <div class="gsw">${gsBar()}</div>
     ${S.snapAt || !navigator.onLine ? `<div class="mofl">${offBanner()}</div>` : ''}${noHead ? `<h1 class="vh">${esc(title)}</h1>` : `<div class="head only-d"><div>${sub ? `<div class="dt">${sub}</div>` : ''}<h1>${esc(title)}</h1></div>${actions ? `<div class="acts">${actions}</div>` : ''}</div>`}
     ${body}
     <nav class="tabbar" aria-label="${esc(tr('menu'))}">${tabs}</nav>
   </main></div>`;
 }
+
+/* ---------- global search (managers): projects, tasks, people, teams, templates, pages ---------- */
+const fold = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd').replace(/ß/g, 'ss').toLowerCase();
+function gsFind(q) {
+  const toks = fold(q).split(/\s+/).filter(Boolean); if (!toks.length) return [];
+  const hit = (...fields) => { const hay = fold(fields.join(' ')); if (!toks.every(t => hay.includes(t))) return 0; const first = fold(fields[0]); return toks.some(t => first.startsWith(t)) ? 3 : toks.every(t => first.includes(t)) ? 2 : 1; };
+  const out = [], add = (g, list, n = 6) => { const l = list.filter(x => x.sc).sort((a, b) => b.sc - a.sc).slice(0, n); if (l.length) out.push({ g, l }); };
+  add('gs_projects', S.projects.map(p => { const g = prog(p); return { sc: hit(p.name, p.address, p.scope, teamName(p.team_id), secsOf(p.id).map(x => x.name).join(' ')), href: '#/projekti/' + p.id, icon: 'folder', t: p.name, sub: [p.address, tr('dueShort', { d: fDay(p.due_date) })].filter(Boolean).join(' · '), right: `${pill(p)}<span class="gsn">${g.done}/${g.total}</span>` }; }));
+  add('gs_tasks', S.tasks.map(t => { const p = P(t.project_id); if (!p) return {}; const sec = (S.sections || []).find(x => x.id === t.section_id); return { sc: hit(t.title, p.name, sec ? sec.name : '', (t.checklist || []).join(' '), namesOf(peopleOf(t))), href: '#/projekti/' + p.id, icon: t.status === 'done' ? 'check' : t.photo_required ? 'cam' : 'list', t: t.title, sub: [p.name, sec ? sec.name : '', peopleOf(t).length ? namesOf(peopleOf(t)) : ''].filter(Boolean).join(' · '), right: `<span class="gst ${t.status}">${esc(tr(t.status === 'done' ? 'f_done' : t.status === 'rejected' ? 'tl_rework' : 'f_todo'))}</span>` }; }), 8);
+  add('gs_people', S.members.filter(m => !m.erased_at).map(m => ({ sc: hit(m.name, m.position, teamName(m.team_id), m.role !== 'worker' ? tr('r_' + m.role) : ''), href: '#/radnik/' + m.id, av: m, t: m.name, sub: [m.position, m.team_id ? teamName(m.team_id) : '', m.role !== 'worker' ? tr('r_' + m.role) : '', m.active ? '' : tr('inactive')].filter(Boolean).join(' · ') })));
+  add('gs_teams', S.teams.map(x => ({ sc: hit(x.name), href: '#/tim/ekipe', icon: 'team', t: x.name, sub: trn('nPeople', S.members.filter(m => m.team_id === x.id && m.active).length) })), 4);
+  add('gs_templates', S.templates.map(x => ({ sc: hit(x.name, x.scope, x.template_tasks.map(z => z.title).join(' ')), href: '#/sabloni/' + x.id, icon: 'list', t: x.name, sub: trn('nTasks', x.template_tasks.length) })), 5);
+  const pages = [['', 'nav_overview', 'grid'], ['projekti', 'nav_projects', 'folder'], ['kalendar', 'nav_calendar', 'cal'], ['sabloni', 'nav_templates', 'list'], ['tim', 'nav_team', 'team'], ['historija', 'nav_history', 'hist'], ['postavke', 'settings', 'gear']];
+  add('gs_pages', pages.map(([k, l, i]) => ({ sc: hit(tr(l)), href: '#/' + k, icon: i, t: tr(l) })).concat([{ sc: hit(tr('newProject')), act: 'new-project', icon: 'plus', t: tr('newProject') }]), 4);
+  return out;
+}
+function gsBar() {
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform || '');
+  return `<button type="button" class="gsb" data-act="gs-open" aria-haspopup="dialog">${ic('search', 20, 2.2)}<span class="grow">${tr('gs_ph')}</span><kbd>${mac ? '⌘' : 'Ctrl'} K</kbd></button>`;
+}
+let gsSel = 0;
+function gsOpen(q = '') {
+  let box = document.getElementById('gs');
+  if (!box) { box = document.createElement('div'); box.id = 'gs'; document.body.appendChild(box); }
+  box.innerHTML = `<div class="gsbg" data-gs="close"></div><div class="gsp" role="dialog" aria-modal="true" aria-label="${esc(tr('gs_title'))}">
+    <div class="gsi">${ic('search', 22, 2.2)}<input id="gsq" type="search" autocomplete="off" spellcheck="false" placeholder="${esc(tr('gs_ph'))}" aria-controls="gsr" value="${esc(q)}"><button type="button" class="gsx" data-gs="close" aria-label="${esc(tr('close'))}">Esc</button></div>
+    <div id="gsr" class="gsr" role="listbox"></div></div>`;
+  box.hidden = false; document.documentElement.classList.add('gs-on');
+  const inp = box.querySelector('#gsq'); inp.focus(); inp.select(); gsRender(inp.value);
+}
+function gsClose() { const box = document.getElementById('gs'); if (box) { box.hidden = true; box.innerHTML = ''; } document.documentElement.classList.remove('gs-on'); }
+function gsRender(q) {
+  const r = document.getElementById('gsr'); if (!r) return;
+  const groups = gsFind(q); gsSel = 0; let i = 0;
+  if (!q.trim()) { r.innerHTML = `<div class="gse"><p>${esc(tr('gs_hint'))}</p><div class="gsch">${S.projects.filter(p => p.status !== 'completed').slice(0, 5).map(p => `<a href="#/projekti/${p.id}" data-gs="go">${ic('folder', 15, 2)} ${esc(p.name)}</a>`).join('')}</div></div>`; return; }
+  if (!groups.length) { r.innerHTML = `<div class="gse"><p>${esc(tr('gs_none', { q: q.trim() }))}</p></div>`; return; }
+  r.innerHTML = groups.map(({ g, l }) => `<div class="gsg"><h3>${esc(tr(g))}</h3>${l.map(x => `<a class="gsit" id="gsi${i}" data-i="${i++}" role="option" ${x.act ? `href="#" data-gs-act="${x.act}"` : `href="${x.href}"`} data-gs="go">
+      ${x.av ? AV(x.av, 32) : `<span class="gsic">${ic(x.icon, 17, 2)}</span>`}<span class="grow"><b>${gsMark(x.t, q)}</b>${x.sub ? `<span>${gsMark(x.sub, q)}</span>` : ''}</span>${x.right || ''}${ic('back', 16, 2)}</a>`).join('')}</div>`).join('');
+  gsMove(0);
+}
+// Highlight the matched words, accent-insensitive
+function gsMark(text, q) {
+  const toks = fold(q).split(/\s+/).filter(Boolean), f = fold(text); let html = '', i = 0;
+  const marks = new Array(text.length).fill(false);
+  toks.forEach(t => { let k = f.indexOf(t); while (k >= 0) { for (let j = k; j < k + t.length && j < marks.length; j++) marks[j] = true; k = f.indexOf(t, k + t.length); } });
+  if (f.length !== text.length) return esc(text);
+  while (i < text.length) { const m = marks[i]; let j = i; while (j < text.length && marks[j] === m) j++; html += m ? `<mark>${esc(text.slice(i, j))}</mark>` : esc(text.slice(i, j)); i = j; }
+  return html;
+}
+function gsMove(n) {
+  const items = [...document.querySelectorAll('#gsr .gsit')]; if (!items.length) return;
+  gsSel = (n + items.length) % items.length; items.forEach((el, k) => el.setAttribute('aria-selected', k === gsSel));
+  items[gsSel].scrollIntoView({ block: 'nearest' }); const inp = document.getElementById('gsq'); if (inp) inp.setAttribute('aria-activedescendant', items[gsSel].id);
+}
+document.addEventListener('input', e => { if (e.target.id === 'gsq') gsRender(e.target.value); });
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-gs]'); if (!el) return;
+  if (el.dataset.gs === 'close') { gsClose(); return; }
+  if (el.dataset.gs === 'go') { if (el.dataset.gsAct) { e.preventDefault(); gsClose(); const b = document.createElement('button'); b.dataset.act = el.dataset.gsAct; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); } else gsClose(); }
+});
+document.addEventListener('keydown', e => {
+  const open = document.documentElement.classList.contains('gs-on');
+  if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey) && S.me && isMgr()) { e.preventDefault(); open ? gsClose() : gsOpen(); return; }
+  if (!open && e.key === '/' && S.me && isMgr() && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !e.target.isContentEditable && !dlg.open) { e.preventDefault(); gsOpen(); return; }
+  if (!open) return;
+  if (e.key === 'Escape') { e.preventDefault(); gsClose(); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); gsMove(gsSel + 1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); gsMove(gsSel - 1); }
+  else if (e.key === 'Enter' && e.target.id === 'gsq') { const it = document.getElementById('gsi' + gsSel); if (it) { e.preventDefault(); it.click(); } }
+  else if (e.key === 'Tab') { const p = document.querySelector('.gsp'); const f = [...p.querySelectorAll('input,button,a[href]')]; if (f.length && e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (f.length && !e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } }
+});
+window.addEventListener('hashchange', () => { if (document.documentElement.classList.contains('gs-on')) gsClose(); });
 const newBtn = (cls = 'btn btn-p') => `<button class="${cls}" type="button" data-act="new-project">${ic('plus', 18, 2.2)} ${tr('newProject')}</button>`;
 const newIco = () => `<button class="ibtn dark" type="button" data-act="new-project" aria-label="${esc(tr('newProject'))}">${ic('plus', 20, 2.2)}</button>`;
 
@@ -2141,6 +2214,7 @@ document.addEventListener('click', async e => {
   try {
     switch (a) {
       case 'close': closeModal(); break;
+      case 'gs-open': gsOpen(); break;
       case 'hmore': histLoad(!!ui.hist.err && !ui.hist.rows.length); break;
       case 'hclear': ui.hist.f = { m: '', p: '', k: '', from: '', to: '' }; histLoad(true); break;
       case 'hcsv': el.disabled = true; try { await histCsv(); } finally { el.disabled = false; } break;
