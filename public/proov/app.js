@@ -38,6 +38,9 @@ let LANG = (() => {
   if (['hr', 'sr', 'sh', 'cn'].includes(n)) return 'bs';
   return D[n] ? n : 'bs';
 })();
+// Static marketing pages (/de/, /en/, ...) arrive pre-rendered in their own language; the app only brings them to life.
+const STATIC_PAGE = document.documentElement.hasAttribute('data-lp');
+if (STATIC_PAGE && D[document.documentElement.lang]) { LANG = document.documentElement.lang; try { localStorage.setItem('proov-lang', LANG); } catch (_) { /* ignore */ } }
 document.documentElement.lang = LANG;
 const loc = () => LANGS.find(l => l[0] === LANG)[2];
 const fill = (s, v) => String(s).replace(/\{(\w+)\}/g, (_, x) => (v && v[x] != null) ? v[x] : '');
@@ -1000,7 +1003,7 @@ function landing() {
     <p class="faqc rv">${tr('faq_contact', { email: `<a href="mailto:${esc(window.PROOV_PROVIDER.email)}?subject=Proov">${esc(window.PROOV_PROVIDER.email)}</a>` })}</p></section>
   <section class="cta2 rv"><div>${MARK(40, true)}<h2>${esc(L.end_h)}</h2><p>${esc(L.end_p)}</p></div><a class="btn btn-g btn-lg" href="#/start">${tr('registerCompany')}</a></section>
   </main>
-  <footer class="pub-foot"><span class="row" style="gap:8px">${MARK(18)}<span>Proov</span></span>${legalLinks()}${BYH()}</footer></div>`;
+  <footer class="pub-foot"><span class="row" style="gap:8px">${MARK(18)}<span>Proov</span></span>${legalLinks()}<nav class="legl" aria-label="${esc(tr('language'))}">${LANGS.map(([k, n]) => `<a href="/${k}/" hreflang="${k}">${n}</a>`).join('')}</nav>${BYH()}</footer></div>`;
 }
 
 /* ---------- landing: "one job, one visit" savings section ----------
@@ -2006,6 +2009,8 @@ function wTask(pid, tid) {
 
 /* ================= router ================= */
 function render() {
+  // On a static page every app route (sign-up, login, legal...) lives at the root.
+  if (STATIC_PAGE) { if (location.hash.replace(/^#\/?/, '')) location.href = '/' + location.hash; return; }
   dirty = false;
   const r = parts(), [a, b, c] = r, key = r.join('/');
   const changed = key !== ui.last;
@@ -2336,6 +2341,7 @@ document.addEventListener('focusin', e => {
 document.addEventListener('change', async e => {
   const el = e.target;
   if (el.dataset.act === 'lang') {
+    if (STATIC_PAGE) { const alt = document.querySelector(`link[rel="alternate"][hreflang="${el.value}"]`); location.href = alt ? alt.href : '/' + el.value + '/'; return; }
     LANG = el.value; localStorage.setItem('proov-lang', LANG); document.documentElement.lang = LANG;
     const y = window.scrollY; ui.last = null; render(); window.scrollTo(0, y); return;
   }
@@ -2530,6 +2536,7 @@ let movePending = false;
 // Keeps the app shell on the phone so it opens without signal (only on the app's own host).
 if (location.hostname === HOME_HOST && 'serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 (async () => {
+  if (STATIC_PAGE) { S.booting = false; runLanding(); return; }
   if (ON_OLD_HOST) {
     const r0 = parts();
     if (r0[0] === 'poziv' || LEGAL_ROUTES[r0[0]] || r0[0] === 'potvrda' || r0[0] === 'nova-lozinka') { location.replace('https://' + HOME_HOST + '/' + location.hash); return; }

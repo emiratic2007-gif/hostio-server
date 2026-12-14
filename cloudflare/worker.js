@@ -14,7 +14,7 @@ export default {
     // Old Proov address: still loads the app, which moves each user to proovsite.com
     // together with their session and any photos still waiting offline.
     if (url.hostname === "proov.hostio.ba") {
-      if (path === "/robots.txt" || path === "/sitemap.xml") return Response.redirect("https://proovsite.com" + path, 301);
+      if (path === "/robots.txt" || path === "/sitemap.xml" || /^\/(de|en|bs|fr|it)(\/|$)/.test(path)) return Response.redirect("https://proovsite.com" + path, 301);
       const res = await proov(request, env, url), r = new Response(res.body, res);
       r.headers.set("X-Robots-Tag", "noindex");   // the indexed copy is proovsite.com
       return r;
@@ -28,6 +28,8 @@ export default {
     }
     // hostio.ba/proov/ keeps serving the app: the app itself moves each user to proovsite.com
     // together with their session and any photos still waiting offline.
+    // The static Proov pages belong to proovsite.com.
+    if (path.startsWith("/proov/site/")) return Response.redirect("https://proovsite.com" + path.slice("/proov/site".length).replace(/index\.html$/, ""), 301);
     if (path.startsWith("/proov")) {
       const res = await env.ASSETS.fetch(request), r = new Response(res.body, res);
       r.headers.set("X-Robots-Tag", "noindex");   // the indexed copy is proovsite.com

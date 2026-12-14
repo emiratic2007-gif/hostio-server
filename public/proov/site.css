@@ -1,0 +1,31 @@
+/* Extra styles for the static SEO pages of proovsite.com (on top of app.css). */
+.kick{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--green-d);background:var(--green-t);border-radius:99px;padding:6px 12px;margin-bottom:18px}
+.crumbs{max-width:1240px;width:100%;margin:0 auto;padding:0 clamp(20px,5vw,56px);font-size:13px;color:var(--mut)}
+.crumbs ol{list-style:none;display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:0}
+.crumbs li+li::before{content:"›";margin-right:6px;color:var(--soft)}
+.crumbs a{color:var(--mut)}
+.kw .hero h1{font-size:clamp(34px,4.6vw,58px)}
+.kw .lead{max-width:44ch}
+.prose{max-width:760px}
+.prose p{font-size:17px;line-height:1.7;color:var(--ink2);margin:0 0 16px}
+.prose ul{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:10px}
+.prose li{position:relative;padding-left:28px;font-size:16.5px;line-height:1.55;color:var(--ink2)}
+.prose li::before{content:"";position:absolute;left:4px;top:.55em;width:12px;height:7px;border-left:2.5px solid var(--green);border-bottom:2.5px solid var(--green);transform:rotate(-45deg)}
+.stl{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:16px;counter-reset:st}
+.stl li{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:24px;counter-increment:st}
+.stl li::before{content:counter(st);display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--forest);color:#fff;font-weight:700;margin-bottom:14px}
+.stl h3{font-size:18px;letter-spacing:-.02em;margin:0 0 8px}
+.stl p{color:var(--ink2);line-height:1.6;margin:0}
+.solg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px}
+.solc{display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px;color:inherit;text-decoration:none;transition:border-color .2s,transform .2s}
+.solc:hover{border-color:var(--green);transform:translateY(-2px)}
+.solc b{font-size:17px;letter-spacing:-.02em}
+.solc span{color:var(--ink2);font-size:14.5px;line-height:1.5}
+.solc em{font-style:normal;font-weight:600;color:var(--green-d);font-size:14px;margin-top:auto}
+.footnav{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;font-size:13px}
+.footnav a,.pub-foot .legl a{color:var(--mut)}
+.pub-foot.wide{flex-wrap:wrap;justify-content:center;gap:14px 24px;text-align:center}
+.nf{max-width:640px;margin:0 auto;padding:60px 22px;text-align:center}
+.nf h1{font-size:clamp(30px,4vw,44px);letter-spacing:-.03em}
+.nf p{color:var(--ink2);margin:14px 0 24px}
+.nf .solg{text-align:left}
