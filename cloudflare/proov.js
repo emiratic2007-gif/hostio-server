@@ -33,7 +33,7 @@ function secure(res) {
 const LANG_PATH = /^\/(de|en|bs|fr|it)(\/.*)?$/;
 const html = res => { const r = secure(res); r.headers.set("Content-Type", "text/html; charset=utf-8"); r.headers.set("Cache-Control", "public, max-age=0, must-revalidate"); return r; };
 async function notFound(request, env, url) {
-  const res = await env.ASSETS.fetch(new Request(new URL("/proov/site/404.html", url), request));
+  const res = await env.ASSETS.fetch(new Request(new URL("/proov/site/404", url), request));
   return html(new Response(res.body, { status: 404, headers: res.headers }));
 }
 
@@ -42,7 +42,7 @@ export async function proov(request, env, url) {
   if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
   if (LANG_PATH.test(path)) {
     if (!path.endsWith("/")) return Response.redirect(url.origin + path + "/" + url.search, 301);
-    const res = await env.ASSETS.fetch(new Request(new URL("/proov/site" + path + "index.html", url), request));
+    const res = await env.ASSETS.fetch(new Request(new URL("/proov/site" + path, url), request));
     return res.ok ? html(res) : notFound(request, env, url);
   }
   // The build output is only reachable under its clean addresses.
