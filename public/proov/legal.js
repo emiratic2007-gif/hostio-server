@@ -16,7 +16,7 @@ window.PROOV_LEGAL = {
       "1.2. Politika se odnosi na:",
       "• vlasnike računa i članove uprave firmi koje koriste Proov;",
       "• radnike i podizvođače koje firma doda u Proov;",
-      "• posjetioce web stranice proov.hostio.ba.",
+      "• posjetioce web stranice proovsite.com.",
       "1.3. Politika se ne odnosi na obradu koju firma vrši izvan Proova, niti na web stranice i usluge trećih strana do kojih vode linkovi iz aplikacije.",
       "1.4. Podatke obrađujemo u skladu s Općom uredbom o zaštiti podataka EU 2016/679 (GDPR), UK GDPR i britanskim Zakonom o zaštiti podataka iz 2018., njemačkim Saveznim zakonom o zaštiti podataka (BDSG) i Zakonom o zaštiti podataka u telekomunikacijama i digitalnim uslugama (TDDDG) gdje se primjenjuju, te Zakonom o zaštiti ličnih podataka Bosne i Hercegovine (zajedno: Propisi o zaštiti podataka)."
      ]
@@ -24,7 +24,7 @@ window.PROOV_LEGAL = {
     [
      "2. Pojmovi",
      [
-      "• Proov: web aplikacija na proov.hostio.ba za planiranje terenskih radova, dokumentovanje radova fotografijama, evidenciju vremena na objektu i izradu izvještaja.",
+      "• Proov: web aplikacija na proovsite.com za planiranje terenskih radova, dokumentovanje radova fotografijama, evidenciju vremena na objektu i izradu izvještaja.",
       "• Hostio, „mi“, „nas“: pružalac Proova, naveden u tački 3.",
       "• Firma: pravno lice ili preduzetnik koji je registrovao račun u Proovu i koristi ga u svom poslovanju.",
       "• Radnik: osoba koju Firma doda u Proov, uključujući zaposlene i podizvođače.",
@@ -237,7 +237,7 @@ window.PROOV_LEGAL = {
     [
      "2. Pojmovi",
      [
-      "• Proov, Usluga: web aplikacija na proov.hostio.ba za planiranje terenskih radova, dokumentovanje radova fotografijama, evidenciju vremena na objektu i izradu izvještaja.",
+      "• Proov, Usluga: web aplikacija na proovsite.com za planiranje terenskih radova, dokumentovanje radova fotografijama, evidenciju vremena na objektu i izradu izvještaja.",
       "• Hostio, „mi“: pružalac Usluge, naveden u tački 21.",
       "• Firma, „Vi“: pravno lice ili preduzetnik koji je registrovao račun u Proovu.",
       "• Vlasnik računa: fizičko lice koje je registrovalo Firmu i upravlja računom.",
@@ -467,7 +467,7 @@ window.PROOV_LEGAL = {
       "1.2. This Policy applies to:",
       "• account owners and managers of companies that use Proov;",
       "• workers and subcontractors whom a company adds to Proov;",
-      "• visitors to the website proov.hostio.ba.",
+      "• visitors to the website proovsite.com.",
       "1.3. This Policy does not apply to processing that a company carries out outside Proov, or to third-party websites and services linked from the application.",
       "1.4. We process data in accordance with the EU General Data Protection Regulation 2016/679 (GDPR), the UK GDPR and the UK Data Protection Act 2018, the German Federal Data Protection Act (BDSG) and the Telecommunications Digital Services Data Protection Act (TDDDG) where they apply, and the Law on the Protection of Personal Data of Bosnia and Herzegovina (together: Data Protection Laws)."
      ]
@@ -475,7 +475,7 @@ window.PROOV_LEGAL = {
     [
      "2. Definitions",
      [
-      "• Proov: the web application at proov.hostio.ba for planning field work, documenting work with photos, recording time on site and producing reports.",
+      "• Proov: the web application at proovsite.com for planning field work, documenting work with photos, recording time on site and producing reports.",
       "• Hostio, “we”, “us”: the provider of Proov, named in section 3.",
       "• Company: a legal entity or sole trader that has registered an account in Proov and uses it in its business.",
       "• Worker: a person whom a Company adds to Proov, including employees and subcontractors.",
@@ -688,7 +688,7 @@ window.PROOV_LEGAL = {
     [
      "2. Definitions",
      [
-      "• Proov, the Service: the web application at proov.hostio.ba for planning field work, documenting work with photos, recording time on site and producing reports.",
+      "• Proov, the Service: the web application at proovsite.com for planning field work, documenting work with photos, recording time on site and producing reports.",
       "• Hostio, “we”: the provider of the Service, named in section 21.",
       "• Company, “you”: the legal entity or sole trader that registered the account in Proov.",
       "• Account owner: the natural person who registered the Company and manages the account.",
@@ -918,7 +918,7 @@ window.PROOV_LEGAL = {
       "1.2. Diese Erklärung gilt für:",
       "• Kontoinhaber und Führungskräfte von Firmen, die Proov nutzen;",
       "• Mitarbeiter und Subunternehmer, die eine Firma in Proov anlegt;",
-      "• Besucher der Website proov.hostio.ba.",
+      "• Besucher der Website proovsite.com.",
       "1.3. Sie gilt nicht für Verarbeitungen, die eine Firma außerhalb von Proov vornimmt, und nicht für Websites und Dienste Dritter, auf die die Anwendung verlinkt.",
       "1.4. Wir verarbeiten Daten nach der Datenschutz-Grundverordnung (EU) 2016/679 (DSGVO), der UK GDPR und dem britischen Data Protection Act 2018, dem Bundesdatenschutzgesetz (BDSG) und dem Telekommunikation-Digitale-Dienste-Datenschutz-Gesetz (TDDDG), soweit anwendbar, sowie dem Gesetz über den Schutz personenbezogener Daten von Bosnien und Herzegowina (zusammen: Datenschutzvorschriften)."
      ]
@@ -926,7 +926,7 @@ window.PROOV_LEGAL = {
     [
      "2. Begriffe",
      [
-      "• Proov: die Webanwendung unter proov.hostio.ba zur Planung von Außeneinsätzen, zur Fotodokumentation von Arbeiten, zur Erfassung der Zeit vor Ort und zur Erstellung von Berichten.",
+      "• Proov: die Webanwendung unter proovsite.com zur Planung von Außeneinsätzen, zur Fotodokumentation von Arbeiten, zur Erfassung der Zeit vor Ort und zur Erstellung von Berichten.",
       "• Hostio, „wir“, „uns“: der Anbieter von Proov, genannt in Abschnitt 3.",
       "• Firma: eine juristische Person oder ein Einzelunternehmer, die bzw. der ein Konto in Proov registriert hat und es geschäftlich nutzt.",
       "• Mitarbeiter: eine Person, die die Firma in Proov anlegt, einschließlich Beschäftigter und Subunternehmer.",
@@ -1139,7 +1139,7 @@ window.PROOV_LEGAL = {
     [
      "2. Begriffe",
      [
-      "• Proov, Dienst: die Webanwendung unter proov.hostio.ba zur Planung von Außeneinsätzen, zur Fotodokumentation, zur Erfassung der Zeit vor Ort und zur Erstellung von Berichten.",
+      "• Proov, Dienst: die Webanwendung unter proovsite.com zur Planung von Außeneinsätzen, zur Fotodokumentation, zur Erfassung der Zeit vor Ort und zur Erstellung von Berichten.",
       "• Hostio, „wir“: der Anbieter des Dienstes, genannt in Abschnitt 21.",
       "• Firma, „Sie“: die juristische Person oder der Einzelunternehmer, die bzw. der das Konto in Proov registriert hat.",
       "• Kontoinhaber: die natürliche Person, die die Firma registriert hat und das Konto verwaltet.",

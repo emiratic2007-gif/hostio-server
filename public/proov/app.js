@@ -23,9 +23,10 @@ const sb = window.supabase.createClient(CFG.url, CFG.key, {
   auth: { persistSession: true, autoRefreshToken: true, storageKey: 'proov-auth', storage: authStore, detectSessionInUrl: false }
 });
 const app = document.getElementById('app');
-const HOME_HOST = 'proov.hostio.ba';
-const ON_OLD_HOST = /^(www\.)?hostio\.ba$/.test(location.hostname);
-const BASE = /(^|\.)hostio\.ba$/.test(location.hostname) ? 'https://' + HOME_HOST + '/' : location.origin + '/proov/';
+const HOME_HOST = 'proovsite.com';
+// Old addresses: hostio.ba/proov/ and proov.hostio.ba. Both still load the app, which moves each user here.
+const ON_OLD_HOST = /(^|\.)hostio\.ba$/.test(location.hostname);
+const BASE = (ON_OLD_HOST || /(^|\.)proovsite\.com$/.test(location.hostname)) ? 'https://' + HOME_HOST + '/' : location.origin + '/proov/';
 const VERIFY_SINCE = Date.parse('2026-12-09T13:00:00Z'); // accounts created before this were set up without e-mail confirmation
 const D = window.PROOV_I18N;
 
@@ -2507,7 +2508,7 @@ setInterval(() => { if (S.queue.length) flushQueue(); }, 30000);
 setInterval(() => { app.querySelectorAll('[data-since]').forEach(el => { el.textContent = fDur((+el.dataset.base || 0) + Date.now() - new Date(el.dataset.since)); }); }, 20000);
 
 /* ================= boot ================= */
-/* Proov moved from hostio.ba/proov/ to proov.hostio.ba. The old address hands the session over once,
+/* Proov moved from hostio.ba/proov/ and proov.hostio.ba to proovsite.com. An old address hands the session over once,
    after any photos waiting offline have been sent, so nobody has to sign in again or loses work. */
 function moveHome(session) {
   const q = new URLSearchParams();
