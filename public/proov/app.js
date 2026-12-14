@@ -192,6 +192,20 @@ const assignLabel = p => { const ids = pmOf(p.id); if (!ids.length) return teamN
 const memProjects = m => S.projects.filter(p => pmOf(p.id).includes(m.id) || (p.team_id && p.team_id === m.team_id && !pmOf(p.id).length));
 const roleName = m => m.role === 'owner' ? tr('r_owner') : m.role === 'manager' ? tr('r_manager') : tr('worker');
 const tasksOf = pid => tasksBy[pid] || [];
+/* A project is made of sections, one per template added to it. Tasks keep their section. */
+const secsOf = pid => (S.sections || []).filter(x => x.project_id === pid).sort((a, b) => a.position - b.position);
+function groupTasks(pid, list) {
+  const by = {}; list.forEach(t => { const k = t.section_id || '_'; (by[k] = by[k] || []).push(t); });
+  const out = secsOf(pid).filter(x => by[x.id]).map(x => ({ s: x, ts: by[x.id] }));
+  if (by._) out.push({ s: null, ts: by._ });
+  return out;
+}
+const isMine = t => !!(S.me && t.assignee_id === S.me.id);
+const isOthers = t => !!(S.me && t.assignee_id && t.assignee_id !== S.me.id && !isMgr());
+const assignables = () => S.members.filter(m => m.active && !m.erased_at).sort((a, b) => (a.role === 'worker' ? 0 : 1) - (b.role === 'worker' ? 0 : 1) || a.name.localeCompare(b.name));
+function assignSel(attrs, cur, mixed, label) {
+  return `<label class="asel"><span class="vh">${esc(label)}</span>${ic('user', 15, 2)}<select ${attrs}>${mixed ? `<option value="__mixed" selected disabled>${esc(tr('mixedPeople'))}</option>` : ''}<option value="" ${!mixed && !cur ? 'selected' : ''}>${esc(tr('unassigned'))}</option>${assignables().map(m => `<option value="${m.id}" ${!mixed && cur === m.id ? 'selected' : ''}>${esc(m.name)}${m.team_id ? ' · ' + esc(teamName(m.team_id)) : ''}</option>`).join('')}</select></label>`;
+}
 const qItem = tid => S.queue.find(q => q.taskId === tid);
 const tStatus = t => (t.status !== 'done' && qItem(t.id)) ? 'pending' : t.status;
 function prog(p) {
@@ -221,6 +235,8 @@ function evText(e) {
     case 'approve': return tr('ev_approve', { who });
     case 'create': return e.project_id ? tr('ev_create_p', { who }) : tr('ev_create_o', { who });
     case 'extend': return m.due ? tr('ev_extend', { due: fDay(m.due) }) : e.text;
+    case 'tpl_add': return tr('ev_tplAdd', { who, name: m.name || '' });
+    case 'tpl_remove': return tr('ev_tplRemove', { who, name: m.name || '' });
     default: return e.text;
   }
 }
@@ -303,7 +319,7 @@ function saveSnap() {
   clearTimeout(snapT);
   snapT = setTimeout(() => {
     if (!S.me || !S.session || !S.loaded) return;
-    const d = { me: S.me, org: S.org, teams: S.teams, members: S.members, templates: S.templates, projects: S.projects, tasks: S.tasks, events: S.events, pm: S.pm, sessions: S.sessions.filter(x => !x.local) };
+    const d = { me: S.me, org: S.org, teams: S.teams, members: S.members, templates: S.templates, projects: S.projects, tasks: S.tasks, sections: S.sections, events: S.events, pm: S.pm, sessions: S.sessions.filter(x => !x.local) };
     DB.put({ id: 'snap', kind: 'snap', uid: S.session.user.id, at: Date.now(), d }).catch(() => {});
   }, 800);
 }
@@ -311,7 +327,7 @@ async function useSnap() {
   let v = null; try { v = await DB.get('snap'); } catch (_) { return false; }
   if (!v || !S.session || v.uid !== S.session.user.id) return false;
   const d = v.d;
-  Object.assign(S, { me: d.me, org: d.org, teams: d.teams || [], members: d.members || [], templates: d.templates || [], projects: d.projects || [], tasks: d.tasks || [], events: d.events || [], pm: d.pm || [], sessions: d.sessions || [], invites: {}, profiles: {}, snapAt: v.at, loaded: true });
+  Object.assign(S, { me: d.me, org: d.org, teams: d.teams || [], members: d.members || [], templates: d.templates || [], projects: d.projects || [], tasks: d.tasks || [], sections: d.sections || [], events: d.events || [], pm: d.pm || [], sessions: d.sessions || [], invites: {}, profiles: {}, snapAt: v.at, loaded: true });
   tasksBy = {}; S.tasks.forEach(t => { (tasksBy[t.project_id] = tasksBy[t.project_id] || []).push(t); });
   await loadQueue();
   return true;
@@ -446,7 +462,8 @@ async function loadAll() {
     isMgr() ? sb.from('member_invites').select('member_id, token').eq('org_id', o) : Promise.resolve({ data: [] }),
     sb.from('project_members').select('*').eq('org_id', o),
     isMgr() ? sb.from('member_profiles').select('*').eq('org_id', o) : Promise.resolve({ data: [] }),
-    sb.from('work_sessions').select('*').eq('org_id', o).order('started_at', { ascending: false }).limit(3000)
+    sb.from('work_sessions').select('*').eq('org_id', o).order('started_at', { ascending: false }).limit(3000),
+    sb.from('project_sections').select('*').eq('org_id', o).order('position')
   ]);
   const bad = r.find(x => x.error); if (bad) throw bad.error;
   S.org = r[0].data; S.teams = r[1].data; S.members = r[2].data;
@@ -454,6 +471,7 @@ async function loadAll() {
   S.projects = r[4].data; S.tasks = r[5].data; S.events = r[6].data;
   S.invites = Object.fromEntries((r[7].data || []).map(i => [i.member_id, i.token]));
   S.sessions = r[10].data || []; applyQueuedSessions();
+  S.sections = r[11].data || [];
   S.pm = r[8].data || []; S.profiles = Object.fromEntries((r[9].data || []).map(x => [x.member_id, x.data || {}]));
   S.me = S.members.find(m => m.id === S.me.id) || S.me;
   tasksBy = {}; S.tasks.forEach(t => { (tasksBy[t.project_id] = tasksBy[t.project_id] || []).push(t); });
@@ -472,7 +490,7 @@ function subscribe() {
   if (chan) sb.removeChannel(chan);
   const f = `org_id=eq.${S.me.org_id}`;
   chan = sb.channel('org-' + S.me.org_id);
-  ['projects', 'tasks', 'events', 'project_members', 'work_sessions'].forEach(t => chan.on('postgres_changes', { event: '*', schema: 'public', table: t, filter: f }, () => { clearTimeout(rtT); rtT = setTimeout(refresh, 350); }));
+  ['projects', 'tasks', 'events', 'project_members', 'work_sessions', 'project_sections'].forEach(t => chan.on('postgres_changes', { event: '*', schema: 'public', table: t, filter: f }, () => { clearTimeout(rtT); rtT = setTimeout(refresh, 350); }));
   chan.subscribe();
 }
 async function fn(body) {
@@ -1159,7 +1177,8 @@ function projectPage(id) {
     onsite = `<section class="card sec onsite"><div class="sech"><h2>${ic('clock', 19)} ${tr('onSiteH')}</h2><span class="ost">${tr('onSiteTotal', { d: '' })}<b ${openS.length ? `data-since="${openS[0].started_at}" data-base="${closed + openS.slice(1).reduce((a, x) => a + sessMs(x), 0)}"` : ''}>${fDur(closed + openS.reduce((a, x) => a + sessMs(x), 0))}</b></span></div>${rows.map(x => x.html).join('')}</section>`;
   } else if (['planned', 'in_progress', 'rework'].includes(p.status)) onsite = `<section class="card onsite none0">${ic('clock', 18)}<span class="sm mut">${tr('nobodyStarted')}</span></section>`;
   const intelPanel = ['review', 'in_progress', 'rework'].includes(p.status) && g.done ? `<section class="card intelp"><span class="ipi">${INTEL(30, 'idle')}</span><div class="grow"><div class="row" style="gap:10px;flex-wrap:wrap"><b>${tr('intelPanelH')}</b><span class="pill p-soon">${tr('intelSoon')}</span></div><p class="sm mut">${tr('intelPanelP')}</p></div></section>` : '';
-  const cards = ts.map((t, i) => {
+  const editable = isMgr() && ['planned', 'in_progress', 'rework'].includes(p.status);
+  const card = (t, i) => {
     const s = t.status;
     const opt = t.photo_required === false;
     const pic = t.photo_path ? `<button type="button" class="photo" data-act="zoom" data-t="${t.id}" aria-label="${esc(tr('enlarge'))}: ${esc(t.title)}">${img(t.photo_path)}</button>`
@@ -1170,21 +1189,31 @@ function projectPage(id) {
     return `<div class="card tc ${s === 'rejected' ? 'rj' : ''}">${pic}<div class="tcb"><div class="sb"><span class="nm">${i + 1}. ${esc(t.title)}</span><span class="pill ${lab[1]}">${tr(lab[0])}</span></div>
       ${t.done_at ? `<div class="xs mut">${t.done_by ? esc(memName(t.done_by)) + ', ' : ''}${fDT(t.done_at)}</div>` : ''}${s !== 'todo' ? gpsChip(p, t) : ''}
       ${s === 'rejected' && t.reject_reason ? `<div class="sm t-red">${esc(t.reject_reason)}</div>` : ''}
-      ${canRej && s === 'done' && ui.rejecting !== t.id ? `<button class="btn btn-o btn-s" type="button" data-act="rej" data-t="${t.id}">${tr('sendBack')}</button>` : ''}${form}</div></div>`;
+      ${canRej && s === 'done' && ui.rejecting !== t.id ? `<button class="btn btn-o btn-s" type="button" data-act="rej" data-t="${t.id}">${tr('sendBack')}</button>` : ''}${form}
+      ${isMgr() && p.status !== 'completed' ? `<div class="tca">${assignSel(`data-act="assign-task" data-p="${p.id}" data-t="${t.id}"`, t.assignee_id, false, tr('assignTask'))}${editable && s === 'todo' && !t.photo_path ? `<button class="ibtn sm" type="button" data-act="task-del" data-t="${t.id}" aria-label="${esc(tr('deleteTask'))}" title="${esc(tr('deleteTask'))}">${ic('trash', 16, 2)}</button>` : ''}</div>` : t.assignee_id ? `<div class="xs mut">${ic('user', 13, 2)} ${esc(memName(t.assignee_id))}</div>` : ''}</div></div>`;
+  };
+  const groups = groupTasks(p.id, ts);
+  const secHtml = groups.map(({ s: sec, ts: list }) => {
+    const dn = list.filter(t => t.status === 'done').length, ids = [...new Set(list.map(t => t.assignee_id || ''))];
+    const head = `<div class="psech"><div class="grow"><h2>${esc(sec ? sec.name : tr('otherTasks'))}</h2><span class="xs mut">${dn}/${list.length}</span></div>
+      ${isMgr() && p.status !== 'completed' && sec ? assignSel(`data-act="assign-sec" data-p="${p.id}" data-s="${sec.id}"`, ids[0] || '', ids.length > 1, tr('assignSection')) : ''}
+      ${editable && sec ? `<button class="ibtn sm" type="button" data-act="sec-del" data-s="${sec.id}" aria-label="${esc(tr('removeTemplate'))}" title="${esc(tr('removeTemplate'))}">${ic('trash', 17, 2)}</button>` : ''}</div>`;
+    return `<section class="psec">${head}<div class="tg2">${list.map(card).join('')}</div>${editable && sec ? `<button class="addt sm" type="button" data-act="task-add" data-s="${sec.id}">${ic('plus', 16, 2)} ${tr('addTask')}</button>` : ''}</section>`;
   }).join('');
-  const tplName = (S.templates.find(x => x.id === p.template_id) || {}).name || p.scope || '—';
+  const cards = secHtml + (editable ? `<button class="addsite addtpl" type="button" data-act="sec-add" data-p="${p.id}">${ic('list', 18)}<span>${tr('addTemplate')}</span>${ic('plus', 18, 2.2)}</button>` : '');
+  const tplName = secsOf(p.id).map(x => x.name).join(', ') || (S.templates.find(x => x.id === p.template_id) || {}).name || p.scope || '—';
   const body = `<a class="back" href="#/projekti">${ic('back', 16, 2.2)} ${tr('nav_projects')}</a>
     <section class="card sec ph">
       <div class="sb"><div class="meta"><span>${ic('team', 16)}${pmOf(p.id).length ? `<span class="avs">${pmOf(p.id).map(M).filter(Boolean).slice(0, 5).map(m => `<a href="#/radnik/${m.id}" title="${esc(m.name)}">${AV(m, 24)}</a>`).join('')}</span>` : ''}${esc(assignLabel(p))}</span>${p.address ? `<span>${ic('pin', 16)}${esc(p.address)}</span>` : ''}<span class="${isLate(p) ? 't-red b6' : ''}">${ic('clock', 16)}${tr('dueShort', { d: fDay(p.due_date) })}${isLate(p) ? ', ' + trn('lateN', lateDays(p)).toLowerCase() : ''}</span></div>${pill(p)}</div>
       <div class="segl big">${segs(p)}<span class="cnt">${g.done}/${g.total}</span></div>
-      <dl class="stamps">${st.map(([l, v]) => `<div><dt>${l}</dt><dd>${v ? fDT(v) : '—'}</dd></div>`).join('')}<div><dt>${tr('template')}</dt><dd>${esc(tplName)}</dd></div></dl>
+      <dl class="stamps">${st.map(([l, v]) => `<div><dt>${l}</dt><dd>${v ? fDT(v) : '—'}</dd></div>`).join('')}<div><dt>${secsOf(p.id).length > 1 ? tr('nav_templates') : tr('template')}</dt><dd>${esc(tplName)}</dd></div></dl>
     </section>
     ${banner}
     ${onsite}
     ${site}
     ${intelPanel}
     ${p.status !== 'completed' ? `<div class="only-m acts">${actions.replace(/btn btn-q/, 'btn btn-o')}</div>` : `<div class="only-m">${actions.replace('class="btn btn-g"', 'class="btn btn-g btn-w"')}</div>`}
-    <div class="tg2">${cards}</div>`;
+    ${cards}`;
   return shell({ active: 'projekti', title: p.name, sub: esc(p.scope || ''), body, actions });
 }
 const detList = (det, x = v => v) => `<dl class="dets">${[...det].sort((a, b) => (b.b ? 1 : 0) - (a.b ? 1 : 0)).map(d => `<div class="${d.b ? 'imp' : ''}"><dt>${d.b ? ic('star', 13, 2.4) : ''}<span class="tx">${esc(x(d.l) || '')}</span></dt><dd class="tx">${linkify(x(d.v))}</dd></div>`).join('')}</dl>`;
@@ -1196,7 +1225,7 @@ function projectForm(p) {
     <div class="pf2"><div class="stack">
     <div class="fld"><label for="pn">${tr('name')}</label><input id="pn" maxlength="200" name="name" required value="${edit ? esc(p.name) : ''}" placeholder="${esc(tr('projNamePh'))}"></div>
     <div class="fld"><label for="pa">${tr('address')}</label><div class="addr"><input id="pa" maxlength="300" name="address" value="${edit ? esc(p.address || '') : ''}" autocomplete="street-address"><button type="button" class="btn btn-o" data-act="pf-geocode" title="${esc(tr('findOnMap'))}" aria-label="${esc(tr('findOnMap'))}">${ic('search', 18, 2)}</button></div></div>
-    ${edit ? '' : `<div class="fld"><label for="pt">${tr('template')}</label><select id="pt" name="template">${S.templates.map(x => `<option value="${x.id}">${esc(x.name)} (${x.template_tasks.length})</option>`).join('')}</select></div>`}
+    ${edit ? '' : `<fieldset class="fld tplms-f"><legend class="lbl2">${tr('templatesPick')}</legend><p class="xs mut">${tr('templatesHint')}</p><div class="tplms">${S.templates.map((x, i) => `<label class="tpc sm2"><input type="checkbox" name="tpl" value="${x.id}" ${i === 0 ? 'checked' : ''}><span class="grow"><b>${esc(x.name)}</b><span class="xs mut">${esc(trn('nTasks', x.template_tasks.length))}</span></span></label>`).join('')}</div></fieldset>`}
     <div class="fld"><span class="lbl2">${tr('whoWorks')}</span>
       <div class="segc" role="group"><button type="button" data-act="pf-mode" data-v="team" aria-pressed="${ui.pf.mode === 'team'}">${ic('team', 17)} ${tr('assignTeam')}</button><button type="button" data-act="pf-mode" data-v="people" aria-pressed="${ui.pf.mode === 'people'}">${ic('user', 17)} ${tr('assignPeople')}</button></div>
       <div class="pf-team" ${ui.pf.mode === 'team' ? '' : 'hidden'}><select id="pe" name="team" aria-label="${esc(tr('col_team'))}"><option value="">${tr('noTeam')}</option>${S.teams.map(x => `<option value="${x.id}" ${edit && p.team_id === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
@@ -1535,7 +1564,8 @@ function reportPage(id) {
     ${(() => { const ses = S.sessions.filter(x => x.project_id === p.id); if (!ses.length) return ''; const by = {}; ses.forEach(x => { (by[x.member_id] = by[x.member_id] || []).push(x); }); const tot = ses.reduce((a, x) => a + sessMs(x), 0);
       return `<h2>${tr('onSiteH')}</h2><table class="ri rtime"><tr><th>${tr('col_worker')}</th><th>${tr('col_first')}</th><th>${tr('col_last')}</th><th>${tr('col_total')}</th></tr>${Object.entries(by).map(([mid, l]) => { const a = [...l].sort((x, y) => x.started_at.localeCompare(y.started_at)); const e = l.filter(x => x.ended_at).sort((x, y) => y.ended_at.localeCompare(x.ended_at))[0]; return `<tr><td>${esc(memName(mid))}</td><td>${fFull(a[0].started_at)}</td><td>${e ? fFull(e.ended_at) : '—'}</td><td><b>${fDur(l.reduce((s, x) => s + sessMs(x), 0))}</b></td></tr>`; }).join('')}<tr class="tot"><td colspan="3">${tr('onSiteTotal', { d: '' })}</td><td><b>${fDur(tot)}</b></td></tr></table>`; })()}
     <h2>${tr('tasksProof', { d: g.done, t: g.total })}</h2>
-    <div class="rt">${ts.map((t, i) => `<figure>${t.photo_path && t.status === 'done' ? (photoUrl(t.photo_path) ? `<img src="${esc(photoUrl(t.photo_path))}" alt="${esc(t.title)}">` : '<div class="photo"><span class="shimmer"></span></div>') : `<div class="photo none ${t.status === 'done' ? 'np yes' : ''}">${t.status === 'rejected' ? tr('inRework') : t.status === 'done' ? tr('confirmedNoPhoto') : tr('noPhoto')}</div>`}<figcaption><b>${i + 1}. ${esc(t.title)}</b><span>${t.done_at && t.status === 'done' ? fFull(t.done_at) : '—'}${t.done_by ? ', ' + esc(memName(t.done_by)) : ''}</span>${t.status === 'done' && gpsInfo(p, t) ? `<span class="rg ${gpsInfo(p, t).cls}">${ic('pin', 12, 2)} ${esc(gpsInfo(p, t).text)}${t.photo_lat != null ? ` (${t.photo_lat.toFixed(5)}, ${t.photo_lng.toFixed(5)})` : ''}</span>` : ''}</figcaption></figure>`).join('')}</div>
+    ${(() => { const fig = (t, i) => `<figure>${t.photo_path && t.status === 'done' ? (photoUrl(t.photo_path) ? `<img src="${esc(photoUrl(t.photo_path))}" alt="${esc(t.title)}">` : '<div class="photo"><span class="shimmer"></span></div>') : `<div class="photo none ${t.status === 'done' ? 'np yes' : ''}">${t.status === 'rejected' ? tr('inRework') : t.status === 'done' ? tr('confirmedNoPhoto') : tr('noPhoto')}</div>`}<figcaption><b>${i + 1}. ${esc(t.title)}</b><span>${t.done_at && t.status === 'done' ? fFull(t.done_at) : '—'}${t.done_by ? ', ' + esc(memName(t.done_by)) : ''}</span>${t.status === 'done' && gpsInfo(p, t) ? `<span class="rg ${gpsInfo(p, t).cls}">${ic('pin', 12, 2)} ${esc(gpsInfo(p, t).text)}${t.photo_lat != null ? ` (${t.photo_lat.toFixed(5)}, ${t.photo_lng.toFixed(5)})` : ''}</span>` : ''}</figcaption></figure>`; const gs = groupTasks(p.id, ts); let i = 0;
+      return gs.length > 1 || (gs[0] && gs[0].s && secsOf(p.id).length > 1) ? gs.map(({ s: sec, ts: l }) => `<h3 class="rsec">${esc(sec ? sec.name : tr('otherTasks'))} <span>${l.filter(t => t.status === 'done').length}/${l.length}</span></h3><div class="rt">${l.map(t => fig(t, i++)).join('')}</div>`).join('') : `<div class="rt">${ts.map(fig).join('')}</div>`; })()}
     <div class="sign"><div><span></span>${tr('contractor')}</div><div><span></span>${tr('investor')}</div></div>
     <div class="rf"><span class="row" style="gap:8px">${MARK(18)}<span>${tr('reportFoot')}</span></span>${BYH()}</div>
   </article></div>`;
@@ -1554,12 +1584,15 @@ function wHome() {
 }
 function wTaskRow(p, t, locked) {
   const s = tStatus(t), href = `#/z/${p.id}/${t.id}`, x = v => xt(p.id, v);
+  // A task assigned to someone else is shown, but only that person can do it.
+  const other = isOthers(t), tag = other ? `<div class="xs mut wasg">${ic('user', 13, 2)} ${esc(tr('assignedTo', { n: memName(t.assignee_id) }))}</div>` : isMine(t) ? `<div class="xs wmine">${ic('user', 13, 2)} ${tr('yourTask')}</div>` : '';
+  if (other) locked = true;
   const opt = t.photo_required === false;
   const okBtn = `<button class="btn btn-g ${s === 'rejected' ? 'btn-lg' : ''}" type="button" data-act="wconfirm" data-p="${p.id}" data-t="${t.id}">${ic('check', 18, 2.6)} ${s === 'rejected' ? tr('markDone') : tr('done')}</button>`;
-  if (s === 'rejected') return `<div class="card task rj"><div class="sb"><span class="nm tx">${esc(x(t.title))}</span><span class="pill p-rew">${tr('tl_rework')}</span></div>${t.reject_reason ? `<div class="sm t-red tx">${esc(x(t.reject_reason))}</div>` : ''}${locked ? '' : opt ? okBtn : `<a class="btn btn-r btn-lg" href="${href}">${ic('cam', 20, 2)} ${tr('reshoot')}</a>`}</div>`;
-  if (s === 'done' || s === 'pending') { const path = s === 'pending' ? qItem(t.id).path : t.photo_path; return `<a class="card task" href="${href}">${path ? `<span class="th">${img(path, '', 'th')}</span>` : `<span class="th thc">${ic('check', 22, 2.6)}</span>`}<div class="grow"><div class="nm tx">${esc(x(t.title))}</div><div class="xs mut">${s === 'pending' ? (isFailed(qItem(t.id)) ? tr('notSentShort') : tr('waitSignal')) : fDT(t.done_at) + (path ? '' : ', ' + tr('confirmed').toLowerCase())}</div></div>${s === 'pending' ? `<span class="okw" role="img" aria-label="${esc(tr('waitSignal'))}">${ic('nosig', 16, 2)}</span>` : `<span class="ok ${fresh(t.done_at) ? 'pop' : ''}" role="img" aria-label="${esc(tr('st_done'))}">${ic('check', 16, 3)}</span>`}</a>`; }
-  if (opt) return `<div class="card task"><a class="grow tl" href="${href}"><div class="nm tx">${esc(x(t.title))}</div><div class="xs mut np">${ic('camoff', 14)} ${tr('noPhotoNeeded')}</div></a>${locked ? '' : okBtn}</div>`;
-  return `<div class="card task"><div class="grow"><div class="nm tx">${esc(x(t.title))}</div></div>${locked ? '' : `<a class="btn btn-p" href="${href}">${ic('cam', 18, 2)} ${tr('shoot')}</a>`}</div>`;
+  if (s === 'rejected') return `<div class="card task rj"><div class="sb"><span class="nm tx">${esc(x(t.title))}</span><span class="pill p-rew">${tr('tl_rework')}</span></div>${tag}${t.reject_reason ? `<div class="sm t-red tx">${esc(x(t.reject_reason))}</div>` : ''}${locked ? '' : opt ? okBtn : `<a class="btn btn-r btn-lg" href="${href}">${ic('cam', 20, 2)} ${tr('reshoot')}</a>`}</div>`;
+  if (s === 'done' || s === 'pending') { const path = s === 'pending' ? qItem(t.id).path : t.photo_path; return `<a class="card task" href="${href}">${path ? `<span class="th">${img(path, '', 'th')}</span>` : `<span class="th thc">${ic('check', 22, 2.6)}</span>`}<div class="grow"><div class="nm tx">${esc(x(t.title))}</div>${tag}<div class="xs mut">${s === 'pending' ? (isFailed(qItem(t.id)) ? tr('notSentShort') : tr('waitSignal')) : fDT(t.done_at) + (path ? '' : ', ' + tr('confirmed').toLowerCase())}</div></div>${s === 'pending' ? `<span class="okw" role="img" aria-label="${esc(tr('waitSignal'))}">${ic('nosig', 16, 2)}</span>` : `<span class="ok ${fresh(t.done_at) ? 'pop' : ''}" role="img" aria-label="${esc(tr('st_done'))}">${ic('check', 16, 3)}</span>`}</a>`; }
+  if (opt) return `<div class="card task ${other ? 'oth' : ''}"><a class="grow tl" href="${href}"><div class="nm tx">${esc(x(t.title))}</div>${tag}<div class="xs mut np">${ic('camoff', 14)} ${tr('noPhotoNeeded')}</div></a>${locked ? '' : okBtn}</div>`;
+  return `<div class="card task ${other ? 'oth' : ''}"><div class="grow"><div class="nm tx">${esc(x(t.title))}</div>${tag}</div>${locked ? '' : `<a class="btn btn-p" href="${href}">${ic('cam', 18, 2)} ${tr('shoot')}</a>`}</div>`;
 }
 function wProject(id) {
   const p = P(id);
@@ -1567,7 +1600,12 @@ function wProject(id) {
   const g = prog(p), pct = g.total ? Math.round(g.done / g.total * 100) : 0, locked = p.status === 'review' || p.status === 'completed';
   const ms = mySess(p.id), noStart = !locked && !ms;
   const f = ui.filter, ord = { rejected: 0, todo: 1, pending: 2, done: 3 };
-  const shown = tasksOf(p.id).filter(t => { const s = tStatus(t); return f === 'all' || (f === 'todo' && (s === 'todo' || s === 'pending')) || f === s; }).sort((a, b) => ord[tStatus(a)] - ord[tStatus(b)] || a.position - b.position);
+  const mineN = tasksOf(p.id).filter(isMine).length;
+  const shown = tasksOf(p.id).filter(t => { const s = tStatus(t); return f === 'all' || (f === 'mine' && isMine(t)) || (f === 'todo' && (s === 'todo' || s === 'pending')) || f === s; }).sort((a, b) => ord[tStatus(a)] - ord[tStatus(b)] || a.position - b.position);
+  const grouped = f === 'all' || f === 'mine' ? groupTasks(p.id, shown.slice().sort((a, b) => a.position - b.position)) : null;
+  const rows = grouped && (grouped.length > 1 || (grouped[0] && grouped[0].s && secsOf(p.id).length > 1))
+    ? grouped.map(({ s: sec, ts }) => `<h3 class="wsech"><span class="tx">${esc(sec ? xt(p.id, sec.name) : tr('otherTasks'))}</span><span class="xs mut">${ts.filter(t => tStatus(t) === 'done').length}/${ts.length}</span></h3>${ts.map(t => wTaskRow(p, t, locked || noStart)).join('')}`).join('')
+    : shown.map(t => wTaskRow(p, t, locked || noStart)).join('');
   const chip = (k, l, c, cls = '') => `<button type="button" class="chip ${cls}" data-act="filter" data-f="${k}" aria-pressed="${f === k}">${tr(l)} ${c}</button>`;
   const missing = g.todo + g.rej;
   let foot;
@@ -1591,15 +1629,15 @@ function wProject(id) {
       <div><div class="sb sm"><span>${tr('withPhoto', { d: g.done, t: g.total })}</span><span class="pct">${pct}%</span></div><div style="display:flex;margin-top:8px">${segs(p)}</div></div></header>
     <div class="wb ${fx}">${offBanner()}${impCard}${siteCard}${info}
       <h2 class="wsec">${tr('tasks')}</h2>
-      <div class="chips wch">${chip('all', 'f_all', g.total)}${chip('todo', 'f_todo', g.todo + g.pend)}${g.rej ? chip('rejected', 'tl_rework', g.rej, 'cr') : ''}${chip('done', 'f_done', g.done)}</div>
-      ${shown.map(t => wTaskRow(p, t, locked || noStart)).join('') || `<p class="mut sm" style="text-align:center;padding:20px">${tr('nothingHere')}</p>`}</div>
+      <div class="chips wch">${chip('all', 'f_all', g.total)}${mineN ? chip('mine', 'f_mine', mineN) : ''}${chip('todo', 'f_todo', g.todo + g.pend)}${g.rej ? chip('rejected', 'tl_rework', g.rej, 'cr') : ''}${chip('done', 'f_done', g.done)}</div>
+      ${rows || `<p class="mut sm" style="text-align:center;padding:20px">${tr('nothingHere')}</p>`}</div>
     <footer class="wf">${foot}</footer></div>`;
 }
 function wTask(pid, tid) {
   const p = P(pid), t = tasksOf(pid).find(x => x.id === tid);
   if (!p || !t) return `<div class="ws"><div class="wb"><div class="card empty"><h3>${tr('taskNA')}</h3><a class="btn btn-o" href="#/">${tr('back')}</a></div></div></div>`;
   const i = tasksOf(pid).indexOf(t) + 1, n = tasksOf(pid).length, d = ui.draft && ui.draft.tid === tid ? ui.draft : null;
-  const locked = p.status === 'review' || p.status === 'completed', s = tStatus(t), noStart = !locked && !mySess(pid);
+  const other = isOthers(t), locked = p.status === 'review' || p.status === 'completed' || other, s = tStatus(t), noStart = !locked && !mySess(pid);
   ensureTr(pid);
   const x = v => xt(pid, v), fx = [ui.trFlash === pid ? 'txa' : '', ui.trBusy === pid ? 'txbusy' : ''].join(' ');
   const opt = t.photo_required === false;
@@ -1616,7 +1654,8 @@ function wTask(pid, tid) {
   else if (opt) shot = (s === 'done' || s === 'pending') ? `<div class="nps yes">${ic('check', 34, 2.6)}<b>${tr('confirmed')}</b><span>${s === 'pending' ? (isFailed(qItem(t.id)) ? tr('notSentShort') : tr('waitSignal')) : fDT(t.done_at)}</span></div>` : `<div class="nps">${ic('camoff', 30, 1.8)}<b>${tr('noPhotoNeeded')}</b><span>${tr('photoReqOff')}</span></div>`;
   else shot = `<label class="shot" for="cam"><svg class="vf" viewBox="0 0 100 100" aria-hidden="true"><path d="M12 28V12h16M72 12h16v16M88 72v16H72M28 88H12V72" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>${ic('cam', 40, 1.6)}<span>${tr('tapToShoot')}</span></label>`;
   let foot;
-  if (locked) foot = `<div class="banner b-blue">${ic('lock', 18, 2)}<span>${tr('lockedNote')}</span></div>`;
+  if (other) foot = `<div class="banner b-blue">${ic('user', 18, 2)}<span>${esc(tr('assignedTo', { n: memName(t.assignee_id) }))}. ${esc(dict('err').not_yours)}</span></div>`;
+  else if (locked) foot = `<div class="banner b-blue">${ic('lock', 18, 2)}<span>${tr('lockedNote')}</span></div>`;
   else if (noStart) foot = `<button class="btn btn-g btn-lg btn-w" type="button" data-act="wstart" data-p="${pid}">${ic('play', 20, 2.4)} ${tr('startWork')}</button><div class="xs mut">${tr('needStart')}</div>`;
   else if (d) foot = `<div class="frow"><label class="btn btn-o btn-lg" for="cam">${ic('cam', 18, 2)} ${tr('again')}</label><button class="btn btn-g btn-lg grow" type="button" data-act="confirm" data-p="${pid}" data-t="${tid}">${ic('check', 20, 2.6)} ${tr('confirm')}</button></div>`;
   else if (curPath && s !== 'rejected') foot = `<label class="btn btn-o btn-lg btn-w" for="cam">${ic('cam', 18, 2)} ${tr('replacePhoto')}</label>`;
@@ -1807,8 +1846,8 @@ async function saveWizard(form) {
     if (!w.industry) throw U('e_industry');
     const owner = (S.session.user.user_metadata && S.session.user.user_metadata.name) || w.name || 'Owner';
     await rpc('create_organization', { p_name: w.org, p_industry: w.industry, p_city: w.city, p_owner_name: owner });
-    w.step = 3; location.hash = '#/start';
-    await loadMembership(); return;
+    // Load the new company first, so step 3 never runs before the membership exists.
+    await loadMembership(); w.step = 3; location.hash = '#/start'; return;
   }
   if (w.step === 3) {
     const rows = w.teams.map(t => ({ org_id: S.me.org_id, name: String(t.name || '').trim(), kind: t.sub ? 'subcontractor' : 'internal' })).filter(t => t.name);
@@ -1871,6 +1910,31 @@ document.addEventListener('click', async e => {
       case 'lic-del': ui.mp.data.lic.splice(+el.dataset.i, 1); dlg.querySelector('#mlic').innerHTML = licRows(); break;
       case 'logo-del': await rpc('set_org_logo', { p_org: S.me.org_id, p_path: null }); await refresh(); toast(tr('saved')); break;
       case 'del-project': modal(`<div class="dlg"><h2>${tr('delProjectQ')}</h2><p class="mut">${tr('delProjectP')}</p><div class="acts"><button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-r" type="button" data-act="del-project-yes" data-p="${el.dataset.p}">${tr('delete')}</button></div></div>`); break;
+      case 'sec-add': {
+        const have = new Set(secsOf(el.dataset.p).map(x => x.template_id));
+        modal(`<form class="dlg" data-form="addtpl" data-p="${el.dataset.p}" novalidate><h2>${tr('addTemplate')}</h2><p class="sub mut">${tr('addTemplateP')}</p>
+          <div class="tplms">${S.templates.map((x, i) => `<label class="tpc sm2"><input type="radio" name="tpl" value="${x.id}" ${i === 0 ? 'checked' : ''}><span class="grow"><b>${esc(x.name)}</b><span class="xs mut">${esc(trn('nTasks', x.template_tasks.length))}${have.has(x.id) ? ' · ' + esc(tr('alreadyOnProject')) : ''}</span></span></label>`).join('')}</div>
+          <div class="err" role="alert"></div><div class="acts"><button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-p" type="submit">${tr('addTemplate')}</button></div></form>`);
+        break;
+      }
+      case 'sec-del': {
+        const sec = (S.sections || []).find(x => x.id === el.dataset.s); if (!sec) break;
+        modal(`<div class="dlg"><h2>${tr('removeTplQ', { n: esc(sec.name) })}</h2><p class="mut">${tr('removeTplP')}</p><div class="acts"><button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-r" type="button" data-act="sec-del-yes" data-s="${sec.id}">${tr('removeTemplate')}</button></div></div>`);
+        break;
+      }
+      case 'sec-del-yes': { el.disabled = true; const kept = await rpc('remove_project_section', { p_section: el.dataset.s }); closeModal(); await refresh(); toast(kept ? tr('tplRemovedKept') : tr('tplRemoved')); break; }
+      case 'task-add':
+        modal(`<form class="dlg" data-form="addtask" data-s="${el.dataset.s}" novalidate><h2>${tr('addTask')}</h2>
+          <div class="fld"><label for="at_t">${tr('taskTitle')}</label><input id="at_t" name="title" maxlength="200" required></div>
+          <label class="tg"><input type="checkbox" name="photo" checked> <span>${tr('photoRequired')}</span></label>
+          <div class="err" role="alert"></div><div class="acts"><button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-p" type="submit">${tr('addTask')}</button></div></form>`);
+        break;
+      case 'task-del': {
+        const t = S.tasks.find(x => x.id === el.dataset.t); if (!t) break;
+        modal(`<div class="dlg"><h2>${tr('deleteTaskQ', { n: esc(t.title) })}</h2><p class="mut">${tr('deleteTaskP')}</p><div class="acts"><button class="btn btn-q" type="button" data-act="close">${tr('cancel')}</button><button class="btn btn-r" type="button" data-act="task-del-yes" data-t="${t.id}">${tr('deleteTask')}</button></div></div>`);
+        break;
+      }
+      case 'task-del-yes': { el.disabled = true; await rpc('delete_project_task', { p_task: el.dataset.t }); closeModal(); await refresh(); toast(tr('taskDeleted')); break; }
       case 'del-project-yes': { el.disabled = true; await acct({ action: 'delete_project', project_id: el.dataset.p }); closeModal(); await refresh(); go('#/projekti'); toast(tr('projectDeleted')); break; }
       case 'ack-privacy': { el.disabled = true; await rpc('ack_privacy', { p_org: S.me.org_id }); const at = new Date().toISOString(); S.me.privacy_ack_at = at; const mm = S.members.find(x => x.id === S.me.id); if (mm) mm.privacy_ack_at = at; ui.last = null; render(); break; }
       case 'accept-terms': { el.disabled = true; const { data, error } = await sb.auth.updateUser({ data: { terms_version: '2026-12-09', terms_accepted_at: new Date().toISOString() } }); if (error) throw error; if (data && data.user && S.session) S.session.user = data.user; render(); toast(tr('saved')); break; }
@@ -1934,6 +1998,14 @@ document.addEventListener('change', async e => {
   }
   if (el.dataset.act === 'pf-person') { const id = el.value, a = ui.pf.people; if (el.checked) { if (!a.includes(id)) a.push(id); } else a.splice(a.indexOf(id), 1); const n = dlg.querySelector('#ppn'); if (n) n.textContent = tr('pickedN', { n: a.length }); return; }
   if (el.dataset.act === 'pteam') { ui.pteam = el.value; render(); return; }
+  if (el.dataset.act === 'assign-task' || el.dataset.act === 'assign-sec') {
+    if (el.value === '__mixed') return;
+    const ids = el.dataset.act === 'assign-task' ? [el.dataset.t] : S.tasks.filter(t => t.section_id === el.dataset.s).map(t => t.id);
+    el.disabled = true;
+    try { await rpc('assign_tasks', { p_project: el.dataset.p, p_tasks: ids, p_member: el.value || null }); await refresh(); toast(el.value ? tr('assignedOk', { n: memName(el.value) }) : tr('unassignedOk')); }
+    catch (err) { toast(errMsg(err)); el.disabled = false; }
+    return;
+  }
   if (el.dataset.act === 'avatar' && el.files && el.files[0]) {
     const m = M(el.dataset.m);
     try { const blob = await resizeImg(el.files[0], 400, 'image/jpeg', true); const path = `${m.org_id}/avatars/${m.id}/${Date.now()}.jpg`; await uploadMedia(path, blob, 'image/jpeg'); await rpc('set_member_avatar', { p_member: m.id, p_path: path }); await refresh(); toast(tr('photoUpdated')); }
@@ -1994,7 +2066,8 @@ document.addEventListener('submit', async e => {
       if (ui.pf.mode === 'people' && !ui.pf.people.length) throw U('e_people');
       const team = ui.pf.mode === 'team' ? (v('team') || null) : null, people = ui.pf.mode === 'people' ? ui.pf.people : [];
       if (k === 'new-project') {
-        const id = await rpc('create_project', { p_org: S.me.org_id, p_name: v('name'), p_address: v('address'), p_team: team, p_template: v('template'), p_start: v('start'), p_due: v('due') });
+        const tpls = fd.getAll('tpl'); if (!tpls.length) throw U('e_templates');
+        const id = await rpc('create_project_multi', { p_org: S.me.org_id, p_name: v('name'), p_address: v('address'), p_team: team, p_templates: tpls, p_start: v('start'), p_due: v('due') });
         if (people.length) await rpc('set_project_people', { p_id: id, p_members: people });
         await rpc('set_project_site', { p_id: id, p_lat: ui.pf.lat, p_lng: ui.pf.lng, p_details: ui.pf.details.filter(d => d.v.trim()) });
         closeModal(); await refresh(); go('#/projekti/' + id); toast(tr('projectCreated'));
@@ -2007,6 +2080,14 @@ document.addEventListener('submit', async e => {
       return;
     }
     if (k === 'reject') { const reason = v('reason'); if (!reason) throw new Error('reason_required'); await rpc('reject_task', { p_task: f.dataset.t, p_reason: reason }); ui.rejecting = null; await refresh(); toast(tr('sentBackToast')); return; }
+    if (k === 'addtpl') {
+      const t = fd.get('tpl'); if (!t) throw U('e_templates');
+      await rpc('add_project_template', { p_project: f.dataset.p, p_template: t }); closeModal(); await refresh(); toast(tr('tplAdded')); return;
+    }
+    if (k === 'addtask') {
+      if (!v('title')) throw U('e_taskTitle');
+      await rpc('add_project_task', { p_section: f.dataset.s, p_title: v('title'), p_photo: fd.get('photo') === 'on' }); closeModal(); await refresh(); toast(tr('taskAdded')); return;
+    }
     if (k === 'tpl') {
       const T = ui.tpl;
       app.querySelectorAll('.clin').forEach(inp => { const v = inp.value.trim(); if (v) { T.tasks[+inp.dataset.cl].cl.push(v); inp.value = ''; } });
