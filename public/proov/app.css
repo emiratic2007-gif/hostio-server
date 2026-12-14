@@ -1543,3 +1543,19 @@ html.touch .rail .logo{min-width:40px;justify-content:center}
 .rsec span{font-weight:500;color:#6b7068;font-size:12px}
 @media (max-width:640px){.psech .asel{order:3;width:100%}.psech .asel select{max-width:none;width:100%}}
 @media (max-width:640px){.tca .asel{padding:0 0 0 4px}.tca .asel svg{display:none}.tca .asel select{font-size:12.5px;padding:6px 2px}.tca{gap:4px}.tca .ibtn.sm{width:34px;height:34px}}
+/* v24: task order */
+.tko{display:flex;align-items:center;gap:8px;margin-top:10px;padding:0 6px 0 12px;min-height:40px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink2)}
+.tko select{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:14px;font-weight:600;color:var(--ink);padding:8px 2px;cursor:pointer;outline:0}
+.tko:focus-within{border-color:var(--green);box-shadow:0 0 0 2px rgba(47,122,24,.2)}
+.tko.first{border-style:dashed;font-size:13.5px;font-weight:600;color:var(--soft);background:transparent}
+.tko.sm{margin-top:2px;min-height:34px;padding-left:10px}.tko.sm select{font-size:13px;padding:6px 2px}
+.tko.on{border-color:#E7C982;background:#FFF8E8}
+.seqb{margin-left:auto;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;color:var(--ink2);cursor:pointer}
+.seqb:hover{border-color:var(--green);color:var(--green)}
+.seqb.on{background:var(--green-t);border-color:var(--green);color:var(--green-d)}
+.tpst{flex-wrap:wrap}
+.tkohint{margin:-4px 0 2px}
+.pv-after{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-size:11px;font-weight:600;color:#8A5A00;background:#FFF1CF;border-radius:999px;padding:3px 8px;max-width:100%}
+.wwait{display:flex;align-items:center;gap:5px;margin-top:3px;color:#8A5A00;font-weight:600}
+.card.task.wt{background:#FFFCF4}
+@media (max-width:640px){.seqb{margin-left:0}}

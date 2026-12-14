@@ -90,6 +90,7 @@ const I = {
   team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
   back: '<path d="M15 18l-6-6 6-6"/>', next: '<path d="M9 6l6 6-6 6"/>',
   check: '<path d="M5 12l5 5L20 7"/>',
+  flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -159,6 +160,18 @@ const STARTER = [
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => ({ k: 's' + i, ind: ['so'] }))
 ];
 const starter = k => dict('starter')[k];
+/* Which earlier tasks (by index) must be done first, per starter template. */
+const STARTER_ORDER = {
+  s2: { 1: [0], 2: [1], 3: [2], 4: [3], 5: [2], 6: [3, 4, 5] },
+  s3: { 1: [0], 2: [1], 3: [2], 4: [3], 5: [3], 6: [4, 5] },
+  s4: { 1: [0], 4: [1, 3], 5: [4] },
+  s5: { 2: [0], 4: [0], 5: [2, 3] },
+  s6: { 1: [0], 3: [1], 4: [3], 5: [4] },
+  s7: { 4: [2], 5: [4] },
+  s8: { 4: [1, 2, 3], 5: [4], 6: [5] },
+  s9: { 1: [0] },
+  s10: { 3: [2], 4: [3], 5: [4] }
+};
 const ST = { planned: ['st_planned', 'plan'], in_progress: ['st_progress', 'prog'], review: ['st_review', 'rev'], rework: ['st_rework', 'rew'], completed: ['st_done', 'done'] };
 const errMsg = e => {
   const m = String((e && (e.message || e.error)) || e || ''), E = dict('err');
@@ -200,6 +213,9 @@ function groupTasks(pid, list) {
   if (by._) out.push({ s: null, ts: by._ });
   return out;
 }
+// Tasks that must be done before this one and are not done yet (a photo waiting to upload counts as done).
+const waitingFor = t => (t.blocked_by || []).map(id => S.tasks.find(x => x.id === id)).filter(b => b && tStatus(b) !== 'done' && tStatus(b) !== 'pending');
+const taskNames = (pid, l) => l.map(b => xt(pid, b.title)).join(', ');
 const isMine = t => !!(S.me && t.assignee_id === S.me.id);
 const isOthers = t => !!(S.me && t.assignee_id && t.assignee_id !== S.me.id && !isMgr());
 const assignables = () => S.members.filter(m => m.active && !m.erased_at).sort((a, b) => (a.role === 'worker' ? 0 : 1) - (b.role === 'worker' ? 0 : 1) || a.name.localeCompare(b.name));
@@ -1190,6 +1206,15 @@ function projectPage(id) {
       ${t.done_at ? `<div class="xs mut">${t.done_by ? esc(memName(t.done_by)) + ', ' : ''}${fDT(t.done_at)}</div>` : ''}${s !== 'todo' ? gpsChip(p, t) : ''}
       ${s === 'rejected' && t.reject_reason ? `<div class="sm t-red">${esc(t.reject_reason)}</div>` : ''}
       ${canRej && s === 'done' && ui.rejecting !== t.id ? `<button class="btn btn-o btn-s" type="button" data-act="rej" data-t="${t.id}">${tr('sendBack')}</button>` : ''}${form}
+      ${(() => {
+        const pre = (t.blocked_by || []).map(id => S.tasks.find(x => x.id === id)).filter(Boolean), open = pre.filter(b => b.status !== 'done');
+        if (editable && s !== 'done') {
+          const cands = ts.filter(x => x.id !== t.id && x.position < t.position && (!t.section_id || x.section_id === t.section_id)); if (!cands.length && !pre.length) return '';
+          const more = pre.length > 1, cur = pre[0] ? pre[0].id : '';
+          return `<label class="tko sm ${open.length ? 'on' : ''}">${ic('lock', 14, 2)}<select data-act="tafter-p" data-t="${t.id}" aria-label="${esc(tr('orderLabel'))}">${more ? `<option value="__keep" selected>${esc(tr('orderAfterN', { n: pre.length }))}</option>` : ''}<option value="" ${!cur ? 'selected' : ''}>${esc(tr('orderAny'))}</option>${cands.map(x => `<option value="${x.id}" ${!more && cur === x.id ? 'selected' : ''}>${esc(tr('orderAfter', { n: x.title }))}</option>`).join('')}</select></label>`;
+        }
+        return open.length && s !== 'done' ? `<div class="xs wwait">${ic('lock', 13, 2)} ${esc(tr('afterShort', { n: open.map(b => b.title).join(', ') }))}</div>` : '';
+      })()}
       ${isMgr() && p.status !== 'completed' ? `<div class="tca">${assignSel(`data-act="assign-task" data-p="${p.id}" data-t="${t.id}"`, t.assignee_id, false, tr('assignTask'))}${editable && s === 'todo' && !t.photo_path ? `<button class="ibtn sm" type="button" data-act="task-del" data-t="${t.id}" aria-label="${esc(tr('deleteTask'))}" title="${esc(tr('deleteTask'))}">${ic('trash', 16, 2)}</button>` : ''}</div>` : t.assignee_id ? `<div class="xs mut">${ic('user', 13, 2)} ${esc(memName(t.assignee_id))}</div>` : ''}</div></div>`;
   };
   const groups = groupTasks(p.id, ts);
@@ -1321,16 +1346,28 @@ function tplQuick(T) {
 function tplPreview() {
   const T = ui.tpl, i = Math.max(0, Math.min(ui.tplFocus || 0, T.tasks.length - 1)), t = T.tasks[i] || { title: '', cl: [], photo: true };
   const cl = t.cl.length ? t.cl : dict('defaultCl');
-  return `<div class="pv-ph"><div class="pv-top"><span class="pv-k">${tr('xOfY', { i: i + 1, n: T.tasks.length })}${T.name ? ', ' + esc(T.name) : ''}</span><b class="${t.title.trim() ? '' : 'ph'}">${esc(t.title.trim() || tr('taskTitlePh'))}</b></div>
+  return `<div class="pv-ph"><div class="pv-top"><span class="pv-k">${tr('xOfY', { i: i + 1, n: T.tasks.length })}${T.name ? ', ' + esc(T.name) : ''}</span><b class="${t.title.trim() ? '' : 'ph'}">${esc(t.title.trim() || tr('taskTitlePh'))}</b>${(t.after || []).length ? `<span class="pv-after">${ic('lock', 11, 2.4)} ${esc(tr('afterShort', { n: t.after.map(k => { const j = T.tasks.findIndex(x => x.k === k); return j < 0 ? '' : (T.tasks[j].title.trim() || (j + 1) + '.'); }).filter(Boolean).join(', ') }))}</span>` : ''}</div>
     <div class="pv-b"><div class="pv-cl"><span>${t.photo ? tr('mustShowW') : tr('checkWhat')}</span>${cl.map(c => `<i>${ic('check', 11, 3)}<em>${esc(c)}</em></i>`).join('')}</div>
     ${t.photo ? `<div class="pv-shot"><svg class="vf" viewBox="0 0 100 100" aria-hidden="true"><path d="M12 28V12h16M72 12h16v16M88 72v16H72M28 88H12V72" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>${ic('cam', 26, 1.8)}<span>${tr('tapToShoot')}</span></div>` : `<div class="pv-np">${ic('check', 24, 2.6)}<span>${tr('noPhotoNeeded')}</span></div>`}</div>
     <div class="pv-f"><span class="${t.photo ? '' : 'g'}">${t.photo ? ic('cam', 15, 2) + ' ' + tr('shoot') : ic('check', 15, 2.6) + ' ' + tr('markDone')}</span></div></div>`;
+}
+/* ---------- task order in templates ---------- */
+const tkKey = () => Math.random().toString(36).slice(2, 10);
+// Keep only prerequisites that are still earlier in the list.
+function tplFixOrder(T) { const at = {}; T.tasks.forEach((t, i) => { at[t.k] = i; }); T.tasks.forEach((t, i) => { t.after = (t.after || []).filter(k => at[k] != null && at[k] < i); }); }
+const tplIsSeq = T => T.tasks.length > 1 && T.tasks.every((t, i) => i === 0 ? !(t.after || []).length : (t.after || []).length === 1 && t.after[0] === T.tasks[i - 1].k);
+function orderSel(T, t, i) {
+  if (i === 0) return `<div class="tko first">${ic('flag', 15, 2)}<span>${tr('orderFirst')}</span></div>`;
+  const cur = (t.after || [])[0] || '', more = (t.after || []).length > 1;
+  return `<label class="tko">${ic('lock', 15, 2)}<span class="vh">${tr('orderLabel')}</span><select data-act="tafter" data-i="${i}" aria-label="${esc(tr('orderLabel'))}">${more ? `<option value="__keep" selected>${esc(tr('orderAfterN', { n: t.after.length }))}</option>` : ''}<option value="" ${!cur ? 'selected' : ''}>${esc(tr('orderAny'))}</option>${T.tasks.slice(0, i).map((x, j) => `<option value="${x.k}" ${!more && cur === x.k ? 'selected' : ''}>${esc(tr('orderAfter', { n: (j + 1) + '. ' + (x.title.trim() || tr('task')) }))}</option>`).join('')}</select></label>`;
 }
 function templateEditor(id) {
   const key = id || 'novi';
   if (ui.tplKey !== key) {
     const t = id && S.templates.find(x => x.id === id);
-    ui.tpl = t ? { id: t.id, name: t.name, scope: t.scope || '', tasks: t.template_tasks.map(x => ({ title: x.title, cl: [...(x.checklist || [])], photo: x.photo_required !== false })) } : { id: null, name: '', scope: '', tasks: [{ title: '', cl: [], photo: true }] };
+    const tt = t ? [...t.template_tasks].sort((a, b) => a.position - b.position) : [], keys = tt.map(() => tkKey()), byPos = {};
+    tt.forEach((x, i) => { byPos[x.position] = keys[i]; });
+    ui.tpl = t ? { id: t.id, name: t.name, scope: t.scope || '', tasks: tt.map((x, i) => ({ k: keys[i], title: x.title, cl: [...(x.checklist || [])], photo: x.photo_required !== false, after: (x.after_pos || []).map(pp => byPos[pp]).filter(Boolean) })) } : { id: null, name: '', scope: '', tasks: [{ k: tkKey(), title: '', cl: [], photo: true, after: [] }] };
     ui.tplKey = key; ui.tplFocus = 0; ui.tplNew = null;
   }
   const T = ui.tpl;
@@ -1346,6 +1383,7 @@ function templateEditor(id) {
       <div class="clc">${t.cl.map((c, j) => `<span class="clchip">${esc(c)}<button type="button" data-act="cl-del" data-i="${i}" data-j="${j}" aria-label="${esc(tr('remove'))}: ${esc(c)}">${ic('x', 13, 2.4)}</button></span>`).join('')}<input class="clin" maxlength="200" data-cl="${i}" placeholder="${esc(tr('clAddPh'))}" aria-label="${esc(tr('clAddPh'))}" autocomplete="off"></div>
       ${free.length ? `<div class="cls">${free.map(x => `<button type="button" data-act="cl-add" data-i="${i}" data-v="${esc(x)}">${ic('plus', 12, 2.6)} ${esc(x)}</button>`).join('')}</div>` : ''}
       <label class="sw"><input type="checkbox" data-act="tphoto" data-i="${i}" ${t.photo ? 'checked' : ''}><span class="swt" aria-hidden="true"></span><span class="swx"><b>${tr('photoReq')}</b><span class="xs mut">${t.photo ? tr('photoReqOn') : tr('photoReqOff')}</span></span>${ic(t.photo ? 'cam' : 'camoff', 20, 1.8)}</label>
+      ${orderSel(T, t, i)}
     </div></article>`;
   };
   const body = `<a class="back" href="#/sabloni">${ic('back', 16, 2.2)} ${tr('nav_templates')}</a>
@@ -1353,7 +1391,8 @@ function templateEditor(id) {
       <section class="card tph"><input id="tn" maxlength="160" class="tpn" data-b="tpl.name" value="${esc(T.name)}" placeholder="${esc(tr('templateName'))}" aria-label="${esc(tr('templateName'))}" required autocomplete="off">
         <div class="tps"><label for="ts">${ic('list', 15, 2)} ${tr('workType')}</label><input id="ts" maxlength="80" data-b="tpl.scope" value="${esc(T.scope)}" placeholder="${esc(tr('workTypePh'))}" autocomplete="off"></div>
         <p class="xs mut">${tr('templateExplain')}</p></section>
-      <div class="tpst"><h2>${tr('tasks')}</h2><span class="tpc2"><span>${ic('list', 14, 2)} ${esc(trn('nTasks', T.tasks.length))}</span><span>${ic('cam', 14, 2)} ${tr('tplStats', { p: nPhoto })}</span></span></div>
+      <div class="tpst"><h2>${tr('tasks')}</h2><span class="tpc2"><span>${ic('list', 14, 2)} ${esc(trn('nTasks', T.tasks.length))}</span><span>${ic('cam', 14, 2)} ${tr('tplStats', { p: nPhoto })}</span></span>${T.tasks.length > 1 ? `<button type="button" class="seqb ${tplIsSeq(T) ? 'on' : ''}" data-act="tseq" aria-pressed="${tplIsSeq(T)}">${ic('lock', 14, 2)} ${tr('orderAllSeq')}</button>` : ''}</div>
+      <p class="xs mut tkohint">${tr('orderHint')}</p>
       <div class="tks">${T.tasks.map(card).join('')}<button type="button" class="addt" data-act="tadd">${ic('plus', 18, 2)} ${tr('addTask')}</button></div>
       ${quick.length ? `<section class="qa"><div class="qah">${ic('plus', 15, 2.4)} ${tr('quickAdd')}</div><div class="qal">${quick.map(([title], q) => `<button type="button" data-act="tquick" data-q="${q}">${esc(title)}</button>`).join('')}</div></section>` : ''}
       <div class="err" role="alert"></div>
@@ -1362,7 +1401,7 @@ function templateEditor(id) {
   return shell({ active: 'sabloni', title: T.id ? tr('editTemplate') : tr('newTemplate'), body });
 }
 const tplFocusEl = sel => setTimeout(() => { const x = app.querySelector(sel); if (x) { x.focus(); if (x.scrollIntoView && !x.closest('.tk.focus')) x.scrollIntoView({ block: 'nearest' }); } });
-const tplAddTask = (at, title = '', cl = []) => { ui.tpl.tasks.splice(at, 0, { title, cl: [...cl], photo: true }); ui.tplFocus = at; ui.tplNew = at; render(); tplFocusEl(title ? `.clin[data-cl="${at}"]` : `.tkt[data-tk="${at}"]`); };
+const tplAddTask = (at, title = '', cl = []) => { const T = ui.tpl, seq = tplIsSeq(T) && at === T.tasks.length; T.tasks.splice(at, 0, { k: tkKey(), title, cl: [...cl], photo: true, after: seq ? [T.tasks[at - 1].k] : [] }); ui.tplFocus = at; ui.tplNew = at; render(); tplFocusEl(title ? `.clin[data-cl="${at}"]` : `.tkt[data-tk="${at}"]`); };
 
 /* ---------- team ---------- */
 function teamPage() {
@@ -1585,14 +1624,16 @@ function wHome() {
 function wTaskRow(p, t, locked) {
   const s = tStatus(t), href = `#/z/${p.id}/${t.id}`, x = v => xt(p.id, v);
   // A task assigned to someone else is shown, but only that person can do it.
-  const other = isOthers(t), tag = other ? `<div class="xs mut wasg">${ic('user', 13, 2)} ${esc(tr('assignedTo', { n: memName(t.assignee_id) }))}</div>` : isMine(t) ? `<div class="xs wmine">${ic('user', 13, 2)} ${tr('yourTask')}</div>` : '';
+  let tag; const other = isOthers(t); tag = other ? `<div class="xs mut wasg">${ic('user', 13, 2)} ${esc(tr('assignedTo', { n: memName(t.assignee_id) }))}</div>` : isMine(t) && tasksOf(p.id).some(isOthers) ? `<div class="xs wmine">${ic('user', 13, 2)} ${tr('yourTask')}</div>` : '';
+  const wait = !other && t.status !== 'done' && s !== 'pending' ? waitingFor(t) : [];
+  if (wait.length) { locked = true; tag += `<div class="xs wwait">${ic('lock', 13, 2)} ${esc(tr('firstDo', { n: taskNames(p.id, wait) }))}</div>`; }
   if (other) locked = true;
   const opt = t.photo_required === false;
   const okBtn = `<button class="btn btn-g ${s === 'rejected' ? 'btn-lg' : ''}" type="button" data-act="wconfirm" data-p="${p.id}" data-t="${t.id}">${ic('check', 18, 2.6)} ${s === 'rejected' ? tr('markDone') : tr('done')}</button>`;
   if (s === 'rejected') return `<div class="card task rj"><div class="sb"><span class="nm tx">${esc(x(t.title))}</span><span class="pill p-rew">${tr('tl_rework')}</span></div>${tag}${t.reject_reason ? `<div class="sm t-red tx">${esc(x(t.reject_reason))}</div>` : ''}${locked ? '' : opt ? okBtn : `<a class="btn btn-r btn-lg" href="${href}">${ic('cam', 20, 2)} ${tr('reshoot')}</a>`}</div>`;
   if (s === 'done' || s === 'pending') { const path = s === 'pending' ? qItem(t.id).path : t.photo_path; return `<a class="card task" href="${href}">${path ? `<span class="th">${img(path, '', 'th')}</span>` : `<span class="th thc">${ic('check', 22, 2.6)}</span>`}<div class="grow"><div class="nm tx">${esc(x(t.title))}</div>${tag}<div class="xs mut">${s === 'pending' ? (isFailed(qItem(t.id)) ? tr('notSentShort') : tr('waitSignal')) : fDT(t.done_at) + (path ? '' : ', ' + tr('confirmed').toLowerCase())}</div></div>${s === 'pending' ? `<span class="okw" role="img" aria-label="${esc(tr('waitSignal'))}">${ic('nosig', 16, 2)}</span>` : `<span class="ok ${fresh(t.done_at) ? 'pop' : ''}" role="img" aria-label="${esc(tr('st_done'))}">${ic('check', 16, 3)}</span>`}</a>`; }
-  if (opt) return `<div class="card task ${other ? 'oth' : ''}"><a class="grow tl" href="${href}"><div class="nm tx">${esc(x(t.title))}</div>${tag}<div class="xs mut np">${ic('camoff', 14)} ${tr('noPhotoNeeded')}</div></a>${locked ? '' : okBtn}</div>`;
-  return `<div class="card task ${other ? 'oth' : ''}"><div class="grow"><div class="nm tx">${esc(x(t.title))}</div>${tag}</div>${locked ? '' : `<a class="btn btn-p" href="${href}">${ic('cam', 18, 2)} ${tr('shoot')}</a>`}</div>`;
+  if (opt) return `<div class="card task ${other ? 'oth' : ''} ${wait.length ? 'wt' : ''}"><a class="grow tl" href="${href}"><div class="nm tx">${esc(x(t.title))}</div>${tag}<div class="xs mut np">${ic('camoff', 14)} ${tr('noPhotoNeeded')}</div></a>${locked ? '' : okBtn}</div>`;
+  return `<div class="card task ${other ? 'oth' : ''} ${wait.length ? 'wt' : ''}"><div class="grow"><div class="nm tx">${esc(x(t.title))}</div>${tag}</div>${locked ? '' : `<a class="btn btn-p" href="${href}">${ic('cam', 18, 2)} ${tr('shoot')}</a>`}</div>`;
 }
 function wProject(id) {
   const p = P(id);
@@ -1637,7 +1678,8 @@ function wTask(pid, tid) {
   const p = P(pid), t = tasksOf(pid).find(x => x.id === tid);
   if (!p || !t) return `<div class="ws"><div class="wb"><div class="card empty"><h3>${tr('taskNA')}</h3><a class="btn btn-o" href="#/">${tr('back')}</a></div></div></div>`;
   const i = tasksOf(pid).indexOf(t) + 1, n = tasksOf(pid).length, d = ui.draft && ui.draft.tid === tid ? ui.draft : null;
-  const other = isOthers(t), locked = p.status === 'review' || p.status === 'completed' || other, s = tStatus(t), noStart = !locked && !mySess(pid);
+  const other = isOthers(t), wait = t.status !== 'done' && tStatus(t) !== 'pending' ? waitingFor(t) : [];
+  const locked = p.status === 'review' || p.status === 'completed' || other || wait.length > 0, s = tStatus(t), noStart = !locked && !mySess(pid);
   ensureTr(pid);
   const x = v => xt(pid, v), fx = [ui.trFlash === pid ? 'txa' : '', ui.trBusy === pid ? 'txbusy' : ''].join(' ');
   const opt = t.photo_required === false;
@@ -1655,6 +1697,7 @@ function wTask(pid, tid) {
   else shot = `<label class="shot" for="cam"><svg class="vf" viewBox="0 0 100 100" aria-hidden="true"><path d="M12 28V12h16M72 12h16v16M88 72v16H72M28 88H12V72" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>${ic('cam', 40, 1.6)}<span>${tr('tapToShoot')}</span></label>`;
   let foot;
   if (other) foot = `<div class="banner b-blue">${ic('user', 18, 2)}<span>${esc(tr('assignedTo', { n: memName(t.assignee_id) }))}. ${esc(dict('err').not_yours)}</span></div>`;
+  else if (wait.length) foot = `<div class="banner b-amber">${ic('lock', 18, 2)}<span><b>${esc(tr('firstDo', { n: taskNames(pid, wait) }))}</b> ${tr('orderWhy')}</span></div>`;
   else if (locked) foot = `<div class="banner b-blue">${ic('lock', 18, 2)}<span>${tr('lockedNote')}</span></div>`;
   else if (noStart) foot = `<button class="btn btn-g btn-lg btn-w" type="button" data-act="wstart" data-p="${pid}">${ic('play', 20, 2.4)} ${tr('startWork')}</button><div class="xs mut">${tr('needStart')}</div>`;
   else if (d) foot = `<div class="frow"><label class="btn btn-o btn-lg" for="cam">${ic('cam', 18, 2)} ${tr('again')}</label><button class="btn btn-g btn-lg grow" type="button" data-act="confirm" data-p="${pid}" data-t="${tid}">${ic('check', 20, 2.6)} ${tr('confirm')}</button></div>`;
@@ -1862,7 +1905,7 @@ async function saveWizard(form) {
     const have = new Set((ex.data || []).map(x => x.name));
     for (const k of w.picks || []) {
       const s = starter(k); if (!s || w.saved.includes(k) || have.has(s.name)) continue;
-      await rpc('save_template', { p_org: S.me.org_id, p_id: null, p_name: s.name, p_scope: s.scope, p_tasks: s.tasks.map(([title, checklist, photo]) => ({ title, checklist, photo: photo !== false })) });
+      await rpc('save_template', { p_org: S.me.org_id, p_id: null, p_name: s.name, p_scope: s.scope, p_tasks: s.tasks.map(([title, checklist, photo], i) => ({ title, checklist, photo: photo !== false, after: (STARTER_ORDER[k] || {})[i] || [] })) });
       w.saved.push(k); have.add(s.name);
     }
     await loadAll(); ui.wiz = null; location.hash = '#/'; toast(tr('welcome'));
@@ -1952,8 +1995,9 @@ document.addEventListener('click', async e => {
       case 'calday': ui.calDay = Number(el.dataset.i); ui.calWeek = Number(el.dataset.w); render(); break;
       case 'tadd': tplAddTask(ui.tpl.tasks.length); break;
       case 'tquick': { const q = tplQuick(ui.tpl)[+el.dataset.q]; if (!q) break; const T = ui.tpl.tasks; if (T.length === 1 && !T[0].title.trim() && !T[0].cl.length) T.splice(0, 1); tplAddTask(T.length, q[0], q[1]); break; }
-      case 'tdel': ui.tpl.tasks.splice(+el.dataset.i, 1); ui.tplFocus = Math.max(0, Math.min(ui.tplFocus, ui.tpl.tasks.length - 1)); render(); break;
-      case 'tmove': { const i = +el.dataset.i, j = i + Number(el.dataset.d), T = ui.tpl.tasks; if (j >= 0 && j < T.length) { [T[i], T[j]] = [T[j], T[i]]; ui.tplFocus = j; render(); } break; }
+      case 'tdel': ui.tpl.tasks.splice(+el.dataset.i, 1); tplFixOrder(ui.tpl); ui.tplFocus = Math.max(0, Math.min(ui.tplFocus, ui.tpl.tasks.length - 1)); render(); break;
+      case 'tmove': { const i = +el.dataset.i, j = i + Number(el.dataset.d), T = ui.tpl.tasks; if (j >= 0 && j < T.length) { [T[i], T[j]] = [T[j], T[i]]; tplFixOrder(ui.tpl); ui.tplFocus = j; render(); } break; }
+      case 'tseq': { const T = ui.tpl, on = tplIsSeq(T); T.tasks.forEach((t, i) => { t.after = !on && i > 0 ? [T.tasks[i - 1].k] : []; }); render(); toast(on ? tr('orderCleared') : tr('orderSet')); break; }
       case 'cl-add': { const i = +el.dataset.i; ui.tpl.tasks[i].cl.push(el.dataset.v); ui.tplFocus = i; render(); if (!TOUCH) tplFocusEl(`.clin[data-cl="${i}"]`); break; }
       case 'cl-del': { const i = +el.dataset.i; ui.tpl.tasks[i].cl.splice(+el.dataset.j, 1); ui.tplFocus = i; render(); if (!TOUCH) tplFocusEl(`.clin[data-cl="${i}"]`); break; }
       case 'wconfirm': await confirmNoPhoto(el.dataset.p, el.dataset.t, el); break;
@@ -2015,6 +2059,13 @@ document.addEventListener('change', async e => {
   if (el.dataset.act === 'logo' && el.files && el.files[0]) {
     try { const blob = await resizeImg(el.files[0], 600, 'image/png', false); const path = `${S.me.org_id}/logo/${Date.now()}.png`; await uploadMedia(path, blob, 'image/png'); await rpc('set_org_logo', { p_org: S.me.org_id, p_path: path }); await refresh(); toast(tr('logoSaved')); }
     catch (err) { toast(errMsg(err)); }
+    return;
+  }
+  if (el.dataset.act === 'tafter') { if (el.value === '__keep') return; const t = ui.tpl.tasks[+el.dataset.i]; t.after = el.value ? [el.value] : []; ui.tplFocus = +el.dataset.i; render(); return; }
+  if (el.dataset.act === 'tafter-p') {
+    if (el.value === '__keep') return; el.disabled = true;
+    try { await rpc('set_task_order', { p_task: el.dataset.t, p_after: el.value ? [el.value] : [] }); await refresh(); toast(el.value ? tr('orderSaved') : tr('orderCleared')); }
+    catch (err) { toast(errMsg(err)); el.disabled = false; }
     return;
   }
   if (el.dataset.act === 'tphoto') { ui.tpl.tasks[+el.dataset.i].photo = el.checked; ui.tplFocus = +el.dataset.i; render(); return; }
@@ -2092,7 +2143,8 @@ document.addEventListener('submit', async e => {
       const T = ui.tpl;
       app.querySelectorAll('.clin').forEach(inp => { const v = inp.value.trim(); if (v) { T.tasks[+inp.dataset.cl].cl.push(v); inp.value = ''; } });
       if (!T.name.trim()) throw U('e_tplName');
-      const tasks = T.tasks.filter(t => t.title.trim()).map(t => ({ title: t.title.trim(), checklist: t.cl.map(x => x.trim()).filter(Boolean), photo: t.photo }));
+      const kept = T.tasks.filter(t => t.title.trim()), idx = {}; kept.forEach((t, i) => { idx[t.k] = i; });
+      const tasks = kept.map((t, i) => ({ title: t.title.trim(), checklist: t.cl.map(x => x.trim()).filter(Boolean), photo: t.photo, after: (t.after || []).map(k => idx[k]).filter(j => j != null && j < i) }));
       if (!tasks.length) throw new Error('tasks_required');
       await rpc('save_template', { p_org: S.me.org_id, p_id: T.id, p_name: T.name, p_scope: T.scope, p_tasks: tasks });
       await refresh(); ui.tplKey = null; go('#/sabloni'); toast(tr('tplSaved')); return;
