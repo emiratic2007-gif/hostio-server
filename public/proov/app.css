@@ -1742,3 +1742,12 @@ html.gs-on{overflow:hidden}
 .gsch a{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--line);border-radius:99px;text-decoration:none;color:var(--ink);font-size:13.5px;font-weight:600}
 .gsch a:hover{border-color:var(--green);background:var(--green-t)}
 @media (max-width:900px){.gsw{margin:0}.gsb{min-height:50px;font-size:15px;padding-left:14px;border-radius:14px}.gsb kbd{display:none}.gsp{margin-top:0;width:100%;max-height:100%;height:100%;border-radius:0}.gsi input{font-size:17px}}
+/* v30: per-photo approval */
+.p-ok{background:var(--green-d,#2F7A18);color:#fff}
+.apv{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--green-d,#2F7A18);line-height:1.3;margin-top:4px}
+.apv svg{flex:none}
+.apv.xs{font-size:12px;margin-top:3px}
+.apv.banner{margin-top:0}
+.tacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.tacts .btn{flex:1 1 auto}
+.rg.g-ok{color:#2F7A18}

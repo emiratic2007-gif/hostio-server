@@ -196,6 +196,8 @@ let tasksBy = {};
 const isMgr = () => !!S.me && (S.me.role === 'owner' || S.me.role === 'manager');
 const P = id => S.projects.find(p => p.id === id);
 const teamName = id => { const t = S.teams.find(x => x.id === id); return t ? t.name : tr('noTeam'); };
+const apvOf = t => { if (!t || t.status !== 'done') return null; if (t.approved_at) return { at: t.approved_at, by: t.approved_by }; const p = S.projects.find(x => x.id === t.project_id); return p && p.status === 'completed' ? { at: p.approved_at, by: p.approved_by } : null; };
+const apvLine = (t, cls = '') => { const a = apvOf(t); return a ? `<div class="apv ${cls}">${ic('check', 14, 3)}<span>${esc(a.by ? tr('approvedBy', { n: memName(a.by) }) : tr('tl_approved'))}${a.at ? ', ' + fDT(a.at) : ''}</span></div>` : ''; };
 const memName = id => { const m = S.members.find(x => x.id === id); return m ? (m.erased_at ? tr('erasedMember') : m.name) : ''; };
 const M = id => S.members.find(x => x.id === id);
 const mySess = pid => S.me && S.sessions.find(s => s.project_id === pid && s.member_id === S.me.id && !s.ended_at);
@@ -291,6 +293,8 @@ function evText(e) {
     case 'stop': return tr('ev_stop', { who });
     case 'reject': return m.task ? tr('ev_reject', { task: m.task, reason: m.reason || '' }) : e.text;
     case 'approve': return tr('ev_approve', { who });
+    case 'task_ok': return tr('ev_taskOk', { who, task: m.task || '' });
+    case 'task_unok': return tr('ev_taskUnok', { who, task: m.task || '' });
     case 'create': return e.project_id ? tr('ev_create_p', { who }) : tr('ev_create_o', { who });
     case 'extend': return m.due ? tr('ev_extend', { due: fDay(m.due) }) : e.text;
     case 'tpl_add': return tr('ev_tplAdd', { who, name: m.name || '' });
@@ -305,9 +309,9 @@ function evText(e) {
 
 
 /* ---------- history: the whole company log ---------- */
-const H_GROUPS = { proof: ['photo', 'confirm', 'reject'], work: ['start', 'stop'], proj: ['create', 'submit', 'approve', 'extend'], edit: ['tpl_add', 'tpl_remove', 'task_add', 'task_del', 'assign', 'order'] };
-const H_ICON = { photo: 'cam', confirm: 'check', reject: 'x', start: 'play', stop: 'stop', submit: 'upload', approve: 'check', create: 'plus', extend: 'clock', tpl_add: 'list', tpl_remove: 'trash', task_add: 'plus', task_del: 'trash', assign: 'user', order: 'lock' };
-const H_TONE = { photo: 'b', confirm: 'g', approve: 'g', reject: 'r', task_del: 'r', tpl_remove: 'r', start: 'f', stop: 'f', submit: 'a', extend: 'a' };
+const H_GROUPS = { proof: ['photo', 'confirm', 'reject', 'task_ok', 'task_unok'], work: ['start', 'stop'], proj: ['create', 'submit', 'approve', 'extend'], edit: ['tpl_add', 'tpl_remove', 'task_add', 'task_del', 'assign', 'order'] };
+const H_ICON = { photo: 'cam', confirm: 'check', reject: 'x', task_ok: 'check', task_unok: 'x', start: 'play', stop: 'stop', submit: 'upload', approve: 'check', create: 'plus', extend: 'clock', tpl_add: 'list', tpl_remove: 'trash', task_add: 'plus', task_del: 'trash', assign: 'user', order: 'lock' };
+const H_TONE = { photo: 'b', confirm: 'g', approve: 'g', task_ok: 'g', reject: 'r', task_del: 'r', tpl_remove: 'r', start: 'f', stop: 'f', submit: 'a', extend: 'a' };
 const H_PAGE = 150;
 function histQuery(f, from, n) {
   let q = sb.from('events').select('*').eq('org_id', S.me.org_id).order('created_at', { ascending: false }).range(from, from + n - 1);
@@ -1491,12 +1495,14 @@ function projectPage(id) {
     const pic = t.photo_path ? `<button type="button" class="photo" data-act="zoom" data-t="${t.id}" aria-label="${esc(tr('enlarge'))}: ${esc(t.title)}">${img(t.photo_path)}</button>`
       : opt ? (s === 'done' ? `<div class="photo none np yes">${ic('check', 28, 2.6)}<span>${tr('confirmedNoPhoto')}</span></div>` : `<div class="photo none np">${ic('camoff', 22)}<span>${tr('noPhotoNeeded')}</span></div>`)
       : `<div class="photo none">${ic('cam', 22)}<span>${tr('waitingPhoto')}</span></div>`;
-    const lab = { done: [t.photo_path ? 'tl_proof' : 'confirmed', 'p-done'], rejected: ['tl_rework', 'p-rew'], todo: ['tl_wait', 'p-plan'] }[s];
+    const ap = apvOf(t);
+    const lab = ap ? ['tl_approved', 'p-ok'] : { done: [t.photo_path ? 'tl_proof' : 'confirmed', 'p-done'], rejected: ['tl_rework', 'p-rew'], todo: ['tl_wait', 'p-plan'] }[s];
     const form = ui.rejecting === t.id ? `<form class="rejf" data-form="reject" data-t="${t.id}"><label class="lbl" for="rr">${tr('whatFix')}</label><textarea id="rr" maxlength="1000" class="inp" name="reason" required placeholder="${esc(tr('whatFixPh'))}"></textarea><div class="err" role="alert"></div><div class="acts"><button class="btn btn-r btn-s" type="submit">${tr('sendBack')}</button><button class="btn btn-q btn-s" type="button" data-act="rej-cancel">${tr('cancel')}</button></div></form>` : '';
     return `<div class="card tc ${s === 'rejected' ? 'rj' : ''}">${pic}<div class="tcb"><div class="sb"><span class="nm">${i + 1}. ${esc(t.title)}</span><span class="pill ${lab[1]}">${tr(lab[0])}</span></div>
       ${t.done_at ? `<div class="xs mut">${t.done_by ? esc(memName(t.done_by)) + ', ' : ''}${fDT(t.done_at)}</div>` : ''}${s !== 'todo' ? gpsChip(p, t) : ''}
       ${s === 'rejected' && t.reject_reason ? `<div class="sm t-red">${esc(t.reject_reason)}</div>` : ''}
-      ${canRej && s === 'done' && ui.rejecting !== t.id ? `<button class="btn btn-o btn-s" type="button" data-act="rej" data-t="${t.id}">${tr('sendBack')}</button>` : ''}${form}
+      ${apvLine(t)}
+      ${canRej && s === 'done' && ui.rejecting !== t.id ? (ap ? `<div class="tacts"><button class="btn btn-q btn-s" type="button" data-act="tunok" data-t="${t.id}">${tr('undoApprove')}</button></div>` : `<div class="tacts"><button class="btn btn-g btn-s" type="button" data-act="tok" data-t="${t.id}">${ic('check', 15, 3)} ${tr('approvePhoto')}</button><button class="btn btn-o btn-s" type="button" data-act="rej" data-t="${t.id}">${tr('sendBack')}</button></div>`) : ''}${form}
       ${(() => {
         const pre = (t.blocked_by || []).map(id => S.tasks.find(x => x.id === id)).filter(Boolean), open = pre.filter(b => b.status !== 'done');
         if (editable && s !== 'done') {
@@ -1895,7 +1901,7 @@ function reportPage(id) {
     ${(() => { const ses = S.sessions.filter(x => x.project_id === p.id); if (!ses.length) return ''; const by = {}; ses.forEach(x => { (by[x.member_id] = by[x.member_id] || []).push(x); }); const tot = ses.reduce((a, x) => a + sessMs(x), 0);
       return `<h2>${tr('onSiteH')}</h2><table class="ri rtime"><tr><th>${tr('col_worker')}</th><th>${tr('col_first')}</th><th>${tr('col_last')}</th><th>${tr('col_total')}</th></tr>${Object.entries(by).map(([mid, l]) => { const a = [...l].sort((x, y) => x.started_at.localeCompare(y.started_at)); const e = l.filter(x => x.ended_at).sort((x, y) => y.ended_at.localeCompare(x.ended_at))[0]; return `<tr><td>${esc(memName(mid))}</td><td>${fFull(a[0].started_at)}</td><td>${e ? fFull(e.ended_at) : '—'}</td><td><b>${fDur(l.reduce((s, x) => s + sessMs(x), 0))}</b></td></tr>`; }).join('')}<tr class="tot"><td colspan="3">${tr('onSiteTotal', { d: '' })}</td><td><b>${fDur(tot)}</b></td></tr></table>`; })()}
     <h2>${tr('tasksProof', { d: g.done, t: g.total })}</h2>
-    ${(() => { const fig = (t, i) => `<figure>${t.photo_path && t.status === 'done' ? (photoUrl(t.photo_path) ? `<img src="${esc(photoUrl(t.photo_path))}" alt="${esc(t.title)}">` : '<div class="photo"><span class="shimmer"></span></div>') : `<div class="photo none ${t.status === 'done' ? 'np yes' : ''}">${t.status === 'rejected' ? tr('inRework') : t.status === 'done' ? tr('confirmedNoPhoto') : tr('noPhoto')}</div>`}<figcaption><b>${i + 1}. ${esc(t.title)}</b><span>${t.done_at && t.status === 'done' ? fFull(t.done_at) : '—'}${t.done_by ? ', ' + esc(memName(t.done_by)) : ''}</span>${t.status === 'done' && gpsInfo(p, t) ? `<span class="rg ${gpsInfo(p, t).cls}">${ic('pin', 12, 2)} ${esc(gpsInfo(p, t).text)}${t.photo_lat != null ? ` (${t.photo_lat.toFixed(5)}, ${t.photo_lng.toFixed(5)})` : ''}</span>` : ''}</figcaption></figure>`; const gs = groupTasks(p.id, ts); let i = 0;
+    ${(() => { const fig = (t, i) => `<figure>${t.photo_path && t.status === 'done' ? (photoUrl(t.photo_path) ? `<img src="${esc(photoUrl(t.photo_path))}" alt="${esc(t.title)}">` : '<div class="photo"><span class="shimmer"></span></div>') : `<div class="photo none ${t.status === 'done' ? 'np yes' : ''}">${t.status === 'rejected' ? tr('inRework') : t.status === 'done' ? tr('confirmedNoPhoto') : tr('noPhoto')}</div>`}<figcaption><b>${i + 1}. ${esc(t.title)}</b><span>${t.done_at && t.status === 'done' ? fFull(t.done_at) : '—'}${t.done_by ? ', ' + esc(memName(t.done_by)) : ''}</span>${apvOf(t) ? `<span class="rg g-ok">${ic('check', 12, 3)} ${esc(apvOf(t).by ? tr('approvedBy', { n: memName(apvOf(t).by) }) : tr('tl_approved'))}</span>` : ''}${t.status === 'done' && gpsInfo(p, t) ? `<span class="rg ${gpsInfo(p, t).cls}">${ic('pin', 12, 2)} ${esc(gpsInfo(p, t).text)}${t.photo_lat != null ? ` (${t.photo_lat.toFixed(5)}, ${t.photo_lng.toFixed(5)})` : ''}</span>` : ''}</figcaption></figure>`; const gs = groupTasks(p.id, ts); let i = 0;
       return gs.length > 1 || (gs[0] && gs[0].s && secsOf(p.id).length > 1) ? gs.map(({ s: sec, ts: l }) => `<h3 class="rsec">${esc(sec ? sec.name : tr('otherTasks'))} <span>${l.filter(t => t.status === 'done').length}/${l.length}</span></h3><div class="rt">${l.map(t => fig(t, i++)).join('')}</div>`).join('') : `<div class="rt">${ts.map(fig).join('')}</div>`; })()}
     <div class="sign"><div><span></span>${tr('contractor')}</div><div><span></span>${tr('investor')}</div></div>
     <div class="rf"><span class="row" style="gap:8px">${MARK(18)}<span>${tr('reportFoot')}</span></span>${BYH()}</div>
@@ -1923,7 +1929,7 @@ function wTaskRow(p, t, locked) {
   const opt = t.photo_required === false;
   const okBtn = `<button class="btn btn-g ${s === 'rejected' ? 'btn-lg' : ''}" type="button" data-act="wconfirm" data-p="${p.id}" data-t="${t.id}">${ic('check', 18, 2.6)} ${s === 'rejected' ? tr('markDone') : tr('done')}</button>`;
   if (s === 'rejected') return `<div class="card task rj"><div class="sb"><span class="nm tx">${esc(x(t.title))}</span><span class="pill p-rew">${tr('tl_rework')}</span></div>${tag}${t.reject_reason ? `<div class="sm t-red tx">${esc(x(t.reject_reason))}</div>` : ''}${locked ? '' : opt ? okBtn : `<a class="btn btn-r btn-lg" href="${href}">${ic('cam', 20, 2)} ${tr('reshoot')}</a>`}</div>`;
-  if (s === 'done' || s === 'pending') { const path = s === 'pending' ? qItem(t.id).path : t.photo_path; return `<a class="card task" href="${href}">${path ? `<span class="th">${img(path, '', 'th')}</span>` : `<span class="th thc">${ic('check', 22, 2.6)}</span>`}<div class="grow"><div class="nm tx">${esc(x(t.title))}</div>${tag}<div class="xs mut">${s === 'pending' ? (isFailed(qItem(t.id)) ? tr('notSentShort') : tr('waitSignal')) : fDT(t.done_at) + (path ? '' : ', ' + tr('confirmed').toLowerCase())}</div></div>${s === 'pending' ? `<span class="okw" role="img" aria-label="${esc(tr('waitSignal'))}">${ic('nosig', 16, 2)}</span>` : `<span class="ok ${fresh(t.done_at) ? 'pop' : ''}" role="img" aria-label="${esc(tr('st_done'))}">${ic('check', 16, 3)}</span>`}</a>`; }
+  if (s === 'done' || s === 'pending') { const path = s === 'pending' ? qItem(t.id).path : t.photo_path; return `<a class="card task" href="${href}">${path ? `<span class="th">${img(path, '', 'th')}</span>` : `<span class="th thc">${ic('check', 22, 2.6)}</span>`}<div class="grow"><div class="nm tx">${esc(x(t.title))}</div>${tag}<div class="xs mut">${s === 'pending' ? (isFailed(qItem(t.id)) ? tr('notSentShort') : tr('waitSignal')) : fDT(t.done_at) + (path ? '' : ', ' + tr('confirmed').toLowerCase())}</div>${s === 'done' ? apvLine(t, 'xs') : ''}</div>${s === 'pending' ? `<span class="okw" role="img" aria-label="${esc(tr('waitSignal'))}">${ic('nosig', 16, 2)}</span>` : `<span class="ok ${fresh(t.done_at) ? 'pop' : ''}" role="img" aria-label="${esc(tr('st_done'))}">${ic('check', 16, 3)}</span>`}</a>`; }
   if (opt) return `<div class="card task ${other ? 'oth' : ''} ${wait.length ? 'wt' : ''}"><a class="grow tl" href="${href}"><div class="nm tx">${esc(x(t.title))}</div>${tag}<div class="xs mut np">${ic('camoff', 14)} ${tr('noPhotoNeeded')}</div></a>${locked ? '' : okBtn}</div>`;
   return `<div class="card task ${other ? 'oth' : ''} ${wait.length ? 'wt' : ''}"><div class="grow"><div class="nm tx">${esc(x(t.title))}</div>${tag}</div>${locked ? '' : `<a class="btn btn-p" href="${href}">${ic('cam', 18, 2)} ${tr('shoot')}</a>`}</div>`;
 }
@@ -2001,6 +2007,7 @@ function wTask(pid, tid) {
   return `<div class="ws"><header class="wh lt"><div class="top"><a class="ibtn" href="#/p/${pid}" aria-label="${esc(tr('back'))}">${ic('back', 20, 2.2)}</a><div class="grow"><div class="ws2">${tr('xOfY', { i, n })}, ${esc(p.name)}</div><h1 class="tx">${esc(x(t.title))}</h1></div></div><div class="trrow">${trBtn(pid, 'lt')}</div></header>
     <div class="wb ${fx}" style="gap:14px">${offBanner()}
       ${s === 'rejected' && !d && t.reject_reason ? `<div class="banner b-red"><span class="tx">${esc(x(t.reject_reason))}</span></div>` : ''}
+      ${s === 'done' && !d && apvOf(t) ? apvLine(t, 'banner b-green') : ''}
       ${cl ? `<div class="card cl"><div class="sm b6 mut">${opt ? tr('checkWhat') : tr('mustShowW')}</div><ul>${cl}</ul></div>` : ''}
       ${shot}
       ${locked || noStart ? '' : `<input id="cam" class="vh" type="file" accept="image/*" capture="environment" data-act="file" data-t="${tid}">`}
@@ -2291,6 +2298,7 @@ document.addEventListener('click', async e => {
       case 'extend': { const p = P(el.dataset.p); const due = isoD(addD(today0() > pd(p.due_date) ? today0() : pd(p.due_date), 3)); await rpc('update_project', { p_id: p.id, p_name: p.name, p_address: p.address, p_team: p.team_id, p_start: p.start_date, p_due: due }); await refresh(); toast(tr('newDue', { d: fDay(due) })); break; }
       case 'rej': ui.rejecting = el.dataset.t; render(); setTimeout(() => { const x = document.getElementById('rr'); if (x) x.focus(); }); break;
       case 'rej-cancel': ui.rejecting = null; render(); break;
+      case 'tok': case 'tunok': { const on = a === 'tok', t = S.tasks.find(x => x.id === el.dataset.t); if (!t) break; const prev = { at: t.approved_at, by: t.approved_by }; t.approved_at = on ? new Date().toISOString() : null; t.approved_by = on ? (S.me && S.me.id) : null; render(); try { await rpc('approve_task', { p_task: t.id, p_on: on }); if (on) toast(tr('approvedToast')); await refresh(); } catch (e) { t.approved_at = prev.at; t.approved_by = prev.by; render(); toast(errMsg(e)); } break; }
       case 'zoom': { const t = S.tasks.find(x => x.id === el.dataset.t); const u = t && photoUrl(t.photo_path); if (u) modal(`<img src="${esc(u)}" alt="${esc(t.title)}"><div class="zc"><span><b>${esc(t.title)}</b><span style="color:#8FA398"> · ${t.done_by ? esc(memName(t.done_by)) + ', ' : ''}${t.done_at ? fDT(t.done_at) : ''}</span> ${gpsChip(P(t.project_id) || {}, t)}</span><button class="btn btn-o btn-s" type="button" data-act="close">${tr('close')}</button></div>`, 'zoom'); break; }
       case 'ptab': ui.ptab = el.dataset.v; render(); break;
       case 'week': ui.week = el.dataset.d === '0' ? 0 : ui.week + Number(el.dataset.d); render(); break;
