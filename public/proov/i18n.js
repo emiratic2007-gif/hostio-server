@@ -1249,3 +1249,14 @@ it: {
     "it": {"toApprove": "Da approvare", "f_waiting": "In attesa", "tfNone": "Nessuna attività in questo filtro.", "toApproveShort": {"one": "foto da approvare", "other": "foto da approvare"}, "reviewNow": "Controlla", "rvOf": "Foto {i} di {n}", "rvDoneSome": "Controllo finito", "rvDoneAll": "Tutte le foto controllate", "rvDoneP": "Approvate: {a} · Rimandate: {b}", "sentBackShort": "Rimandata", "prev": "Precedente", "next": "Successiva", "rvKeys": "Tasti: ← → per muoversi, A per approvare, Esc per chiudere"}};
   for (const l in T) Object.assign(D[l], T[l]);
 })(window.PROOV_I18N);
+/* v28: company suspended by Proov */
+(function (D) {
+  const T = {
+    bs: { suspH: 'Pristup firmi je privremeno zaustavljen', suspP: 'Proov je privremeno zaustavio pristup za {org}. Podaci su sačuvani. Za više informacija piši na info@proovsite.com.', suspReason: 'Razlog: {r}' },
+    en: { suspH: 'Access to this company is paused', suspP: 'Proov has paused access for {org}. Your data is kept. For more information, write to info@proovsite.com.', suspReason: 'Reason: {r}' },
+    de: { suspH: 'Der Zugang zu dieser Firma ist pausiert', suspP: 'Proov hat den Zugang für {org} vorübergehend gesperrt. Ihre Daten bleiben erhalten. Mehr Informationen unter info@proovsite.com.', suspReason: 'Grund: {r}' },
+    fr: { suspH: 'L’accès à cette entreprise est suspendu', suspP: 'Proov a suspendu l’accès pour {org}. Vos données sont conservées. Pour en savoir plus, écrivez à info@proovsite.com.', suspReason: 'Motif : {r}' },
+    it: { suspH: 'L’accesso a questa azienda è sospeso', suspP: 'Proov ha sospeso l’accesso per {org}. I dati sono conservati. Per informazioni scrivi a info@proovsite.com.', suspReason: 'Motivo: {r}' }
+  };
+  for (const l in T) Object.assign(D[l], T[l]);
+})(window.PROOV_I18N);

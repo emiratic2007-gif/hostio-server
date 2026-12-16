@@ -595,6 +595,7 @@ async function loadMembership() {
   const m = (data || []).find(x => x.org_id === pref) || (data || [])[0];
   if (!m) return;
   S.me = m; S.org = m.organizations;
+  if (S.org && S.org.suspended_at) return;
   try { await loadAll(); }
   catch (e) { if (netErr(e) && await useSnap()) return; throw e; }
   await loadQueue(); subscribe(); flushQueue();
@@ -1187,6 +1188,11 @@ function wizard() {
       <button class="btn btn-g btn-lg btn-w" type="submit">${ic('check', 20, 2.4)} ${tr('openProov')}</button>`;
   }
   return `<div class="split">${sideHtml(st)}<div class="formwrap"><form class="form" data-form="wiz" novalidate>${formTop()}${ms}${b}</form></div></div>`;
+}
+function suspendedView() {
+  return `<div class="split">${sideHtml(0)}<div class="formwrap"><div class="form">${formTop()}
+    <h1>${tr('suspH')}</h1><p class="sub">${esc(tr('suspP', { org: S.org.name }))}</p>${S.org.suspended_reason ? `<p class="sub">${esc(tr('suspReason', { r: S.org.suspended_reason }))}</p>` : ''}
+    <a class="btn btn-o btn-lg btn-w" href="mailto:info@proovsite.com">info@proovsite.com</a><button class="btn btn-o btn-lg btn-w" data-act="logout">${tr('logout')}</button></div></div></div>`;
 }
 function noAccess() {
   return `<div class="split">${sideHtml(0)}<div class="formwrap"><div class="form">${formTop()}
@@ -2064,19 +2070,29 @@ const ADM_T = {
     kOrgs: 'Kompanije', kUsers: 'Korisnici', kActive: 'Aktivne (7 dana)', kProj: 'Projekti', kNewW: '+{n} ove sedmice', kLogin: '{n} sa prijavom', kOf: 'od {n}', kPhotos: '{n} slika',
     chart: 'Nove kompanije, zadnjih 30 dana', tOrgs: 'Kompanije', tUsers: 'Korisnici', tProj: 'Projekti', tAct: 'Aktivnost',
     search: 'Traži ime, mail, grad…', sNew: 'Najnovije', sAct: 'Zadnja aktivnost', sProj: 'Najviše projekata', sName: 'Ime A–Ž', showTest: 'Prikaži testne', csv: 'CSV',
-    reg: 'Registrovano {d}', last: 'Zadnja aktivnost {d}', never: 'nikad', owner: 'Vlasnik', members: 'Članovi', workers: 'Radnici', projects: 'Projekti', photos: 'Slike', ev7: 'Događaji 7d',
+    reg: 'Registrovano {d}', last: 'Zadnja aktivnost', never: 'nikad', owner: 'Vlasnik', members: 'Članovi', workers: 'Radnici', projects: 'Projekti', photos: 'Slike', ev7: 'Događaji 7d',
     test: 'test', verified: 'potvrđen mail', unverified: 'mail nije potvrđen', people: 'Ljudi', projList: 'Projekti', none: 'Ništa.', noRes: 'Nema rezultata za „{q}“.',
-    lastIn: 'Zadnja prijava', created: 'Dodan', noLogin: 'nije se prijavio', erased: 'obrisan', inactive: 'neaktivan', map: 'Lokacije projekata', noMap: 'Nijedan projekat nema lokaciju.', tasks: '{d}/{n} zadataka', hidden: '{n} testnih sakriveno', total: 'ukupno {n}' },
+    lastIn: 'Zadnja prijava', created: 'Dodan', noLogin: 'nije se prijavio', erased: 'obrisan', inactive: 'deaktiviran', map: 'Lokacije projekata', noMap: 'Nijedan projekat nema lokaciju.', tasks: '{d}/{n} zadataka', total: 'ukupno {n}',
+    team: 'Ekipa', managers: 'Menadžeri', ownersN: 'Vlasnik', manage: 'Upravljanje', edit: 'Uredi podatke', suspend: 'Suspenduj', unsuspend: 'Ponovo aktiviraj', del: 'Obriši kompaniju', suspended: 'Suspendovano',
+    suspendedSince: 'Suspendovano {d}. Niko iz ove firme ne može koristiti Proov dok je ne aktiviraš.', reason: 'Razlog', reasonPh: 'Npr. neplaćena pretplata (vide ga korisnici firme)', suspendGo: 'Suspenduj firmu', suspendP: 'Svi članovi firme će vidjeti ekran da je pristup zaustavljen. Podaci ostaju, otvoreno vrijeme rada se zatvara.',
+    cancel: 'Odustani', save: 'Sačuvaj', name: 'Naziv', city: 'Grad', industry: 'Djelatnost', delP: 'Ovo trajno briše firmu {org}: sve projekte, fotografije, ljude i njihove naloge koji nisu u drugoj firmi. Ne može se vratiti.', delType: 'Upiši naziv firme za potvrdu', delGo: 'Trajno obriši',
+    deact: 'Deaktiviraj', act: 'Aktiviraj', okSusp: 'Firma je suspendovana.', okUnsusp: 'Firma je ponovo aktivna.', okSave: 'Podaci firme su sačuvani.', okDel: 'Firma {org} je obrisana.', okMemOff: '{n} je deaktiviran.', okMemOn: '{n} je ponovo aktivan.', failed: 'Nije uspjelo: {e}',
+    onMap: 'Na mapi', due: 'Rok', start: 'Početak', started: 'Rad počeo', submitted: 'Predano', approved: 'Odobreno', lastAct: 'Zadnja aktivnost', nav: 'Navigacija', inProj: 'Na projektu', allSt: 'Svi', you: 'ti' },
   en: { title: 'Admin', back: 'Back to app', upd: 'Updated {t}', reload: 'Refresh', loading: 'Loading data…', noAccess: 'You don’t have access to the admin view.', noAccessP: 'Sign in with an account that has admin rights.', err: 'Data didn’t load.', retry: 'Try again',
     kOrgs: 'Companies', kUsers: 'Users', kActive: 'Active (7 days)', kProj: 'Projects', kNewW: '+{n} this week', kLogin: '{n} signed in', kOf: 'of {n}', kPhotos: '{n} photos',
     chart: 'New companies, last 30 days', tOrgs: 'Companies', tUsers: 'Users', tProj: 'Projects', tAct: 'Activity',
     search: 'Search name, email, city…', sNew: 'Newest', sAct: 'Last active', sProj: 'Most projects', sName: 'Name A–Z', showTest: 'Show test', csv: 'CSV',
-    reg: 'Registered {d}', last: 'Last active {d}', never: 'never', owner: 'Owner', members: 'Members', workers: 'Workers', projects: 'Projects', photos: 'Photos', ev7: 'Events 7d',
+    reg: 'Registered {d}', last: 'Last active', never: 'never', owner: 'Owner', members: 'Members', workers: 'Workers', projects: 'Projects', photos: 'Photos', ev7: 'Events 7d',
     test: 'test', verified: 'email confirmed', unverified: 'email not confirmed', people: 'People', projList: 'Projects', none: 'Nothing.', noRes: 'No results for “{q}”.',
-    lastIn: 'Last sign-in', created: 'Added', noLogin: 'never signed in', erased: 'erased', inactive: 'inactive', map: 'Project locations', noMap: 'No project has a location.', tasks: '{d}/{n} tasks', hidden: '{n} test hidden', total: '{n} total' }
+    lastIn: 'Last sign-in', created: 'Added', noLogin: 'never signed in', erased: 'erased', inactive: 'deactivated', map: 'Project locations', noMap: 'No project has a location.', tasks: '{d}/{n} tasks', total: '{n} total',
+    team: 'Team', managers: 'Managers', ownersN: 'Owner', manage: 'Manage', edit: 'Edit details', suspend: 'Suspend', unsuspend: 'Reactivate', del: 'Delete company', suspended: 'Suspended',
+    suspendedSince: 'Suspended {d}. Nobody from this company can use Proov until you reactivate it.', reason: 'Reason', reasonPh: 'E.g. unpaid subscription (shown to the company’s users)', suspendGo: 'Suspend company', suspendP: 'Everyone in the company will see a screen saying access is paused. Data is kept and open work time is closed.',
+    cancel: 'Cancel', save: 'Save', name: 'Name', city: 'City', industry: 'Industry', delP: 'This permanently deletes {org}: all projects, photos, people and their accounts that aren’t in another company. It can’t be undone.', delType: 'Type the company name to confirm', delGo: 'Delete permanently',
+    deact: 'Deactivate', act: 'Activate', okSusp: 'Company suspended.', okUnsusp: 'Company reactivated.', okSave: 'Company details saved.', okDel: '{org} was deleted.', okMemOff: '{n} deactivated.', okMemOn: '{n} is active again.', failed: 'Didn’t work: {e}',
+    onMap: 'On map', due: 'Due', start: 'Start', started: 'Work started', submitted: 'Submitted', approved: 'Approved', lastAct: 'Last activity', nav: 'Directions', inProj: 'On project', allSt: 'All', you: 'you' }
 };
 const at = (k, v) => fill((ADM_T[LANG] || ADM_T.en)[k] != null ? (ADM_T[LANG] || ADM_T.en)[k] : ADM_T.en[k], v);
-const A = () => ui.adm || (ui.adm = { d: null, at: 0, loading: false, err: null, tab: 'orgs', q: '', sort: 'new', test: false, open: {} });
+const A = () => ui.adm || (ui.adm = { d: null, at: 0, loading: false, err: null, tab: 'orgs', q: '', sort: 'new', test: false, open: {}, mode: {}, busy: false, ms: '' });
 async function admLoad() {
   const s = A(); if (s.loading) return;
   s.loading = true; s.err = null; if (!s.d) softRender();
@@ -2084,9 +2100,12 @@ async function admLoad() {
   catch (e) { s.err = /forbidden/i.test((e && e.message) || '') ? 'forbidden' : 'err'; }
   s.loading = false; if (parts()[0] === 'admin') softRender();
 }
+const ROLE_ORD = { owner: 0, manager: 1, worker: 2 };
 const admRole = r => roleName({ role: r });
 const admAgo = ts => ts ? fDT(ts) : at('never');
 const admFold = (...xs) => fold(xs.filter(Boolean).join(' '));
+const admOrg = id => A().d.orgs.find(o => o.id === id);
+const byRole = (a, b) => (ROLE_ORD[a.role] ?? 3) - (ROLE_ORD[b.role] ?? 3) || (a.erased - b.erased) || String(a.name).localeCompare(String(b.name));
 function admOrgs() {
   const s = A(), q = fold(s.q.trim());
   let list = s.d.orgs.filter(o => s.test || !o.test);
@@ -2099,62 +2118,103 @@ function admOrgs() {
 const admTestIds = () => new Set(A().d.orgs.filter(o => o.test).map(o => o.id));
 function admUsers() {
   const s = A(), q = fold(s.q.trim()), tst = admTestIds();
-  return s.d.users.filter(u => (s.test || !tst.has(u.org_id)) && (!q || admFold(u.name, u.email, u.phone, u.org, admRole(u.role)).includes(q)));
+  return s.d.users.filter(u => (s.test || !tst.has(u.org_id)) && (!q || admFold(u.name, u.email, u.phone, u.org, u.team, admRole(u.role)).includes(q)));
 }
 function admProjects() {
   const s = A(), q = fold(s.q.trim()), tst = admTestIds();
-  return s.d.projects.filter(p => (s.test || !tst.has(p.org_id)) && (!q || admFold(p.name, p.org, p.address).includes(q)));
+  return s.d.projects.filter(p => (s.test || !tst.has(p.org_id)) && (!s.ms || p.status === s.ms) && (!q || admFold(p.name, p.org, p.address, p.team, ...(p.people || [])).includes(q)));
 }
 function admEvents() {
   const s = A(), q = fold(s.q.trim()), tst = admTestIds();
   return s.d.events.filter(e => (s.test || !tst.has(e.org_id)) && (!q || admFold(e.org, e.who, e.project, e.kind).includes(q)));
 }
 const mailA = e => e ? `<a href="mailto:${esc(e)}">${esc(e)}</a>` : '<span class="mut">—</span>';
+const telA = p => p ? `<a href="tel:${esc(p.replace(/[^\d+]/g, ''))}">${esc(p)}</a>` : '';
+const isMe = u => S.session && u.email && u.email === S.session.user.email;
+function admMemberLi(u) {
+  const can = !u.erased && !isMe(u), busy = A().busy;
+  return `<li class="${u.active && !u.erased ? '' : 'adm-off'}"><span class="grow"><span class="b6">${esc(u.name)}</span> <span class="xs mut adm-um">${esc(admRole(u.role))}${u.position ? ', ' + esc(u.position) : ''}${u.team ? ', ' + esc(at('team')) + ' ' + esc(u.team) : ''}</span>${u.erased ? ` <span class="pill p-plan">${at('erased')}</span>` : !u.active ? ` <span class="pill p-rew">${at('inactive')}</span>` : ''}
+    <br><span class="xs">${u.email ? mailA(u.email) : `<span class="mut">${at('noLogin')}</span>`}${u.phone ? ' ' + telA(u.phone) : ''}</span>
+    ${u.last_sign_in ? `<br><span class="xs mut">${at('lastIn')}: ${esc(admAgo(u.last_sign_in))}</span>` : ''}</span>
+    ${can ? `<button class="btn btn-o btn-s adm-mb ${u.active ? '' : 'on'}" type="button" data-adm="mem" data-v="${u.id}" data-on="${u.active ? 0 : 1}" ${busy ? 'disabled' : ''}>${at(u.active ? 'deact' : 'act')}</button>` : ''}</li>`;
+}
+function admManage(o) {
+  const s = A(), m = s.mode[o.id], busy = s.busy ? 'disabled' : '';
+  const btns = `<div class="acts adm-acts">
+    <button class="btn btn-o btn-s" type="button" data-adm="mode" data-v="${o.id}" data-m="edit" aria-pressed="${m === 'edit'}">${ic('edit', 16, 2)} ${at('edit')}</button>
+    ${o.suspended_at ? `<button class="btn btn-p btn-s" type="button" data-adm="unsusp" data-v="${o.id}" ${busy}>${ic('check', 16, 2)} ${at('unsuspend')}</button>`
+      : `<button class="btn btn-o btn-s adm-warn" type="button" data-adm="mode" data-v="${o.id}" data-m="susp" aria-pressed="${m === 'susp'}">${ic('lock', 16, 2)} ${at('suspend')}</button>`}
+    <button class="btn btn-o btn-s adm-dang" type="button" data-adm="mode" data-v="${o.id}" data-m="del" aria-pressed="${m === 'del'}">${ic('trash', 16, 2)} ${at('del')}</button></div>`;
+  let form = '';
+  if (m === 'edit') form = `<form class="adm-form" data-admf="edit" data-v="${o.id}"><div class="f2">
+      <div class="fld"><label for="ae-n-${o.id}">${at('name')}</label><input id="ae-n-${o.id}" name="name" value="${esc(o.name)}" required minlength="2" maxlength="120"></div>
+      <div class="fld"><label for="ae-c-${o.id}">${at('city')}</label><input id="ae-c-${o.id}" name="city" value="${esc(o.city || '')}" maxlength="120"></div></div>
+      <div class="fld"><label for="ae-i-${o.id}">${at('industry')}</label><select id="ae-i-${o.id}" name="industry">${IND_KEYS.map(k => `<option value="${k}" ${o.industry === k ? 'selected' : ''}>${esc(indName(k))}</option>`).join('')}${IND_KEYS.includes(o.industry) ? '' : `<option value="${esc(o.industry || '')}" selected>${esc(o.industry || '—')}</option>`}</select></div>
+      <div class="acts"><button class="btn btn-p btn-s" ${busy}>${at('save')}</button><button class="btn btn-o btn-s" type="button" data-adm="mode" data-v="${o.id}" data-m="">${at('cancel')}</button></div></form>`;
+  else if (m === 'susp') form = `<form class="adm-form adm-fw" data-admf="susp" data-v="${o.id}"><p class="sm">${at('suspendP')}</p>
+      <div class="fld"><label for="as-r-${o.id}">${at('reason')}</label><input id="as-r-${o.id}" name="reason" maxlength="500" placeholder="${esc(at('reasonPh'))}"></div>
+      <div class="acts"><button class="btn btn-s adm-bw" ${busy}>${ic('lock', 16, 2)} ${at('suspendGo')}</button><button class="btn btn-o btn-s" type="button" data-adm="mode" data-v="${o.id}" data-m="">${at('cancel')}</button></div></form>`;
+  else if (m === 'del') form = `<form class="adm-form adm-fd" data-admf="del" data-v="${o.id}"><p class="sm">${esc(at('delP', { org: o.name }))}</p>
+      <div class="fld"><label for="ad-n-${o.id}">${at('delType')}: <b>${esc(o.name)}</b></label><input id="ad-n-${o.id}" name="confirm" autocomplete="off" data-admdel="${esc(o.name)}"></div>
+      <div class="acts"><button class="btn btn-d btn-s" disabled>${ic('trash', 16, 2)} ${at('delGo')}</button><button class="btn btn-o btn-s" type="button" data-adm="mode" data-v="${o.id}" data-m="">${at('cancel')}</button></div></form>`;
+  return `<section class="adm-mg"><h3>${at('manage')}</h3>
+    ${o.suspended_at ? `<div class="banner b-red adm-sban">${ic('lock', 18, 2)}<span>${esc(at('suspendedSince', { d: fFull(o.suspended_at) }))}${o.suspended_reason ? `<br><b>${at('reason')}:</b> ${esc(o.suspended_reason)}` : ''}</span></div>` : ''}
+    ${btns}${form}</section>`;
+}
 function admOrgCard(o) {
   const s = A(), open = !!s.open[o.id], ow = o.owner || {};
-  const people = s.d.users.filter(u => u.org_id === o.id), projs = s.d.projects.filter(p => p.org_id === o.id);
+  const people = s.d.users.filter(u => u.org_id === o.id).sort(byRole), projs = s.d.projects.filter(p => p.org_id === o.id);
   const stat = (i, lab, n) => `<span class="adm-st">${ic(i, 15, 2)}${esc(lab)} <b class="tn">${n}</b></span>`;
-  return `<article class="card adm-org ${open ? 'open' : ''}">
+  return `<article class="card adm-org ${open ? 'open' : ''} ${o.suspended_at ? 'susp' : ''}" id="ao-${o.id}">
     <button class="adm-oh" type="button" data-adm="open" data-v="${o.id}" aria-expanded="${open}">
       <span class="adm-av" aria-hidden="true">${esc(initials(o.name))}</span>
-      <span class="grow"><span class="adm-on">${esc(o.name)}${o.test ? ` <span class="pill p-plan">${at('test')}</span>` : ''}</span>
+      <span class="grow"><span class="adm-on">${esc(o.name)}${o.test ? ` <span class="pill p-plan">${at('test')}</span>` : ''}${o.suspended_at ? ` <span class="pill p-rew">${at('suspended')}</span>` : ''}</span>
         <span class="xs mut adm-meta">${[indName(o.industry), o.city].filter(Boolean).map(esc).join(', ')}${o.city || o.industry ? '<br>' : ''}${at('reg', { d: fFull(o.created_at) })}</span></span>
-      <span class="adm-last xs"><span class="mut">${at('last', { d: '' }).trim()}</span><b>${esc(admAgo(o.last_activity))}</b></span>
+      <span class="adm-last xs"><span class="mut">${at('last')}</span><b>${esc(admAgo(o.last_activity))}</b></span>
       <span class="adm-chev" aria-hidden="true">${ic('next', 18, 2)}</span>
     </button>
     <div class="adm-ob">
-      <div class="adm-owner"><span class="xs mut">${at('owner')}</span><span class="b6">${esc(ow.name || '—')}</span>${mailA(ow.email)}${ow.phone ? `<a href="tel:${esc(ow.phone.replace(/[^\d+]/g, ''))}">${esc(ow.phone)}</a>` : ''}<span class="pill ${ow.verified ? 'p-done' : 'p-rev'}">${at(ow.verified ? 'verified' : 'unverified')}</span></div>
+      <div class="adm-owner"><span class="xs mut">${at('owner')}</span><span class="b6">${esc(ow.name || '—')}</span>${mailA(ow.email)}${telA(ow.phone)}<span class="pill ${ow.verified ? 'p-done' : 'p-rev'}">${at(ow.verified ? 'verified' : 'unverified')}</span></div>
       <div class="adm-sts">${stat('team', at('members'), o.members)}${stat('user', at('workers'), o.workers)}${stat('folder', at('projects'), o.projects)}${stat('cam', at('photos'), o.photos)}${stat('hist', at('ev7'), o.events_7d)}</div>
     </div>
     ${open ? `<div class="adm-x">
+      ${admManage(o)}
       <h3>${at('people')} <span class="mut">${people.length}</span></h3>
-      <ul class="adm-mini">${people.map(u => `<li><span class="grow"><span class="b6">${esc(u.name)}</span> <span class="xs mut">${esc(admRole(u.role))}${u.position ? ', ' + esc(u.position) : ''}${u.erased ? ', ' + at('erased') : !u.active ? ', ' + at('inactive') : ''}</span><br><span class="xs">${u.email ? mailA(u.email) : `<span class="mut">${at('noLogin')}</span>`}</span></span>${u.last_sign_in ? `<span class="xs mut adm-r"><span class="adm-lb">${at('lastIn')}: </span>${esc(admAgo(u.last_sign_in))}</span>` : ''}</li>`).join('') || `<li class="mut">${at('none')}</li>`}</ul>
+      <ul class="adm-mini">${people.map(admMemberLi).join('') || `<li class="mut">${at('none')}</li>`}</ul>
       <h3>${at('projList')} <span class="mut">${projs.length}</span></h3>
       <ul class="adm-mini">${projs.map(p => admProjLi(p, false)).join('') || `<li class="mut">${at('none')}</li>`}</ul>
     </div>` : ''}
   </article>`;
 }
 function admProjLi(p, withOrg) {
-  const st = ST[p.status] || ['', 'plan'], pct = p.tasks ? Math.round(p.done / p.tasks * 100) : 0;
+  const st = ST[p.status] || ['', 'plan'], pct = p.tasks ? Math.round(p.done / p.tasks * 100) : 0, has = p.lat != null && p.lng != null;
   return `<li><span class="grow"><span class="b6">${esc(p.name)}</span>${withOrg ? ` <span class="xs mut">${esc(p.org)}</span>` : ''}<br><span class="xs mut">${p.address ? esc(p.address) : '—'}</span></span>
-    <span class="adm-r"><span class="pill p-${st[1]}">${esc(st[0] ? tr(st[0]) : p.status)}</span><span class="xs mut tn">${at('tasks', { d: p.done, n: p.tasks })}</span><span class="adm-bar" aria-hidden="true"><i style="width:${pct}%"></i></span></span></li>`;
+    <span class="adm-r"><span class="pill p-${st[1]}">${esc(st[0] ? tr(st[0]) : p.status)}</span><span class="xs mut tn">${at('tasks', { d: p.done, n: p.tasks })}</span><span class="adm-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>
+    ${withOrg && has ? `<button class="btn btn-o btn-s adm-fly" type="button" data-adm="fly" data-v="${p.id}">${ic('pin', 15, 2)} ${at('onMap')}</button>` : ''}</span></li>`;
+}
+function admUsersView(l) {
+  const groups = new Map();
+  l.forEach(u => { if (!groups.has(u.org_id)) groups.set(u.org_id, []); groups.get(u.org_id).push(u); });
+  const orgs = A().d.orgs, ord = [...groups.keys()].sort((a, b) => { const x = orgs.find(o => o.id === a), y = orgs.find(o => o.id === b); return Date.parse((y || {}).created_at || 0) - Date.parse((x || {}).created_at || 0); });
+  return ord.map(id => {
+    const us = groups.get(id).sort(byRole), o = orgs.find(x => x.id === id) || { name: us[0].org };
+    const cnt = r => us.filter(u => u.role === r).length;
+    const sub = [[cnt('owner'), 'ownersN'], [cnt('manager'), 'managers'], [cnt('worker'), 'workers']].filter(x => x[0]).map(([n, k]) => `${at(k)} ${n}`).join(', ');
+    return `<section class="card adm-grp"><button class="adm-gh" type="button" data-adm="goorg" data-v="${id}"><span class="adm-av sm" aria-hidden="true">${esc(initials(o.name))}</span><span class="grow"><span class="b6">${esc(o.name)}</span>${o.suspended_at ? ` <span class="pill p-rew">${at('suspended')}</span>` : ''}<br><span class="xs mut">${esc(sub)}${o.city ? ', ' + esc(o.city) : ''}</span></span>${ic('next', 16, 2)}</button>
+      <ul class="adm-mini adm-gl">${us.map(admMemberLi).join('')}</ul></section>`;
+  }).join('');
 }
 function admList() {
-  const s = A(), d = s.d, q = s.q.trim();
+  const s = A(), q = s.q.trim();
   const empty = `<div class="card adm-empty mut">${q ? esc(at('noRes', { q })) : at('none')}</div>`;
   if (s.tab === 'orgs') { const l = admOrgs(); return l.length ? l.map(admOrgCard).join('') : empty; }
-  if (s.tab === 'users') {
-    const l = admUsers(); if (!l.length) return empty;
-    return `<div class="card adm-tbl"><div class="adm-u adm-uh xs mut"><span>${tr('name')}</span><span>E-mail</span><span>${at('tOrgs')}</span><span>${at('created')}</span><span>${at('lastIn')}</span></div>${l.map(u => `<div class="adm-u">
-      <span><span class="b6">${esc(u.name)}</span><span class="xs mut adm-role">${esc(admRole(u.role))}${u.erased ? ', ' + at('erased') : ''}</span></span>
-      <span class="adm-em">${u.email ? mailA(u.email) : `<span class="mut xs">${at('noLogin')}</span>`}${u.phone ? `<br><a class="xs" href="tel:${esc(u.phone.replace(/[^\d+]/g, ''))}">${esc(u.phone)}</a>` : ''}</span>
-      <span class="sm">${esc(u.org)}</span>
-      <span class="xs mut"><span class="adm-lb">${at('created')}: </span>${esc(fFull(u.created_at))}</span>
-      <span class="xs"><span class="adm-lb mut">${at('lastIn')}: </span>${u.last_sign_in ? esc(admAgo(u.last_sign_in)) : '<span class="mut">—</span>'}</span></div>`).join('')}</div>`;
-  }
+  if (s.tab === 'users') { const l = admUsers(); return l.length ? admUsersView(l) : empty; }
   if (s.tab === 'proj') {
-    const l = admProjects(), pins = l.filter(p => p.lat != null && p.lng != null).map(p => [p.lat, p.lng, p.name, p.org]);
-    return `<section class="card adm-mapc"><h3>${at('map')}</h3>${pins.length ? `<div class="adm-map" data-admmap="${esc(JSON.stringify(pins))}"></div>` : `<p class="mut sm">${at('noMap')}</p>`}</section>
+    const l = admProjects(), pins = l.filter(p => p.lat != null && p.lng != null).map(p => p.id);
+    const sts = ['in_progress', 'review', 'rework', 'planned', 'completed'].filter(k => s.d.projects.some(p => p.status === k));
+    return `<section class="card adm-mapc"><div class="sb"><h3>${at('map')}</h3><span class="xs mut">${pins.length}/${l.length}</span></div>
+      <div class="adm-msf">${[['', at('allSt')], ...sts.map(k => [k, tr(ST[k][0])])].map(([k, lab]) => `<button class="chip adm-sc ${k ? 'p-' + ST[k][1] : ''}" type="button" data-adm="ms" data-v="${k}" aria-pressed="${s.ms === k}">${esc(lab)}</button>`).join('')}</div>
+      ${pins.length ? `<div class="adm-map" data-admmap="${esc(JSON.stringify(pins))}"></div>` : `<p class="mut sm">${at('noMap')}</p>`}</section>
       ${l.length ? `<ul class="card adm-mini adm-pl">${l.map(p => admProjLi(p, true)).join('')}</ul>` : empty}`;
   }
   const l = admEvents(); if (!l.length) return empty;
@@ -2170,7 +2230,7 @@ function admChart(d) {
 function adminPage() {
   const s = A();
   if (!s.d && !s.err && !s.loading) admLoad();
-  else if (s.d && !s.loading && Date.now() - s.at > 60e3) admLoad();
+  else if (s.d && !s.loading && !s.busy && Date.now() - s.at > 60e3) admLoad();
   const top = `<header class="adm-top"><a class="logo adm-logo" href="#/" aria-label="Proov">${LOGO(20, true)}</a><span class="adm-tag">${at('title')}</span><span class="grow"></span>
     ${s.d ? `<span class="xs adm-upd">${at('upd', { t: fT(s.at) })}</span><button class="ibtn adm-ib" type="button" data-adm="reload" aria-label="${esc(at('reload'))}" title="${esc(at('reload'))}">${ic('refresh', 19, 2)}</button>` : ''}
     <a class="btn btn-s adm-back" href="#/">${ic('back', 16, 2)}<span>${at('back')}</span></a></header>`;
@@ -2202,23 +2262,58 @@ function adminPage() {
 function admCsv() {
   const s = A(), q = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
   let rows, name;
-  if (s.tab === 'users') { name = 'korisnici'; rows = [['name', 'email', 'phone', 'role', 'company', 'added', 'last_sign_in'], ...admUsers().map(u => [u.name, u.email, u.phone, u.role, u.org, u.created_at, u.last_sign_in])]; }
-  else { name = 'kompanije'; rows = [['company', 'industry', 'city', 'registered', 'owner', 'email', 'phone', 'members', 'workers', 'projects', 'photos', 'last_activity'], ...admOrgs().map(o => [o.name, indName(o.industry), o.city, o.created_at, o.owner && o.owner.name, o.owner && o.owner.email, o.owner && o.owner.phone, o.members, o.workers, o.projects, o.photos, o.last_activity])]; }
+  if (s.tab === 'users') { name = 'korisnici'; rows = [['company', 'role', 'name', 'email', 'phone', 'team', 'active', 'added', 'last_sign_in'], ...admUsers().sort((a, b) => String(a.org).localeCompare(String(b.org)) || byRole(a, b)).map(u => [u.org, u.role, u.name, u.email, u.phone, u.team, u.active && !u.erased ? 'yes' : 'no', u.created_at, u.last_sign_in])]; }
+  else { name = 'kompanije'; rows = [['company', 'industry', 'city', 'registered', 'suspended', 'owner', 'email', 'phone', 'members', 'workers', 'projects', 'photos', 'last_activity'], ...admOrgs().map(o => [o.name, indName(o.industry), o.city, o.created_at, o.suspended_at || '', o.owner && o.owner.name, o.owner && o.owner.email, o.owner && o.owner.phone, o.members, o.workers, o.projects, o.photos, o.last_activity])]; }
   const blob = new Blob(['﻿' + rows.map(r => r.map(q).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `proov-${name}-${isoD(new Date())}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 function admRelist() { const el = document.getElementById('admlist'); if (el) { el.innerHTML = admList(); mountAdmMap(); } }
+/* map: coloured pin per status, popup with the project's key facts, list buttons fly to a pin */
+const ADM_PIN = { planned: '#64685F', in_progress: '#2F5FC4', review: '#E7A93B', rework: '#B3261E', completed: '#2F7A18' };
+let ADM_MAP = null;
+function admPopup(p) {
+  const st = ST[p.status] || ['', 'plan'], pct = p.tasks ? Math.round(p.done / p.tasks * 100) : 0, o = admOrg(p.org_id) || {}, ow = o.owner || {};
+  const row = (k, v) => v ? `<div class="adm-pr"><span>${esc(k)}</span><b>${v}</b></div>` : '';
+  const day = x => x ? esc(fDate(x)) : '', dt = x => x ? esc(fDT(x)) : '';
+  return `<div class="adm-pop"><div class="adm-pt">${esc(p.name)}</div><div class="adm-po">${esc(p.org)}</div>
+    <div class="adm-pp"><span class="pill p-${st[1]}">${esc(st[0] ? tr(st[0]) : p.status)}</span><span class="tn">${esc(at('tasks', { d: p.done, n: p.tasks }))}</span></div>
+    <span class="adm-bar wide" aria-hidden="true"><i style="width:${pct}%"></i></span>
+    ${p.address ? `<div class="adm-pa">${ic('pin', 14, 2)} ${esc(p.address)}</div>` : ''}
+    ${row(at('photos'), String(p.photos))}${row(at('start'), day(p.start_date))}${row(at('due'), day(p.due_date))}${row(at('started'), dt(p.started_at))}${row(at('submitted'), dt(p.submitted_at))}${row(at('approved'), dt(p.approved_at))}${row(at('lastAct'), dt(p.last_activity))}
+    ${row(at('team'), p.team ? esc(p.team) : '')}${row(at('inProj'), (p.people || []).length ? esc(p.people.join(', ')) : '')}
+    ${row(at('owner'), ow.name ? `${esc(ow.name)}${ow.email ? `<br><a href="mailto:${esc(ow.email)}">${esc(ow.email)}</a>` : ''}` : '')}
+    <div class="adm-pb"><a class="btn btn-o btn-s" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}" target="_blank" rel="noopener">${ic('pin', 14, 2)} ${at('nav')}</a><button class="btn btn-o btn-s" type="button" data-adm="goorg" data-v="${p.org_id}">${esc(at('tOrgs'))}</button></div></div>`;
+}
 async function mountAdmMap() {
   const el = app.querySelector('[data-admmap]:not(.on)'); if (!el) return;
   el.classList.add('on');
   let L; try { L = await loadL(); } catch (_) { el.classList.add('fail'); return; }
   if (!document.body.contains(el)) return;
-  const pins = JSON.parse(el.dataset.admmap);
-  const m = L.map(el, { scrollWheelZoom: false, dragging: !TOUCH, tap: !TOUCH });
+  const ids = JSON.parse(el.dataset.admmap), ps = ids.map(id => A().d.projects.find(p => p.id === id)).filter(Boolean);
+  const m = L.map(el, { scrollWheelZoom: false, zoomControl: true, dragging: true, tap: true, worldCopyJump: true });
   m.attributionControl.setPrefix(false);
   L.tileLayer(TILE, { maxZoom: 19, attribution: ATTR }).addTo(m);
-  const pts = pins.map(([a, b, n, o]) => { L.marker([a, b], { icon: L.divIcon({ className: 'ppin', html: `<span>${esc(initials(o))}</span>`, iconSize: [36, 36], iconAnchor: [18, 18] }), title: n }).bindTooltip(`<b>${esc(n)}</b><br>${esc(o)}`, { direction: 'top', offset: [0, -16] }).addTo(m); return [a, b]; });
+  m.on('click focus', () => m.scrollWheelZoom.enable()); m.on('mouseout blur', () => m.scrollWheelZoom.disable());
+  const mk = {};
+  const pts = ps.map(p => {
+    const c = ADM_PIN[p.status] || ADM_PIN.planned;
+    mk[p.id] = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: 'ppin adm-pin', html: `<span style="background:${c}">${esc(initials(p.org))}</span>`, iconSize: [36, 36], iconAnchor: [18, 18], popupAnchor: [0, -16] }), title: p.name, keyboard: true })
+      .bindPopup(() => admPopup(p), { maxWidth: 300, minWidth: 240, autoPanPaddingTopLeft: [56, 16], autoPanPaddingBottomRight: [16, 16], className: 'adm-lp' })
+      .bindTooltip(`<b>${esc(p.name)}</b><br>${esc(p.org)}`, { direction: 'top', offset: [0, -16] }).addTo(m);
+    return [p.lat, p.lng];
+  });
   if (pts.length === 1) m.setView(pts[0], 12); else m.fitBounds(L.latLngBounds(pts).pad(0.25), { maxZoom: 12 });
+  ADM_MAP = { m, mk };
+}
+function admFly(id) {
+  const el = app.querySelector('.adm-map'); if (!el || !ADM_MAP || !ADM_MAP.mk[id]) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const k = ADM_MAP.mk[id]; ADM_MAP.m.flyTo(k.getLatLng(), 14, { duration: .6 }); setTimeout(() => k.openPopup(), 650);
+}
+async function admRun(fn, okMsg) {
+  const s = A(); if (s.busy) return; s.busy = true; admRelist();
+  try { await fn(); toast(okMsg); s.busy = false; s.at = 0; await admLoad(); }
+  catch (e) { s.busy = false; admRelist(); toast(at('failed', { e: (e && e.message) || '?' }), null, null, true); }
 }
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-adm]'); if (!el) return;
@@ -2227,8 +2322,26 @@ document.addEventListener('click', e => {
   else if (k === 'tab') { if (s.tab !== v) { s.tab = v; render(); } }
   else if (k === 'open') { s.open[v] = !s.open[v]; admRelist(); const b = app.querySelector(`[data-adm="open"][data-v="${v}"]`); if (b) b.focus({ preventScroll: true }); }
   else if (k === 'csv') admCsv();
+  else if (k === 'ms') { s.ms = v; admRelist(); }
+  else if (k === 'fly') admFly(v);
+  else if (k === 'goorg') { s.tab = 'orgs'; s.q = ''; s.open[v] = true; const o = admOrg(v); if (o && o.test) s.test = true; render(); requestAnimationFrame(() => { const c = document.getElementById('ao-' + v); if (c) c.scrollIntoView({ block: 'start' }); }); }
+  else if (k === 'mode') { const m = el.dataset.m || null; s.mode[v] = s.mode[v] === m ? null : m; admRelist(); const f = app.querySelector(`[data-admf][data-v="${v}"] input`); if (f) f.focus(); }
+  else if (k === 'unsusp') admRun(() => rpc('admin_suspend_org', { p_org: v, p_on: false, p_reason: null }), at('okUnsusp'));
+  else if (k === 'mem') { const u = s.d.users.find(x => x.id === v), on = el.dataset.on === '1'; admRun(() => rpc('admin_set_member_active', { p_member: v, p_on: on }), at(on ? 'okMemOn' : 'okMemOff', { n: u ? u.name : '' })); }
 });
-document.addEventListener('input', e => { if (e.target.id === 'admq') { A().q = e.target.value; admRelist(); } });
+document.addEventListener('submit', e => {
+  const f = e.target.closest('[data-admf]'); if (!f) return;
+  e.preventDefault(); e.stopPropagation();
+  const s = A(), v = f.dataset.v, o = admOrg(v), fd = new FormData(f), kind = f.dataset.admf;
+  if (kind === 'edit') admRun(async () => { await rpc('admin_update_org', { p_org: v, p_name: fd.get('name'), p_city: fd.get('city'), p_industry: fd.get('industry') }); s.mode[v] = null; }, at('okSave'));
+  else if (kind === 'susp') admRun(async () => { await rpc('admin_suspend_org', { p_org: v, p_on: true, p_reason: fd.get('reason') }); s.mode[v] = null; }, at('okSusp'));
+  else if (kind === 'del' && o && String(fd.get('confirm')).trim() === o.name.trim()) admRun(async () => { await acct({ action: 'admin_delete_org', org_id: v, confirm: fd.get('confirm') }); s.mode[v] = null; delete s.open[v]; }, at('okDel', { org: o.name }));
+}, true);
+document.addEventListener('input', e => {
+  if (e.target.id === 'admq') { A().q = e.target.value; admRelist(); }
+  const dn = e.target.dataset && e.target.dataset.admdel;
+  if (dn != null) { const b = e.target.form.querySelector('.btn-d'); if (b) b.disabled = e.target.value.trim() !== dn.trim(); }
+});
 document.addEventListener('change', e => {
   if (e.target.id === 'adms') { A().sort = e.target.value; admRelist(); }
   else if (e.target.id === 'admt') { A().test = e.target.checked; render(); }
@@ -2257,7 +2370,8 @@ function render() {
   else if (!S.me) {
     if (a === 'start' || !(S.session.user.user_metadata || {}).invited) { if (!ui.wiz || ui.wiz.step < 2) ui.wiz = Object.assign(ui.wiz || {}, { step: 2, teams: [{ name: tr('team') + ' 1', sub: false }] }); html = wizard(); }
     else html = noAccess();
-  } else if (a === 'start' && ui.wiz && ui.wiz.step >= 3) html = wizard();
+  } else if (S.org && S.org.suspended_at) html = suspendedView();
+  else if (a === 'start' && ui.wiz && ui.wiz.step >= 3) html = wizard();
   else if (S.me.role !== 'owner' && !S.me.privacy_ack_at) html = privacyGate();
   else if (isMgr()) {
     if (a === 'izvjestaj' && b) html = reportPage(b);
