@@ -68,7 +68,7 @@ const fmt = o => new Intl.DateTimeFormat(loc(), o);
 const fDay = s => fmt({ day: 'numeric', month: 'numeric' }).format(pd(s));
 const fDate = s => fmt({ day: 'numeric', month: 'numeric', year: 'numeric' }).format(pd(s));
 const fT = ts => fmt({ hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
-const fDT = ts => { const d = new Date(ts), t = today0(); if (sameDay(d, t)) return tr('todayAt', { t: fT(ts) }); if (sameDay(d, addD(t, -1))) return tr('yesterdayAt', { t: fT(ts) }); return tr('dateAt', { d: fDay(isoD(d)), t: fT(ts) }); };
+const fDT = ts => { if (!ts) return '—'; const d = new Date(ts), t = today0(); if (sameDay(d, t)) return tr('todayAt', { t: fT(ts) }); if (sameDay(d, addD(t, -1))) return tr('yesterdayAt', { t: fT(ts) }); return tr('dateAt', { d: fDay(isoD(d)), t: fT(ts) }); };
 const fFull = ts => fmt({ day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
 const longDate = d => cap(fmt({ weekday: 'long', day: 'numeric', month: 'long' }).format(d));
 const dayHead = d => cap(fmt({ weekday: 'short', day: 'numeric' }).format(d));
@@ -191,13 +191,13 @@ const U = k => Object.assign(new Error(tr(k)), { user: true });
 
 /* ================= state ================= */
 const S = { session: null, me: null, org: null, teams: [], members: [], invites: {}, templates: [], projects: [], tasks: [], events: [], queue: [], pm: [], profiles: {}, sessions: [], loaded: false, booting: true };
-const ui = { last: null, wiz: null, filter: 'all', ptab: 'active', week: 0, rejecting: null, draft: null, tpl: null, tplKey: null };
+const ui = { last: null, wiz: null, filter: 'all', tf: 'all', tfp: null, rv: null, ptab: 'active', week: 0, rejecting: null, draft: null, tpl: null, tplKey: null };
 let tasksBy = {};
 const isMgr = () => !!S.me && (S.me.role === 'owner' || S.me.role === 'manager');
 const P = id => S.projects.find(p => p.id === id);
 const teamName = id => { const t = S.teams.find(x => x.id === id); return t ? t.name : tr('noTeam'); };
 const apvOf = t => { if (!t || t.status !== 'done') return null; if (t.approved_at) return { at: t.approved_at, by: t.approved_by }; const p = S.projects.find(x => x.id === t.project_id); return p && p.status === 'completed' ? { at: p.approved_at, by: p.approved_by } : null; };
-const apvLine = (t, cls = '') => { const a = apvOf(t); return a ? `<div class="apv ${cls}">${ic('check', 14, 3)}<span>${esc(a.by ? tr('approvedBy', { n: memName(a.by) }) : tr('tl_approved'))}${a.at ? ', ' + fDT(a.at) : ''}</span></div>` : ''; };
+const apvLine = (t, cls = '') => { const a = apvOf(t); return a ? `<div class="apv ${cls}">${ic('check', 14, 3)}<span>${esc(a.by ? tr('approvedByN', { n: memName(a.by) }) : tr('tl_approved'))}${a.at ? ', ' + fDT(a.at) : ''}</span></div>` : ''; };
 const memName = id => { const m = S.members.find(x => x.id === id); return m ? (m.erased_at ? tr('erasedMember') : m.name) : ''; };
 const M = id => S.members.find(x => x.id === id);
 const mySess = pid => S.me && S.sessions.find(s => s.project_id === pid && s.member_id === S.me.id && !s.ended_at);
@@ -869,7 +869,14 @@ function modal(html, cls = '') {
 }
 const closeModal = () => { if (dlg.open) dlg.close(); };
 dlg.tabIndex = -1;
-dlg.addEventListener('close', () => { document.documentElement.classList.remove('modal-open'); dlg.innerHTML = ''; if (dirty) render(); });
+dlg.addEventListener('close', () => { const wasRv = dlg.classList.contains('rvw'); document.documentElement.classList.remove('modal-open'); dlg.innerHTML = ''; if (wasRv) { ui.rv = null; dlg.className = ''; render(); } else if (dirty) render(); });
+dlg.addEventListener('keydown', e => {
+  if (!dlg.classList.contains('rvw') || !ui.rv || e.target.closest('textarea,input')) return;
+  if (e.key === 'ArrowRight') { e.preventDefault(); rvGo(1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); rvGo(-1); }
+  else if ((e.key === 'a' || e.key === 'A') && !ui.rv.rej) { const b = dlg.querySelector('[data-act=rv-ok]'); if (b) { e.preventDefault(); b.click(); } }
+});
+{ let x0 = null, y0 = 0; dlg.addEventListener('touchstart', e => { x0 = e.target.closest('[data-swipe]') ? e.touches[0].clientX : null; y0 = e.touches[0].clientY; }, { passive: true });
+  dlg.addEventListener('touchend', e => { if (x0 == null || !ui.rv) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) rvGo(dx < 0 ? 1 : -1); }, { passive: true }); }
 dlg.addEventListener('click', e => { if (e.target === dlg) closeModal(); });
 function softRender() {
   const a = document.activeElement;
@@ -1451,6 +1458,33 @@ function projectsPage() {
   const body = `<div class="tabs" role="group">${tab('active', 'tab_active')}${tab('review', 'tab_review')}${tab('done', 'tab_done')}</div><section class="card sec">${projTable(groups[t])}</section>`;
   return shell({ active: 'projekti', title: tr('nav_projects'), body, actions: newBtn(), mact: newIco() });
 }
+const reviewList = p => tasksOf(p.id).filter(t => t.status === 'done' && !t.approved_at && (t.photo_path || t.photo_required === false));
+function reviewView() {
+  const r = ui.rv, p = r && P(r.pid); if (!p) return '';
+  const ids = r.ids, n = ids.length;
+  if (r.i >= n) {
+    const left = reviewList(p).length, canAll = p.status === 'review' && prog(p).done === prog(p).total;
+    return `<div class="rv-done"><span class="rv-ok">${ic('check', 40, 2.6)}</span><h2>${tr(left ? 'rvDoneSome' : 'rvDoneAll')}</h2><p class="mut">${tr('rvDoneP', { a: r.ok, b: r.back })}</p>
+      <div class="acts">${canAll ? `<button class="btn btn-g btn-lg" type="button" data-act="approve" data-p="${p.id}">${ic('check', 18, 2.4)} ${tr('approveProject')}</button>` : ''}<button class="btn btn-o btn-lg" type="button" data-act="close">${tr('close')}</button></div></div>`;
+  }
+  const t = S.tasks.find(x => x.id === ids[r.i]); if (!t) return '';
+  const u = t.photo_path ? photoUrl(t.photo_path) : null, cl = (t.checklist || []).filter(Boolean);
+  const st = t.approved_at ? 'ok' : t.status === 'rejected' ? 'back' : '';
+  return `<div class="rv-top"><button class="ibtn rv-x" type="button" data-act="close" aria-label="${esc(tr('close'))}">${ic('x', 22, 2.2)}</button><div class="grow"><div class="rv-n">${tr('rvOf', { i: r.i + 1, n })}</div><div class="xs rv-p tx">${esc(p.name)}</div></div>
+      <div class="rv-dots" aria-hidden="true">${ids.map((id, k) => { const x = S.tasks.find(y => y.id === id) || {}; return `<i class="${k === r.i ? 'on' : ''} ${x.approved_at ? 'ok' : x.status === 'rejected' ? 'bk' : ''}"></i>`; }).join('')}</div></div>
+    <div class="rv-ph" data-swipe="rv">${u ? `<img src="${esc(u)}" alt="${esc(t.title)}">` : t.photo_path ? '<span class="shimmer"></span>' : `<div class="rv-np">${ic('check', 34, 2.6)}<span>${tr('confirmedNoPhoto')}</span></div>`}
+      ${r.i > 0 ? `<button class="rv-nav l" type="button" data-act="rv-go" data-d="-1" aria-label="${esc(tr('prev'))}">${ic('back', 22, 2.4)}</button>` : ''}<button class="rv-nav r" type="button" data-act="rv-go" data-d="1" aria-label="${esc(tr('next'))}">${ic('back', 22, 2.4)}</button>
+      ${st ? `<span class="rv-st ${st}">${st === 'ok' ? ic('check', 16, 3) + ' ' + tr('tl_approved') : tr('sentBackShort')}</span>` : ''}</div>
+    <div class="rv-info"><div class="b6 rv-t tx">${esc(t.title)}</div><div class="xs mut">${t.done_by ? esc(memName(t.done_by)) + ', ' : ''}${fDT(t.done_at)} ${gpsChip(p, t)}</div>
+      ${cl.length ? `<div class="rv-cl"><span class="xs mut b6">${tr('mustShow')}</span>${cl.map(c => `<span class="clc">${ic('check', 13, 2.6)} ${esc(c)}</span>`).join('')}</div>` : ''}</div>
+    ${r.rej ? `<form class="rv-f" data-form="rv-reject" data-t="${t.id}"><label class="lbl" for="rvr">${tr('whatFix')}</label><textarea id="rvr" class="inp" name="reason" maxlength="1000" required placeholder="${esc(tr('whatFixPh'))}"></textarea><div class="err" role="alert"></div><div class="rv-acts"><button class="btn btn-o btn-lg" type="button" data-act="rv-rej-x">${tr('cancel')}</button><button class="btn btn-r btn-lg" type="submit">${tr('sendBack')}</button></div></form>`
+    : st ? `<div class="rv-acts"><button class="btn btn-o btn-lg" type="button" data-act="rv-go" data-d="1">${tr('next')}</button></div>`
+    : `<div class="rv-acts"><button class="btn btn-o btn-lg" type="button" data-act="rv-rej">${ic('x', 18, 2.4)} ${tr('sendBack')}</button><button class="btn btn-g btn-lg" type="button" data-act="rv-ok" data-t="${t.id}">${ic('check', 20, 2.8)} ${tr('approvePhoto')}</button></div>`}
+    <div class="xs mut rv-k only-d">${tr('rvKeys')}</div>`;
+}
+const rvShow = () => { if (!ui.rv) return; if (dlg.open && dlg.classList.contains('rvw')) { dlg.innerHTML = reviewView(); } else modal(reviewView(), 'rvw'); const f = document.getElementById('rvr'); if (f && !TOUCH) f.focus(); };
+const rvGo = d => { const r = ui.rv; if (!r) return; r.rej = false; r.i = Math.max(0, Math.min(r.ids.length, r.i + d)); rvShow(); };
+async function rvApprove(id) { const r = ui.rv, t = S.tasks.find(x => x.id === id); if (!t || !r) return; t.approved_at = new Date().toISOString(); t.approved_by = S.me && S.me.id; r.ok++; rvGo(1); try { await rpc('approve_task', { p_task: id, p_on: true }); } catch (e) { t.approved_at = null; t.approved_by = null; r.ok--; toast(errMsg(e)); rvShow(); } }
 function projectPage(id) {
   const p = P(id);
   if (!p) return shell({ active: 'projekti', title: tr('project'), body: `<div class="card empty"><h3>${tr('projNotFound')}</h3><a class="btn btn-o" href="#/projekti">${tr('backToProjects')}</a></div>` });
@@ -1514,13 +1548,20 @@ function projectPage(id) {
       })()}
       ${isMgr() && p.status !== 'completed' ? `<div class="tca">${peopleBtn(`data-act="people-task" data-p="${p.id}" data-t="${t.id}"`, peopleOf(t), false, tr('assignTask'))}${editable && s === 'todo' && !t.photo_path ? `<button class="ibtn sm" type="button" data-act="task-del" data-t="${t.id}" aria-label="${esc(tr('deleteTask'))}" title="${esc(tr('deleteTask'))}">${ic('trash', 16, 2)}</button>` : ''}</div>` : peopleOf(t).length ? `<div class="xs mut tpl2">${avStack(peopleOf(t), 20, 3)} ${esc(namesOf(peopleOf(t)))}</div>` : ''}</div></div>`;
   };
-  const groups = groupTasks(p.id, ts);
-  const secHtml = groups.map(({ s: sec, ts: list }) => {
-    const dn = list.filter(t => t.status === 'done').length, sets = list.map(t => peopleOf(t).slice().sort().join(',')), mixed = new Set(sets).size > 1, ids = mixed ? [] : peopleOf(list[0]);
-    const head = `<div class="psech"><div class="grow"><h2>${esc(sec ? sec.name : tr('otherTasks'))}</h2><span class="xs mut">${dn}/${list.length}</span></div>
-      ${isMgr() && p.status !== 'completed' && sec ? peopleBtn(`data-act="people-sec" data-p="${p.id}" data-s="${sec.id}"`, ids, mixed, tr('assignSection')) : !isMgr() || !sec ? '' : avStack(mixed ? [...new Set(list.flatMap(peopleOf))] : ids, 24)}
+  if (ui.tfp !== p.id) { ui.tfp = p.id; ui.tf = 'all'; }
+  const toAp = canRej ? reviewList(p) : [];
+  const fc = { all: ts.length, ok: toAp.length, todo: ts.filter(t => t.status === 'todo').length, rejected: ts.filter(t => t.status === 'rejected').length, done: ts.filter(t => t.status === 'done').length };
+  if (ui.tf === 'ok' && !fc.ok) ui.tf = 'all';
+  const tfOk = t => ui.tf === 'all' || (ui.tf === 'ok' ? toAp.includes(t) : t.status === ui.tf);
+  const tchip = (k, l) => fc[k] || k === 'all' ? `<button type="button" class="chip tfc ${k === 'ok' ? 'tfc-ok' : ''}" data-act="tf" data-f="${k}" aria-pressed="${ui.tf === k}">${tr(l)} <span class="cn">${fc[k]}</span></button>` : '';
+  const tfbar = `<div class="tfbar"><div class="tfchips" role="group" aria-label="${esc(tr('tasks'))}">${tchip('all', 'all')}${canRej ? tchip('ok', 'toApprove') : ''}${tchip('todo', 'f_waiting')}${tchip('rejected', 'tl_rework')}${tchip('done', 'f_done')}</div>${toAp.length ? `<button class="btn btn-g btn-s only-d" type="button" data-act="rv-open" data-p="${p.id}">${ic('eye', 17, 2)} ${trn('reviewN', toAp.length)}</button>` : ''}</div>`;
+  const groups = groupTasks(p.id, ts).map(x => ({ s: x.s, ts: x.ts.filter(tfOk), all: x.ts })).filter(x => x.ts.length || ui.tf === 'all');
+  const secHtml = (groups.length ? '' : `<div class="card empty sm mut">${tr('tfNone')}</div>`) + groups.map(({ s: sec, ts: list, all }) => {
+    const dn = all.filter(t => t.status === 'done').length, sets = all.map(t => peopleOf(t).slice().sort().join(',')), mixed = new Set(sets).size > 1, ids = mixed ? [] : peopleOf(all[0]);
+    const head = `<div class="psech"><div class="grow"><h2>${esc(sec ? sec.name : tr('otherTasks'))}</h2><span class="xs mut">${dn}/${all.length}</span></div>
+      ${isMgr() && p.status !== 'completed' && sec ? peopleBtn(`data-act="people-sec" data-p="${p.id}" data-s="${sec.id}"`, ids, mixed, tr('assignSection')) : !isMgr() || !sec ? '' : avStack(mixed ? [...new Set(all.flatMap(peopleOf))] : ids, 24)}
       ${editable && sec ? `<button class="ibtn sm" type="button" data-act="sec-del" data-s="${sec.id}" aria-label="${esc(tr('removeTemplate'))}" title="${esc(tr('removeTemplate'))}">${ic('trash', 17, 2)}</button>` : ''}</div>`;
-    return `<section class="psec">${head}<div class="tg2">${list.map(card).join('')}</div>${editable && sec ? `<button class="addt sm" type="button" data-act="task-add" data-s="${sec.id}">${ic('plus', 16, 2)} ${tr('addTask')}</button>` : ''}</section>`;
+    return `<section class="psec">${head}<div class="tg2">${list.map(t => card(t, all.indexOf(t))).join('')}</div>${editable && sec ? `<button class="addt sm" type="button" data-act="task-add" data-s="${sec.id}">${ic('plus', 16, 2)} ${tr('addTask')}</button>` : ''}</section>`;
   }).join('');
   const cards = secHtml + (editable ? `<button class="addsite addtpl" type="button" data-act="sec-add" data-p="${p.id}">${ic('list', 18)}<span>${tr('addTemplate')}</span>${ic('plus', 18, 2.2)}</button>` : '');
   const tplName = secsOf(p.id).map(x => x.name).join(', ') || (S.templates.find(x => x.id === p.template_id) || {}).name || p.scope || '—';
@@ -1536,7 +1577,9 @@ function projectPage(id) {
     ${intelPanel}
     ${p.status !== 'completed' ? `<div class="only-m acts">${actions.replace(/btn btn-q/, 'btn btn-o')}</div>` : `<div class="only-m">${actions.replace('class="btn btn-g"', 'class="btn btn-g btn-w"')}</div>`}
     ${crewBoard(p, true)}
-    ${cards}`;
+    ${tfbar}
+    ${cards}
+    ${toAp.length ? `<div class="rvbar only-m"><span class="grow"><b>${toAp.length}</b> ${trn('toApproveShort', toAp.length)}</span><button class="btn btn-g" type="button" data-act="rv-open" data-p="${p.id}">${ic('eye', 18, 2)} ${tr('reviewNow')}</button></div>` : ''}`;
   return shell({ active: 'projekti', title: p.name, sub: esc(p.scope || ''), body, actions });
 }
 const detList = (det, x = v => v) => `<dl class="dets">${[...det].sort((a, b) => (b.b ? 1 : 0) - (a.b ? 1 : 0)).map(d => `<div class="${d.b ? 'imp' : ''}"><dt>${d.b ? ic('star', 13, 2.4) : ''}<span class="tx">${esc(x(d.l) || '')}</span></dt><dd class="tx">${linkify(x(d.v))}</dd></div>`).join('')}</dl>`;
@@ -1901,7 +1944,7 @@ function reportPage(id) {
     ${(() => { const ses = S.sessions.filter(x => x.project_id === p.id); if (!ses.length) return ''; const by = {}; ses.forEach(x => { (by[x.member_id] = by[x.member_id] || []).push(x); }); const tot = ses.reduce((a, x) => a + sessMs(x), 0);
       return `<h2>${tr('onSiteH')}</h2><table class="ri rtime"><tr><th>${tr('col_worker')}</th><th>${tr('col_first')}</th><th>${tr('col_last')}</th><th>${tr('col_total')}</th></tr>${Object.entries(by).map(([mid, l]) => { const a = [...l].sort((x, y) => x.started_at.localeCompare(y.started_at)); const e = l.filter(x => x.ended_at).sort((x, y) => y.ended_at.localeCompare(x.ended_at))[0]; return `<tr><td>${esc(memName(mid))}</td><td>${fFull(a[0].started_at)}</td><td>${e ? fFull(e.ended_at) : '—'}</td><td><b>${fDur(l.reduce((s, x) => s + sessMs(x), 0))}</b></td></tr>`; }).join('')}<tr class="tot"><td colspan="3">${tr('onSiteTotal', { d: '' })}</td><td><b>${fDur(tot)}</b></td></tr></table>`; })()}
     <h2>${tr('tasksProof', { d: g.done, t: g.total })}</h2>
-    ${(() => { const fig = (t, i) => `<figure>${t.photo_path && t.status === 'done' ? (photoUrl(t.photo_path) ? `<img src="${esc(photoUrl(t.photo_path))}" alt="${esc(t.title)}">` : '<div class="photo"><span class="shimmer"></span></div>') : `<div class="photo none ${t.status === 'done' ? 'np yes' : ''}">${t.status === 'rejected' ? tr('inRework') : t.status === 'done' ? tr('confirmedNoPhoto') : tr('noPhoto')}</div>`}<figcaption><b>${i + 1}. ${esc(t.title)}</b><span>${t.done_at && t.status === 'done' ? fFull(t.done_at) : '—'}${t.done_by ? ', ' + esc(memName(t.done_by)) : ''}</span>${apvOf(t) ? `<span class="rg g-ok">${ic('check', 12, 3)} ${esc(apvOf(t).by ? tr('approvedBy', { n: memName(apvOf(t).by) }) : tr('tl_approved'))}</span>` : ''}${t.status === 'done' && gpsInfo(p, t) ? `<span class="rg ${gpsInfo(p, t).cls}">${ic('pin', 12, 2)} ${esc(gpsInfo(p, t).text)}${t.photo_lat != null ? ` (${t.photo_lat.toFixed(5)}, ${t.photo_lng.toFixed(5)})` : ''}</span>` : ''}</figcaption></figure>`; const gs = groupTasks(p.id, ts); let i = 0;
+    ${(() => { const fig = (t, i) => `<figure>${t.photo_path && t.status === 'done' ? (photoUrl(t.photo_path) ? `<img src="${esc(photoUrl(t.photo_path))}" alt="${esc(t.title)}">` : '<div class="photo"><span class="shimmer"></span></div>') : `<div class="photo none ${t.status === 'done' ? 'np yes' : ''}">${t.status === 'rejected' ? tr('inRework') : t.status === 'done' ? tr('confirmedNoPhoto') : tr('noPhoto')}</div>`}<figcaption><b>${i + 1}. ${esc(t.title)}</b><span>${t.done_at && t.status === 'done' ? fFull(t.done_at) : '—'}${t.done_by ? ', ' + esc(memName(t.done_by)) : ''}</span>${apvOf(t) ? `<span class="rg g-ok">${ic('check', 12, 3)} ${esc(apvOf(t).by ? tr('approvedByN', { n: memName(apvOf(t).by) }) : tr('tl_approved'))}</span>` : ''}${t.status === 'done' && gpsInfo(p, t) ? `<span class="rg ${gpsInfo(p, t).cls}">${ic('pin', 12, 2)} ${esc(gpsInfo(p, t).text)}${t.photo_lat != null ? ` (${t.photo_lat.toFixed(5)}, ${t.photo_lng.toFixed(5)})` : ''}</span>` : ''}</figcaption></figure>`; const gs = groupTasks(p.id, ts); let i = 0;
       return gs.length > 1 || (gs[0] && gs[0].s && secsOf(p.id).length > 1) ? gs.map(({ s: sec, ts: l }) => `<h3 class="rsec">${esc(sec ? sec.name : tr('otherTasks'))} <span>${l.filter(t => t.status === 'done').length}/${l.length}</span></h3><div class="rt">${l.map(t => fig(t, i++)).join('')}</div>`).join('') : `<div class="rt">${ts.map(fig).join('')}</div>`; })()}
     <div class="sign"><div><span></span>${tr('contractor')}</div><div><span></span>${tr('investor')}</div></div>
     <div class="rf"><span class="row" style="gap:8px">${MARK(18)}<span>${tr('reportFoot')}</span></span>${BYH()}</div>
@@ -2298,6 +2341,12 @@ document.addEventListener('click', async e => {
       case 'extend': { const p = P(el.dataset.p); const due = isoD(addD(today0() > pd(p.due_date) ? today0() : pd(p.due_date), 3)); await rpc('update_project', { p_id: p.id, p_name: p.name, p_address: p.address, p_team: p.team_id, p_start: p.start_date, p_due: due }); await refresh(); toast(tr('newDue', { d: fDay(due) })); break; }
       case 'rej': ui.rejecting = el.dataset.t; render(); setTimeout(() => { const x = document.getElementById('rr'); if (x) x.focus(); }); break;
       case 'rej-cancel': ui.rejecting = null; render(); break;
+      case 'tf': ui.tf = el.dataset.f; render(); break;
+      case 'rv-open': { const p = P(el.dataset.p); if (!p) break; const ids = reviewList(p).map(t => t.id); if (!ids.length) break; ui.rv = { pid: p.id, ids, i: 0, ok: 0, back: 0, rej: false }; rvShow(); break; }
+      case 'rv-go': rvGo(+el.dataset.d); break;
+      case 'rv-ok': await rvApprove(el.dataset.t); break;
+      case 'rv-rej': ui.rv.rej = true; rvShow(); break;
+      case 'rv-rej-x': ui.rv.rej = false; rvShow(); break;
       case 'tok': case 'tunok': { const on = a === 'tok', t = S.tasks.find(x => x.id === el.dataset.t); if (!t) break; const prev = { at: t.approved_at, by: t.approved_by }; t.approved_at = on ? new Date().toISOString() : null; t.approved_by = on ? (S.me && S.me.id) : null; render(); try { await rpc('approve_task', { p_task: t.id, p_on: on }); if (on) toast(tr('approvedToast')); await refresh(); } catch (e) { t.approved_at = prev.at; t.approved_by = prev.by; render(); toast(errMsg(e)); } break; }
       case 'zoom': { const t = S.tasks.find(x => x.id === el.dataset.t); const u = t && photoUrl(t.photo_path); if (u) modal(`<img src="${esc(u)}" alt="${esc(t.title)}"><div class="zc"><span><b>${esc(t.title)}</b><span style="color:#8FA398"> · ${t.done_by ? esc(memName(t.done_by)) + ', ' : ''}${t.done_at ? fDT(t.done_at) : ''}</span> ${gpsChip(P(t.project_id) || {}, t)}</span><button class="btn btn-o btn-s" type="button" data-act="close">${tr('close')}</button></div>`, 'zoom'); break; }
       case 'ptab': ui.ptab = el.dataset.v; render(); break;
@@ -2436,6 +2485,7 @@ document.addEventListener('submit', async e => {
       }
       return;
     }
+    if (k === 'rv-reject') { const reason = v('reason'); if (!reason) throw new Error('reason_required'); await rpc('reject_task', { p_task: f.dataset.t, p_reason: reason }); const t = S.tasks.find(x => x.id === f.dataset.t); if (t) { t.status = 'rejected'; t.reject_reason = reason; } ui.rv.back++; rvGo(1); refresh(); return; }
     if (k === 'reject') { const reason = v('reason'); if (!reason) throw new Error('reason_required'); await rpc('reject_task', { p_task: f.dataset.t, p_reason: reason }); ui.rejecting = null; await refresh(); toast(tr('sentBackToast')); return; }
     if (k === 'people') {
       const ids = fd.getAll('m');
